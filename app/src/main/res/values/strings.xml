@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Lumora</string>
+    <string name="app_tagline">Share Your Light. Connect Everyone.</string>
+    <string name="creator_credit">Prachurjo Sorkar Porosh (sorkarporosh6@gmail.com) · © 2026 Lumora</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_explore">Explore</string>
+    <string name="nav_create">Create</string>
+    <string name="nav_reels">Reels</string>
+    <string name="nav_profile">Profile</string>
+    <string name="feed_for_you">For you</string>
+    <string name="feed_following">Following</string>
+    <string name="feed_favorites">Favorites</string>
+    <string name="cd_lumora_logo">Lumora Aurora Jewel logo</string>
+    <string name="cd_notifications">Notifications</string>
+    <string name="cd_messages">Direct Messages</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_like">Like</string>
+    <string name="cd_comment">Comment</string>
+    <string name="cd_share">Share</string>
+    <string name="cd_save">Save</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_verified_badge">Verified Lumora account</string>
+    <string name="cd_camera_capture">Capture</string>
+    <string name="cd_switch_camera">Switch camera</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_voice_note">Record voice note</string>
+    <string name="cd_audio_call">Start audio call</string>
+    <string name="cd_video_call">Start video call</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "Lumora",
+  "description": "Share Your Light. Connect Everyone. Native Android social platform with feed, 24h stories, reels, direct messages, channels, communities, and creator insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

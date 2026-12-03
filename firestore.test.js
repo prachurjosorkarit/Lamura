@@ -1,0 +1,502 @@
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require("@firebase/rules-unit-testing");
+const { test, before, after, beforeEach } = require("node:test");
+const fs = require("node:fs");
+
+let testEnv;
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
+const ALICE_UID = "alice_uid_1";
+const BOB_UID = "bob_uid_2";
+const ADMIN_UID = "admin_uid_3";
+const ADMIN_EMAIL = "sorkarporosh6@gmail.com";
+
+const [emulatorHost, emulatorPortStr] = (
+  process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
+).split(":");
+const emulatorPort = parseInt(emulatorPortStr, 10);
+
+function nowPast(offsetMs = 2000) {
+  return new Date(Date.now() - offsetMs);
+}
+
+before(async () => {
+  const rules = fs.readFileSync("./firestore.rules", "utf8");
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules,
+      host: emulatorHost,
+      port: emulatorPort,
+    },
+  });
+});
+
+after(async () => {
+  if (testEnv) await testEnv.cleanup();
+});
+
+beforeEach(async () => {
+  if (testEnv) await testEnv.clearFirestore();
+});
+
+test("Unauthenticated user denied on all collections", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  await assertFails(unauth.collection("posts").where("visibility", "==", "PUBLIC").get());
+  await assertFails(unauth.collection("profiles").where("visibility", "==", "PUBLIC").get());
+  await assertFails(unauth.collection("users").doc(ALICE_UID).get());
+  await assertFails(unauth.collection("chats").where("memberUids", "array-contains", ALICE_UID).get());
+});
+
+test("PublicProfile: create, update, shadow/verified escalation blocked, query alignment", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = nowPast(5000);
+
+  await assertSucceeds(
+    alice.collection("profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      username: "alice_light",
+      displayName: "Alice",
+      bio: "Sharing light on Lumora",
+      accountType: "CREATOR",
+      visibility: "PUBLIC",
+      privateAccount: false,
+      verified: false,
+      followersCount: 0,
+      followingCount: 0,
+      postsCount: 0,
+      onlineStatus: true,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Reject self-verification escalation
+  await assertFails(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      verified: true,
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Reject ghost field
+  await assertFails(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      isAdmin: true,
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Owner bio + active note update succeeds
+  await assertSucceeds(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      bio: "Creator & photographer",
+      activeNoteText: "Golden hour vibes",
+      activeNoteMusic: "Aurora Skies",
+      activeNoteAudience: "FOLLOWERS",
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Bob can query PUBLIC profiles and increment followersCount by 1
+  await assertSucceeds(bob.collection("profiles").where("visibility", "==", "PUBLIC").get());
+  await assertFails(bob.collection("profiles").get()); // unfiltered rejected
+  await assertSucceeds(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      followersCount: 1,
+      updatedAt: nowPast(1000),
+    })
+  );
+  // Bob cannot hijack bio
+  await assertFails(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      bio: "Hacked",
+      updatedAt: nowPast(1000),
+    })
+  );
+});
+
+test("PrivateUserSettings & user subcollections enforce strict owner isolation", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = nowPast(5000);
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      email: "alice@example.com",
+      activityStatusEnabled: true,
+      readReceiptsEnabled: true,
+      hideLikeCountsDefault: false,
+      dataSaverEnabled: false,
+      highQualityUploads: true,
+      captionsEnabled: true,
+      twoFactorEnabled: false,
+      dailyLimitMinutes: 60,
+      hiddenWords: ["spam"],
+      closeFriendIds: [BOB_UID],
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // PII strictly blocked for Bob
+  await assertFails(bob.collection("users").doc(ALICE_UID).get());
+  await assertFails(bob.collection("users").doc(ALICE_UID).update({ email: "x@y.com" }));
+
+  // Collections & Drafts
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("collections").doc("col_1").set({
+      userId: ALICE_UID,
+      name: "Inspiration",
+      postIds: ["post_1"],
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).collection("collections").get());
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("collections").get());
+
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("drafts").doc("draft_1").set({
+      userId: ALICE_UID,
+      postType: "REEL",
+      caption: "Upcoming reel draft",
+      filterName: "Clarendon",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).collection("drafts").get());
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("drafts").get());
+
+  // Bob can send a notification to Alice with actorId == BOB_UID, but cannot read Alice's notifications
+  await assertSucceeds(
+    bob.collection("users").doc(ALICE_UID).collection("notifications").doc("notif_1").set({
+      recipientId: ALICE_UID,
+      actorId: BOB_UID,
+      actorUsername: "bob_dev",
+      type: "LIKE",
+      message: "liked your post",
+      targetPostId: "post_1",
+      read: false,
+      createdAt: ts,
+    })
+  );
+  await assertFails(bob.collection("users").doc(ALICE_UID).collection("notifications").get());
+  await assertSucceeds(alice.collection("users").doc(ALICE_UID).collection("notifications").get());
+  await assertSucceeds(
+    alice.collection("users").doc(ALICE_UID).collection("notifications").doc("notif_1").update({
+      read: true,
+    })
+  );
+});
+
+test("Posts, Likes, Comments: create, query alignment, engagement updates, future timestamp denied", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = nowPast(5000);
+
+  // Reject future timestamp
+  await assertFails(
+    alice.collection("posts").doc("post_future").set({
+      authorId: ALICE_UID,
+      authorUsername: "alice_light",
+      postType: "PHOTO",
+      mediaUrls: ["https://example.com/1.jpg"],
+      caption: "Future",
+      visibility: "PUBLIC",
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      savesCount: 0,
+      viewsCount: 0,
+      createdAt: new Date(Date.now() + 60000),
+      updatedAt: new Date(Date.now() + 60000),
+    })
+  );
+
+  // Valid create (no "id" field!)
+  await assertSucceeds(
+    alice.collection("posts").doc("post_1").set({
+      authorId: ALICE_UID,
+      authorUsername: "alice_light",
+      authorDisplayName: "Alice",
+      authorVerified: false,
+      postType: "CAROUSEL",
+      mediaUrls: ["https://example.com/1.jpg", "https://example.com/2.jpg"],
+      caption: "Aurora nights #lumora",
+      hashtags: ["lumora"],
+      taggedUsers: ["bob_dev"],
+      visibility: "PUBLIC",
+      hideLikeCount: false,
+      commentsDisabled: false,
+      pinned: false,
+      paidPartnership: false,
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      savesCount: 0,
+      viewsCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Query alignment
+  await assertSucceeds(bob.collection("posts").where("visibility", "==", "PUBLIC").get());
+  await assertSucceeds(alice.collection("posts").where("authorId", "==", ALICE_UID).get());
+  await assertFails(bob.collection("posts").get());
+
+  // Bob likes post & updates likesCount, cannot edit caption
+  await assertSucceeds(
+    bob.collection("posts").doc("post_1").collection("likes").doc(BOB_UID).set({
+      postId: "post_1",
+      userId: BOB_UID,
+      username: "bob_dev",
+      createdAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("posts").doc("post_1").update({
+      likesCount: 1,
+      updatedAt: nowPast(1000),
+    })
+  );
+  await assertFails(
+    bob.collection("posts").doc("post_1").update({
+      caption: "Tampered",
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Bob comments on post
+  await assertSucceeds(
+    bob.collection("posts").doc("post_1").collection("comments").doc("c_1").set({
+      postId: "post_1",
+      authorId: BOB_UID,
+      authorUsername: "bob_dev",
+      text: "Amazing light!",
+      pinned: false,
+      likesCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("posts").doc("post_1").collection("comments").where("postId", "==", "post_1").get()
+  );
+});
+
+test("Stories, Highlights, Follows, Chats, Channels, Communities", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = nowPast(5000);
+
+  // Story + sticker vote
+  await assertSucceeds(
+    alice.collection("stories").doc("story_1").set({
+      authorId: ALICE_UID,
+      authorUsername: "alice_light",
+      mediaType: "TEXT",
+      textOverlay: "Sunset or Sunrise?",
+      backgroundStyle: "AURORA",
+      audience: "PUBLIC",
+      stickerType: "POLL",
+      stickerPrompt: "Pick one",
+      stickerOptionA: "Sunset",
+      stickerOptionB: "Sunrise",
+      stickerVotesA: 0,
+      stickerVotesB: 0,
+      archived: false,
+      viewsCount: 0,
+      likesCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(bob.collection("stories").where("audience", "==", "PUBLIC").get());
+  await assertSucceeds(
+    bob.collection("stories").doc("story_1").update({
+      stickerVotesA: 1,
+      viewsCount: 1,
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Highlight
+  await assertSucceeds(
+    alice.collection("highlights").doc("hl_1").set({
+      authorId: ALICE_UID,
+      title: "Travels",
+      storyIds: ["story_1"],
+      visibility: "PUBLIC",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(bob.collection("highlights").where("visibility", "==", "PUBLIC").get());
+
+  // Follow
+  await assertSucceeds(
+    bob.collection("follows").doc(`${BOB_UID}_${ALICE_UID}`).set({
+      followerId: BOB_UID,
+      followerUsername: "bob_dev",
+      targetId: ALICE_UID,
+      targetUsername: "alice_light",
+      status: "REQUESTED",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("follows").doc(`${BOB_UID}_${ALICE_UID}`).update({
+      status: "FOLLOWING",
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Chat & Messages (membership isolated)
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_ab").set({
+      memberUids: [ALICE_UID, BOB_UID],
+      memberNames: ["alice_light", "bob_dev"],
+      title: "bob_dev",
+      groupChat: false,
+      folder: "PRIMARY",
+      themeName: "Aurora",
+      vanishMode: false,
+      activeCallType: "NONE",
+      lastMessageText: "Hey!",
+      lastMessageSenderId: ALICE_UID,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_ab").collection("messages").doc("m_1").set({
+      chatId: "chat_ab",
+      memberUids: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderUsername: "alice_light",
+      text: "Hey Bob!",
+      messageType: "TEXT",
+      edited: false,
+      unsent: false,
+      vanish: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("chats").where("memberUids", "array-contains", BOB_UID).get()
+  );
+  await assertSucceeds(
+    bob.collection("chats").doc("chat_ab").collection("messages").where("memberUids", "array-contains", BOB_UID).get()
+  );
+
+  // Third user cannot access Alice+Bob chat
+  const intruder = testEnv.authenticatedContext("charlie_uid").firestore();
+  await assertFails(intruder.collection("chats").doc("chat_ab").get());
+  await assertFails(
+    intruder.collection("chats").doc("chat_ab").collection("messages").doc("m_1").get()
+  );
+
+  // Broadcast Channel & Community
+  await assertSucceeds(
+    alice.collection("channels").doc("ch_1").set({
+      creatorId: ALICE_UID,
+      creatorUsername: "alice_light",
+      name: "Aurora Creators",
+      description: "Behind the scenes",
+      membersCount: 1,
+      visibility: "PUBLIC",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("communities").doc("comm_1").set({
+      creatorId: ALICE_UID,
+      creatorUsername: "alice_light",
+      name: "Night Photography",
+      description: "Astrophotography & neon cityscapes",
+      category: "Photography",
+      itemType: "EVENT",
+      eventDateLabel: "Fri 8:00 PM",
+      eventLocation: "Virtual Live Room",
+      membersCount: 1,
+      goingCount: 1,
+      interestedCount: 0,
+      visibility: "PUBLIC",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+});
+
+test("Admin security: email spoofing blocked, verified admin allowed", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const spoofedAdmin = testEnv
+    .authenticatedContext("spoof_uid", { email: ADMIN_EMAIL, email_verified: false })
+    .firestore();
+  const realAdmin = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const ts = nowPast(5000);
+
+  await assertSucceeds(
+    alice.collection("reports").doc("rep_1").set({
+      reporterId: ALICE_UID,
+      targetType: "POST",
+      targetId: "post_1",
+      reason: "Spam content",
+      status: "OPEN",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Spoofed email (email_verified: false) MUST fail
+  await assertFails(spoofedAdmin.collection("reports").doc("rep_1").get());
+  await assertFails(
+    spoofedAdmin.collection("announcements").doc("ann_1").set({
+      authorId: "spoof_uid",
+      title: "Fake",
+      body: "Spoof",
+      visibility: "PUBLIC",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Verified admin succeeds & terminal state lock works
+  await assertSucceeds(realAdmin.collection("reports").doc("rep_1").get());
+  await assertSucceeds(
+    realAdmin.collection("reports").doc("rep_1").update({
+      status: "RESOLVED",
+      adminNote: "Reviewed and actioned",
+      updatedAt: nowPast(1000),
+    })
+  );
+  // Terminal state lock: once RESOLVED, cannot be updated again
+  await assertFails(
+    realAdmin.collection("reports").doc("rep_1").update({
+      status: "DISMISSED",
+      updatedAt: nowPast(500),
+    })
+  );
+  await assertSucceeds(
+    realAdmin.collection("announcements").doc("ann_1").set({
+      authorId: ADMIN_UID,
+      title: "Welcome to Lumora",
+      body: "Share Your Light. Connect Everyone.",
+      visibility: "PUBLIC",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+});

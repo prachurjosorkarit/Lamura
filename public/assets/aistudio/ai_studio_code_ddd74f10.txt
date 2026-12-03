@@ -1,0 +1,160 @@
+Build a 100% pure native Android APK application in Kotlin + Jetpack Compose (Material 3, Gradle Kotlin DSL, minSdk 24, targetSdk 35) — strictly NO WebView, NO PWA wrapper, and NO placeholder/mock screens.
+
+Replicate 100% of Instagram’s complete feature set, UX flows, animations, and micro-interactions — combined with every UI component, layout, and extra feature from the Lumora web app — using ONLY my custom Lumora branding (do NOT use Instagram’s name, logo, or trademarks anywhere).
+
+====================================================================
+1. APP IDENTITY & 100% ORIGINAL LUMORA BRANDING
+====================================================================
+- App Name: Lumora
+- Package Name: com.lumora.social
+- Tagline: "Share Your Light. Connect Everyone."
+- Creator Credit (in Settings -> About): Prachurjo Sorkar Porosh (sorkarporosh6@gmail.com) · © 2026 Lumora
+- Original Logo ("Aurora Jewel" — DO NOT copy Instagram’s camera icon):
+  - Build both an Android Adaptive Launcher Icon (foreground + background + monochrome) and a reusable Jetpack Compose Canvas vector emblem:
+    - Rounded squircle filled with an aurora diagonal gradient (#0EA5E9 -> #6366F1 -> #D946EF -> #FB7185)
+    - Inside: an open white orbital ring with an upper-right gap, a crisp white 4-point star in the center, and a golden spark dot (#FEF08A) sitting in the upper-right gap.
+  - Custom vector "Lumora" wordmark drawn with Compose Path/SVG (never plain system text).
+
+====================================================================
+2. DESIGN SYSTEM, THEME & REUSABLE UI COMPONENTS
+====================================================================
+- Dual Themes persisted in DataStore with instant toggle (Dark / Light / System):
+  - Default OLED Dark Mode: #000000 background, #121212 / #1C1C1E elevated surfaces & sheets, #262626 1dp hairline borders, #F5F5F5 primary text, #A8A8A8 secondary text.
+  - Pure White Light Mode: #FFFFFF background, #EFEFEF / #F5F5F5 surfaces, #DBDBDB borders, #000000 primary text, #737373 secondary text.
+- Exact Accent Tokens:
+  - Action Blue: #0095F6
+  - Like Heart Red: #FF3040
+  - Close Friends & Online Indicator Green: #1CD14F
+  - Story Ring Gradient: #0EA5E9 -> #6366F1 -> #D946EF -> #FB7185 (Seen Story Ring: #3F3F46)
+- Typography:
+  - Outfit (headings / titles), DM Sans (UI & body), JetBrains Mono (tabular numbers for counters & stats).
+- Core Reusable Compose Components:
+  - LumoraLogoMark & LumoraWordmark
+  - StoryRingAvatar (unseen gradient ring, Close Friends #1CD14F green ring, seen gray ring, live pulsing ring, online green dot)
+  - VerifiedBadge (blue tick)
+  - DoubleTapHeartBurst overlay animation
+  - Edge-to-edge HorizontalPager MediaCarousel with "1/N" pill badge and animated dot indicator
+  - ModalBottomSheet wrappers with drag handles, Shimmer skeleton loaders, Pull-to-Refresh, and Toast notifications
+  - 5-Tab Bottom Navigation Bar with edge-to-edge WindowInsets:
+    1. Home  2. Explore / Search  3. Create (+)  4. Reels  5. Profile (live user avatar + unread dot)
+
+====================================================================
+3. ARCHITECTURE, REAL BACKEND & ZERO MOCK DATA
+====================================================================
+- Clean MVVM + Unidirectional Data Flow (ViewModel + StateFlow + Hilt DI + Navigation Compose + Paging 3).
+- Real Backend & Media Stack:
+  - Firebase Authentication (Google Sign-In, Email/Password, Phone OTP) + Multi-Account Switcher (Add / Switch accounts seamlessly).
+  - Cloud Firestore with real-time SnapshotListeners + offline disk persistence.
+  - Firebase Storage for real photo, carousel, story, voice note, and video uploads with progress indicators.
+  - Firebase Cloud Messaging (FCM) for real-time push notifications (deep-linking directly to post, reel, profile, or chat).
+  - Media3 ExoPlayer with LRU caching for lag-free auto-playing Reels & feed videos.
+  - CameraX for photo, video, Boomerang, Layout, and Live camera capture.
+  - Coil 3 for progressive image loading and GIF/WebP support.
+  - WebRTC signaling over Firestore for native 1:1 & group Audio/Video calling and Live broadcasting.
+- Entry Flow: Launch straight into Home Feed (public browsing supported). Prompt clean Auth BottomSheet on gated actions or Sign In/Up, followed by Onboarding (username availability check, display name, pronouns, bio, avatar, private/public toggle, Personal / Creator / Business account type).
+
+====================================================================
+4. COMPLETE 100% INSTAGRAM + LUMORA FEATURE SET (NO FEATURES OMITTED)
+====================================================================
+
+A. HOME FEED & POST INTERACTIONS
+- Top App Bar: Lumora vector wordmark with Feed Filter dropdown ("For you", "Following", "Favorites"), Notifications heart icon (unread badge), Direct Messages icon (unread count badge).
+- Post Types Supported:
+  - Single photo, Multi-item Carousel (up to 10 photos/videos), Inline auto-playing video (tap to mute/unmute), Collab Posts (dual co-authors), Quote/Repost embeds, Paid Partnership / Sponsored tag, and Music attached to photo posts (mini audio bar).
+- Post Card Elements & Actions:
+  - Header: Story-ring avatar, username, Verified badge, Location or Audio subtitle, Timestamp, inline Follow button (for suggested posts), and 3-dot More menu.
+  - Photo Tag Pins: tap image to reveal clickable `@user` tag bubbles.
+  - Action Bar: Heart Like (animated spring + double-tap burst), Comment, Share, Bookmark Save (tap to quick-save, long-press to pick Collection).
+  - Clickable "X likes" opening searchable Likes BottomSheet with inline Follow buttons (respects Hide Like Counts).
+  - Caption with expandable "...more", clickable `#hashtags` and `@mentions`, and inline "See translation" option.
+  - Threaded Comments BottomSheet: nested replies, comment likes, pin top comment, GIF/emoji quick bar, comment keyword filter, restrict/delete/report comment.
+  - Share-to-DM BottomSheet: search friends, send post/reel directly into 1:1 or group DM chats, "Add to Story", "Copy Link", Android system Share sheet, "QR Code", and "Quote/Repost".
+  - More Menu (3-dot): Save, Pin to Profile (up to 3), Edit Caption / Location / Alt Text / Tagged People, Archive, Hide Like Count, Turn Off Commenting, Delete (owner); or Add to Favorites, Unfollow, Why you're seeing this, Not Interested, Mute, Restrict, Block, Report (non-owner).
+
+B. 24-HOUR STORIES, HIGHLIGHTS & INTERACTIVE STICKERS
+- Horizontal Stories Tray at top of Home: "Your story" with blue `+` badge + followed users' stories (unseen gradient ring, Close Friends `#1CD14F` green ring, Live pulsing ring, muted seen ring).
+- Fullscreen Story Viewer:
+  - Segmented top progress bars, tap left 30% / right 70% to navigate, press-and-hold to pause, horizontal cube/slide swipe between accounts, swipe down to dismiss.
+  - Close Friends green pill badge, Audio pill, interactive Sticker tap handling (vote in Polls, answer Quizzes, submit Questions, drag Emoji Sliders, subscribe to Countdowns, open Link stickers, tap `@mentions`/`#hashtags`/Locations).
+  - Quick Emoji Reactions bar (😂 😮 😍 😢 👏 🔥 🎉 ❤️) with animated floating emoji burst, Story Heart Like toggle, and private DM Reply input box.
+  - Owner-only Viewers BottomSheet (live viewer count, who liked/reacted, share to Reels, Add to Highlights, Save to device, Delete, Archive).
+- Story Creator (CameraX + Gallery):
+  - Photo/Video capture, Boomerang loop, Multi-photo Layout grid, Hands-free timer, Dual-camera mode, and Text-only Story with gradient background swatches & font styles.
+  - Drawing pen/highlighter/eraser, draggable/pinch-to-zoom Text & Stickers (Poll, Quiz, Question Box, Emoji Slider, Countdown, Mention, Hashtag, Location, Link, Music with synced lyrics, Add Yours).
+  - Publish Audience selector: "Your Story" or "Close Friends" (#1CD14F).
+
+C. REELS (VERTICAL VIDEO ENGINE + EDITOR)
+- Full-bleed `VerticalPager` with `Media3 ExoPlayer`:
+  - Auto-plays active Reel, preloads adjacent Reels, pauses off-screen players immediately.
+  - Tap to mute/unmute, press-and-hold to pause (or hold edge for 2x playback speed), double-tap anywhere for heart burst.
+  - Bottom-left overlay: Creator avatar + username + Verified badge + Collab author + inline Follow button, expandable caption with clickable `#hashtags`/`@mentions`, scrolling Original Audio pill (opens Audio Page listing all Reels with that track + "Save Audio" + "Use Audio").
+  - Right floating action rail: Like + tabular count, Comments sheet, Share-to-DM / Add to Story sheet, Save to Collection, 3-dot More menu (Captions/Subtitles toggle, Remix / Sequence Reel, Interested / Not Interested, Watch History, Report), and rotating Audio Cover disc.
+- Reels Creator & Editor:
+  - Record multi-segment clips with CameraX or pick vertical MP4/WebM from gallery; trim/reorder clips, speed control (0.3x–3x), Audio library overlay + Voiceover recorder, timed text overlays, 9 visual filters, custom Cover Frame selector, "Also share to Feed" toggle, Save Draft, and Schedule post.
+
+D. CREATE STUDIO (POST / STORY / REEL / LIVE)
+- Bottom mode switcher: POST | STORY | REEL | LIVE.
+- Post Composer:
+  - Native CameraX & Android Photo Picker (multi-select up to 10 photos/videos for Carousel).
+  - 9 Live Photo Filters with live preview thumbnails: Normal, Clarendon, Gingham, Moon, Lark, Reyes, Juno, Slumber, Aden.
+  - Fine-tune Adjustments: Brightness, Contrast, Saturation, Warmth, Structure, Vignette.
+  - Aspect-Ratio Cropper: Original, 1:1, 4:5, 16:9.
+  - Full metadata options: Caption (2,200 chars with `@`/`#` autocomplete), Tag People on photo, Add Music, Add Location, Invite Collaborator, Audience (Everyone / Followers / Close Friends / Only me), Schedule Date/Time, Save as Draft, Accessibility Alt Text, Hide Like Counts toggle, Turn Off Commenting toggle.
+- Live Video Broadcast:
+  - Go Live with title + audience (Public / Close Friends / Practice), live viewer counter, scrolling real-time comments, pin comment, live Q&A overlay, floating heart reactions, invite up to 3 Co-Hosts (Live Rooms), end & save Live replay to Archive or Reels.
+
+E. EXPLORE & UNIVERSAL SEARCH
+- Search Bar with real-time tabs: Top, Accounts, Audio, Tags (`#`), Places, and Reels.
+- Clearable Recent Searches list + Trending Hashtag chips + Category filter chips.
+- 3-column Instagram Explore grid with alternating 2x2 featured tall Reel tiles, Carousel & Reel corner badges, long-press quick peek preview, and full viewer navigation.
+
+F. REAL-TIME DIRECT MESSAGES, 24-HOUR NOTES & CALLING
+- Top 24-Hour DM Notes Horizontal Tray:
+  - "Your note" with floating thought bubble (up to 60 chars + optional Music song tag + audience: Followers / Close Friends, Share/Delete) + friends' active notes (tap to reply directly into DM).
+- Inbox Tabs: Primary, General, and Message Requests (with Hidden Requests filter + Accept / Delete / Block), Search chats, Unread filter, and Group Chat creator.
+- Full Real-Time Chat Screen (1:1 & Group):
+  - Online `#1CD14F` status dot & last active time, live Typing Indicator, Sent / Delivered / Seen read receipts.
+  - Text, Photo/Video gallery & CameraX capture, View-Once Disappearing Photo/Video, Voice Notes (press-and-hold record with live waveform playback), Stickers/GIFs, Group Polls, Shared Post/Reel/Story/Profile interactive cards.
+  - Double-tap heart reaction + long-press full emoji reaction picker, Swipe-to-Reply, Forward, Edit sent message, Unsend, Quick ❤️ send button when input is empty, Vanish Mode (disappearing messages), Custom Chat Themes/Wallpapers, Pin/Mute chat, Search in conversation.
+- Native 1:1 & Group Audio/Video Calls (WebRTC) with mute, camera flip, speaker toggle, Picture-in-Picture, and Co-Watch shared posts/reels.
+
+G. NOTIFICATIONS (ACTIVITY) & FOLLOW REQUESTS
+- Top expandable Follow Requests banner with count badge and inline Confirm / Delete buttons (for private accounts).
+- Activity Feed grouped into New, Today, This week, and Earlier with color-coded icons (Likes, Comments, Mentions, Photo Tags, Story Replies, Follows, Live broadcasts), inline Follow / Follow Back buttons, post thumbnails, and "Mark all as read".
+
+H. PROFILE, STORY HIGHLIGHTS, ARCHIVE, QR CODE & SAVED COLLECTIONS
+- Profile Header:
+  - Story-ring Avatar (+ active DM Note thought bubble), tabular counters for Posts, Followers, and Following (each opens searchable list with Remove Follower / Follow controls).
+  - Display Name, Pronouns, Verified Badge, Category label, Bio with clickable `#`/`@`/links, Multi-link drawer, and Creator/Business Professional Dashboard pill.
+  - Owner Actions: Edit Profile, Share Profile (customizable Lumora QR Code card + QR Scanner + Copy link), View Archive (Stories Archive calendar/grid, Posts Archive, Live Archive + create Highlight from Archive).
+  - Visitor Actions: Follow / Following / Requested (with Notifications bell, Close Friends, Favorites, Mute, Restrict), Message, Email/Contact (Business), Suggested Users dropdown, Block / Report.
+- Story Highlights Row: `+ New` highlight creator (custom cover & title) + clickable Highlights opening Fullscreen Highlight Viewer.
+- 4 Profile Tabs:
+  1. POSTS (3-column grid with pinned post badges & carousel icons)
+  2. REELS (3-column 9:16 grid with play counts)
+  3. SAVED (owner-only: All Posts + Custom Collections folders — create, rename, edit, delete)
+  4. TAGGED (all posts where user is photo-tagged or `@mentioned`)
+
+I. BROADCAST CHANNELS, COMMUNITIES & EVENTS
+- Creator Broadcast Channels: joinable one-to-many channels with text/photo/voice updates, interactive polls, and emoji reactions.
+- Communities & Events hub: discover/create topic communities & local/virtual events with Going / Interested RSVP and event feed.
+
+J. PROFESSIONAL / CREATOR DASHBOARD & INSIGHTS
+- Accounts Reached, Accounts Engaged, Follower Growth breakdown, and Post/Reel performance metrics (Views, Likes, Comments, Shares, Saves).
+- Drafts & Scheduled Posts publisher, Account Status, and one-tap CSV analytics export.
+
+K. SETTINGS, PRIVACY, SECURITY & ADMIN CENTER
+- Full Settings & Activity hub:
+  - Account Center & Multi-Account Switching, Edit Profile, Switch Account Type (Personal / Creator / Business).
+  - Privacy: Private Account toggle, Close Friends manager, Favorites list, Blocked / Restricted / Muted accounts, Story & Live sharing rules, Comment / Mention / Tag / DM controls, Hidden Words filter, Activity Status & Read Receipts toggles.
+  - Your Activity: Likes history, Comments history, Watch History, Time Spent tracker & Daily Limit / Take a Break reminders, Download Your Data.
+  - Preferences: Theme Switch (OLED Dark / Pure Light / System), Push Notification granular toggles, Data Saver / High-quality upload toggle, Accessibility & Captions, Language.
+  - Security: Two-Factor Authentication (2FA), Password Change, Active Login Sessions.
+  - Legal & About Lumora (Terms, Privacy Policy, Community Guidelines, Creator Credit: Prachurjo Sorkar Porosh · sorkarporosh6@gmail.com · © 2026 Lumora).
+  - Role-Guarded Admin Moderation Center (reports queue, content review, user verification badges, platform announcements).
+
+====================================================================
+5. ANDROID RUNTIME PERMISSIONS & RELEASE APK READINESS
+====================================================================
+- Handle all Android runtime permissions cleanly with rationale dialogs: CAMERA, RECORD_AUDIO, READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_EXTERNAL_STORAGE (API <= 32), POST_NOTIFICATIONS (API 33+), ACCESS_COARSE_LOCATION (optional for geotagging).
+- Support Android 15 edge-to-edge WindowInsets, predictive back gesture, deep links (`https://lumora.social/...` & `lumora://`), ProGuard/R8 release rules, and complete Gradle build config (`assembleDebug` & `assembleRelease`) ready to compile directly into an installable native Android APK.

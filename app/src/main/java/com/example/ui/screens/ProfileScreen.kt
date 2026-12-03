@@ -1,0 +1,1866 @@
+package com.example.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddBox
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PersonPin
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.MediaCodecUtil
+import com.example.data.ThemePreferences
+import com.example.data.model.AccountType
+import com.example.data.model.Post
+import com.example.data.model.PublicProfile
+import com.example.data.model.SavedCollection
+import com.example.data.model.StoryItem
+import com.example.data.model.UiState
+import com.example.ui.components.LumoraLogoMark
+import com.example.ui.components.LumoraMediaSurface
+import com.example.ui.components.MediaCarousel
+import com.example.ui.components.StoryRingAvatar
+import com.example.ui.components.StoryRingState
+import com.example.ui.components.VerifiedBadge
+import com.example.ui.components.formatCompactCount
+import com.example.ui.components.formatRelativeTime
+import com.example.ui.theme.AuroraBrush
+import com.example.ui.theme.LocalLumoraColors
+import com.example.ui.theme.LumoraBlue
+import com.example.ui.theme.LumoraGreen
+import com.example.ui.theme.LumoraHeartRed
+import com.example.ui.theme.TabularCounterStyle
+import com.example.viewmodel.LumoraViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
+
+private enum class ProfileTab(val label: String) {
+    POSTS("Posts"),
+    REELS("Reels"),
+    SAVED("Saved"),
+    TAGGED("Tagged"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProfileScreen(
+    viewModel: LumoraViewModel,
+    targetUserId: String?,
+    themePrefs: ThemePreferences,
+    onBack: (() -> Unit)?,
+    onOpenProfile: (String) -> Unit,
+    onOpenChat: (String) -> Unit,
+    onOpenCreate: () -> Unit,
+    onOpenStories: (List<StoryItem>, Int) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenDashboard: () -> Unit,
+    onOpenChannels: () -> Unit,
+    onSwitchAccount: () -> Unit,
+) {
+    if (onBack != null) {
+        BackHandler { onBack() }
+    }
+
+    val context = LocalContext.current
+    val ext = LocalLumoraColors.current
+    val ownProfileState by viewModel.ownProfileState.collectAsStateWithLifecycle()
+    val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
+    val privateSettings by viewModel.privateSettings.collectAsStateWithLifecycle()
+    val feedState by viewModel.feedPostsState.collectAsStateWithLifecycle()
+    val ownPosts by viewModel.ownPosts.collectAsStateWithLifecycle()
+    val publicStories by viewModel.publicStories.collectAsStateWithLifecycle()
+    val ownStories by viewModel.ownStories.collectAsStateWithLifecycle()
+    val highlights by viewModel.highlights.collectAsStateWithLifecycle()
+    val following by viewModel.following.collectAsStateWithLifecycle()
+    val followers by viewModel.followers.collectAsStateWithLifecycle()
+    val savedCollections by viewModel.savedCollections.collectAsStateWithLifecycle()
+    val likedPostIds by viewModel.likedPostIds.collectAsStateWithLifecycle()
+    val knownAccounts by themePrefs.knownAccounts.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val isOwner = targetUserId.isNullOrBlank() || targetUserId == viewModel.currentUserId
+    val resolvedUid = if (isOwner) viewModel.currentUserId else targetUserId!!
+    val profile = remember(ownProfileState, publicProfiles, resolvedUid, isOwner) {
+        if (isOwner) {
+            (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
+        } else {
+            publicProfiles.firstOrNull { it.userId == resolvedUid }
+                ?: PublicProfile(
+                    id = resolvedUid,
+                    userId = resolvedUid,
+                    username = "lumora_user",
+                    displayName = "Lumora Member",
+                )
+        }
+    }
+
+    val allPublicPosts = (feedState as? UiState.Success)?.data.orEmpty()
+    val userPosts = remember(isOwner, ownPosts, allPublicPosts, resolvedUid) {
+        val raw = if (isOwner) ownPosts else allPublicPosts.filter { it.authorId == resolvedUid }
+        raw.sortedWith(compareByDescending<Post> { it.pinned }.thenByDescending { it.createdAt?.seconds ?: 0L })
+    }
+    val userReels = remember(userPosts) { userPosts.filter { it.postType == "REEL" } }
+    val taggedPosts = remember(allPublicPosts, profile.username) {
+        if (profile.username.isBlank()) emptyList()
+        else allPublicPosts.filter { post ->
+            post.taggedUsers.any { it.equals(profile.username, ignoreCase = true) } ||
+                post.caption.contains("@${profile.username}", ignoreCase = true) ||
+                post.collaboratorUsername.equals(profile.username, ignoreCase = true)
+        }
+    }
+
+    val userStories = remember(isOwner, ownStories, publicStories, resolvedUid) {
+        val src = if (isOwner) ownStories else publicStories.filter { it.authorId == resolvedUid }
+        src.filter { !it.archived }
+    }
+    val userHighlights = remember(highlights, resolvedUid) {
+        highlights.filter { it.authorId == resolvedUid }
+    }
+
+    val isFollowingTarget = remember(following, resolvedUid) {
+        following.any { it.targetId == resolvedUid && it.status == "FOLLOWING" }
+    }
+    val isRequestedTarget = remember(following, resolvedUid) {
+        following.any { it.targetId == resolvedUid && it.status == "REQUESTED" }
+    }
+    val isCloseFriend = privateSettings?.closeFriendIds?.contains(resolvedUid) == true
+    val isFavorite = privateSettings?.favoriteIds?.contains(resolvedUid) == true
+    val isMuted = privateSettings?.mutedIds?.contains(resolvedUid) == true
+    val isRestricted = privateSettings?.restrictedIds?.contains(resolvedUid) == true
+    val isBlocked = privateSettings?.blockedIds?.contains(resolvedUid) == true
+
+    var selectedTab by remember { mutableStateOf(ProfileTab.POSTS) }
+    var selectedCollectionIdx by remember { mutableIntStateOf(0) }
+    var showEditProfile by remember { mutableStateOf(false) }
+    var showShareQr by remember { mutableStateOf(false) }
+    var showMenuSheet by remember { mutableStateOf(false) }
+    var showAccountSwitcher by remember { mutableStateOf(false) }
+    var showArchiveSheet by remember { mutableStateOf(false) }
+    var showHighlightDialog by remember { mutableStateOf(false) }
+    var showNewCollectionDialog by remember { mutableStateOf(false) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+    var showFollowListMode by remember { mutableStateOf<String?>(null) }
+    var showVisitorMenu by remember { mutableStateOf(false) }
+    var focusedPost by remember { mutableStateOf<Post?>(null) }
+    var commentsPost by remember { mutableStateOf<Post?>(null) }
+    var sharePost by remember { mutableStateOf<Post?>(null) }
+    var savePost by remember { mutableStateOf<Post?>(null) }
+
+    val availableTabs = if (isOwner) ProfileTab.entries else listOf(ProfileTab.POSTS, ProfileTab.REELS, ProfileTab.TAGGED)
+
+    val displayedGridPosts = remember(
+        selectedTab,
+        userPosts,
+        userReels,
+        taggedPosts,
+        savedCollections,
+        selectedCollectionIdx,
+        allPublicPosts,
+        ownPosts,
+    ) {
+        when (selectedTab) {
+            ProfileTab.POSTS -> userPosts
+            ProfileTab.REELS -> userReels
+            ProfileTab.TAGGED -> taggedPosts
+            ProfileTab.SAVED -> {
+                val postMap = (allPublicPosts + ownPosts).associateBy { it.id }
+                val activeIds = if (savedCollections.isEmpty()) {
+                    emptyList()
+                } else {
+                    val col = savedCollections.getOrNull(selectedCollectionIdx) ?: savedCollections.first()
+                    col.postIds
+                }
+                activeIds.mapNotNull { postMap[it] }
+            }
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding(),
+    ) {
+        // Top Header Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                IconButton(onClick = onBack, modifier = Modifier.testTag("profile_back_btn")) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(enabled = isOwner) { showAccountSwitcher = true }
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (profile.privateAccount) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Private account",
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                }
+                Text(
+                    text = profile.username.ifBlank { "lumora" },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (profile.verified) {
+                    Spacer(Modifier.width(5.dp))
+                    VerifiedBadge(size = 16.dp)
+                }
+                if (isOwner) {
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = "Switch account",
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            if (isOwner) {
+                IconButton(
+                    onClick = onOpenCreate,
+                    modifier = Modifier.testTag("profile_create_btn"),
+                ) {
+                    Icon(Icons.Filled.AddBox, contentDescription = "Create post or story")
+                }
+                IconButton(
+                    onClick = { showMenuSheet = true },
+                    modifier = Modifier.testTag("profile_menu_btn"),
+                ) {
+                    Icon(Icons.Filled.Menu, contentDescription = "Profile menu")
+                }
+            } else {
+                Box {
+                    IconButton(
+                        onClick = { showVisitorMenu = true },
+                        modifier = Modifier.testTag("visitor_more_btn"),
+                    ) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "User options")
+                    }
+                    DropdownMenu(
+                        expanded = showVisitorMenu,
+                        onDismissRequest = { showVisitorMenu = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(if (isCloseFriend) "Remove from Close Friends" else "Add to Close Friends") },
+                            onClick = {
+                                showVisitorMenu = false
+                                viewModel.toggleUserInPrivacyList(
+                                    "closeFriendIds",
+                                    resolvedUid,
+                                    "Added to Close Friends",
+                                    "Removed from Close Friends",
+                                )
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (isFavorite) "Remove from Favorites" else "Add to Favorites") },
+                            onClick = {
+                                showVisitorMenu = false
+                                viewModel.toggleUserInPrivacyList(
+                                    "favoriteIds",
+                                    resolvedUid,
+                                    "Added to Favorites",
+                                    "Removed from Favorites",
+                                )
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (isMuted) "Unmute account" else "Mute account") },
+                            onClick = {
+                                showVisitorMenu = false
+                                viewModel.toggleUserInPrivacyList(
+                                    "mutedIds",
+                                    resolvedUid,
+                                    "Account muted",
+                                    "Account unmuted",
+                                )
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (isRestricted) "Unrestrict account" else "Restrict account") },
+                            onClick = {
+                                showVisitorMenu = false
+                                viewModel.toggleUserInPrivacyList(
+                                    "restrictedIds",
+                                    resolvedUid,
+                                    "Account restricted",
+                                    "Account unrestricted",
+                                )
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (isBlocked) "Unblock account" else "Block account", color = LumoraHeartRed) },
+                            onClick = {
+                                showVisitorMenu = false
+                                viewModel.toggleUserInPrivacyList(
+                                    "blockedIds",
+                                    resolvedUid,
+                                    "Account blocked",
+                                    "Account unblocked",
+                                )
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Report account", color = LumoraHeartRed) },
+                            onClick = {
+                                showVisitorMenu = false
+                                viewModel.submitReport("USER", resolvedUid, "Reported profile @${profile.username}")
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 84.dp),
+        ) {
+            // Profile Header Info
+            item {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(contentAlignment = Alignment.TopCenter) {
+                            StoryRingAvatar(
+                                avatarData = profile.avatarData,
+                                fallbackInitial = profile.displayName.ifBlank { profile.username },
+                                size = 80.dp,
+                                ringState = when {
+                                    userStories.any { it.audience == "CLOSE_FRIENDS" } -> StoryRingState.CLOSE_FRIENDS
+                                    userStories.isNotEmpty() -> StoryRingState.UNSEEN
+                                    else -> StoryRingState.NONE
+                                },
+                                showAddBadge = isOwner && userStories.isEmpty(),
+                                onClick = {
+                                    if (userStories.isNotEmpty()) {
+                                        onOpenStories(userStories, 0)
+                                    } else if (isOwner) {
+                                        onOpenCreate()
+                                    }
+                                },
+                            )
+                            if (profile.activeNoteText.isNotBlank() || isOwner) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    shape = RoundedCornerShape(14.dp),
+                                    shadowElevation = 2.dp,
+                                    modifier = Modifier
+                                        .padding(bottom = 4.dp)
+                                        .clickable(enabled = isOwner) { showNoteDialog = true },
+                                ) {
+                                    Text(
+                                        text = profile.activeNoteText.ifBlank { "Note..." },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (profile.activeNoteText.isBlank()) ext.secondaryText else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.width(18.dp))
+
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                        ) {
+                            ProfileStatCounter(
+                                count = maxOf(profile.postsCount, userPosts.size.toLong()),
+                                label = "Posts",
+                                onClick = { selectedTab = ProfileTab.POSTS },
+                            )
+                            ProfileStatCounter(
+                                count = if (isOwner) maxOf(profile.followersCount, followers.count { it.status == "FOLLOWING" }.toLong()) else profile.followersCount,
+                                label = "Followers",
+                                onClick = { showFollowListMode = "FOLLOWERS" },
+                            )
+                            ProfileStatCounter(
+                                count = if (isOwner) maxOf(profile.followingCount, following.count { it.status == "FOLLOWING" }.toLong()) else profile.followingCount,
+                                label = "Following",
+                                onClick = { showFollowListMode = "FOLLOWING" },
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Display name + pronouns
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = profile.displayName.ifBlank { profile.username },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (profile.pronouns.isNotBlank()) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = profile.pronouns,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryText,
+                            )
+                        }
+                    }
+
+                    if (profile.category.isNotBlank() || profile.accountType != "PERSONAL") {
+                        Text(
+                            text = profile.category.ifBlank { profile.accountType.lowercase().replaceFirstChar { it.uppercase() } },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = LumoraBlue,
+                        )
+                    }
+
+                    if (profile.bio.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = profile.bio,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+
+                    if (profile.websiteUrl.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.clickable {
+                                val normalized = if (profile.websiteUrl.startsWith("http")) profile.websiteUrl else "https://${profile.websiteUrl}"
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
+                                }
+                            },
+                        ) {
+                            Icon(Icons.Filled.Link, contentDescription = null, tint = LumoraBlue, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = profile.websiteUrl.removePrefix("https://").removePrefix("http://"),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = LumoraBlue,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+
+                    // Professional / Creator Dashboard Pill
+                    if (isOwner) {
+                        Spacer(Modifier.height(10.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("profile_dashboard_pill")
+                                .clickable { onOpenDashboard() },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Filled.BarChart, contentDescription = null, tint = LumoraBlue, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Professional dashboard",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    val totalReach = userPosts.sumOf { it.viewsCount + it.likesCount * 3L }
+                                    Text(
+                                        text = "${formatCompactCount(totalReach)} accounts reached · Insights & Drafts",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ext.secondaryText,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // Primary Action Buttons
+                    if (isOwner) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { showEditProfile = true },
+                                modifier = Modifier.weight(1f).height(40.dp).testTag("edit_profile_btn"),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Text("Edit profile", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                            OutlinedButton(
+                                onClick = { showShareQr = true },
+                                modifier = Modifier.weight(1f).height(40.dp).testTag("share_profile_btn"),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Text("Share profile", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("profile_archive_btn")
+                                    .clickable { showArchiveSheet = true },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.Archive, contentDescription = "Archive", modifier = Modifier.size(19.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Button(
+                                onClick = { viewModel.toggleFollow(profile) },
+                                modifier = Modifier.weight(1f).height(40.dp).testTag("profile_follow_btn"),
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (isFollowingTarget || isRequestedTarget) MaterialTheme.colorScheme.surfaceVariant else LumoraBlue,
+                                    contentColor = if (isFollowingTarget || isRequestedTarget) MaterialTheme.colorScheme.onSurface else Color.White,
+                                ),
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Text(
+                                    text = when {
+                                        isFollowingTarget -> "Following"
+                                        isRequestedTarget -> "Requested"
+                                        else -> "Follow"
+                                    },
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    viewModel.openOrCreateChat(listOf(profile)) { chatId ->
+                                        onOpenChat(chatId)
+                                    }
+                                },
+                                modifier = Modifier.weight(1f).height(40.dp).testTag("profile_message_btn"),
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(0.dp),
+                            ) {
+                                Text("Message", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            }
+                            Surface(
+                                color = if (isCloseFriend) LumoraGreen.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clickable {
+                                        viewModel.toggleUserInPrivacyList(
+                                            "closeFriendIds",
+                                            resolvedUid,
+                                            "Added to Close Friends",
+                                            "Removed from Close Friends",
+                                        )
+                                    },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Filled.Star,
+                                        contentDescription = "Close Friends",
+                                        tint = if (isCloseFriend) LumoraGreen else ext.secondaryText,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Story Highlights Row
+            if (isOwner || userHighlights.isNotEmpty()) {
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        if (isOwner) {
+                            item {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .width(66.dp)
+                                        .testTag("add_highlight_btn")
+                                        .clickable { showHighlightDialog = true },
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(62.dp)
+                                            .clip(CircleShape)
+                                            .border(1.2.dp, ext.hairlineBorder, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = "New highlight", modifier = Modifier.size(26.dp))
+                                    }
+                                    Spacer(Modifier.height(5.dp))
+                                    Text("New", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                                }
+                            }
+                        }
+                        items(userHighlights, key = { it.id }) { highlight ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier
+                                    .width(66.dp)
+                                    .clickable {
+                                        val matching = (ownStories + publicStories)
+                                            .distinctBy { it.id }
+                                            .filter { highlight.storyIds.contains(it.id) || it.authorId == resolvedUid }
+                                        if (matching.isNotEmpty()) {
+                                            onOpenStories(matching, 0)
+                                        } else {
+                                            viewModel.showToast("Highlight \"${highlight.title}\" has no stories yet")
+                                        }
+                                    },
+                            ) {
+                                StoryRingAvatar(
+                                    avatarData = highlight.coverData.ifBlank { profile.avatarData },
+                                    fallbackInitial = highlight.title,
+                                    size = 56.dp,
+                                    ringState = StoryRingState.SEEN,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = highlight.title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Profile Grid Tabs
+            item {
+                Column {
+                    HorizontalDivider(thickness = 0.8.dp, color = ext.hairlineBorder)
+                    Row(modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        availableTabs.forEach { tab ->
+                            val selected = selectedTab == tab
+                            val icon = when (tab) {
+                                ProfileTab.POSTS -> Icons.Filled.GridOn
+                                ProfileTab.REELS -> Icons.Filled.Movie
+                                ProfileTab.SAVED -> Icons.Filled.Bookmark
+                                ProfileTab.TAGGED -> Icons.Filled.PersonPin
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxSize()
+                                    .testTag("profile_tab_${tab.name.lowercase()}")
+                                    .clickable { selectedTab = tab },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) MaterialTheme.colorScheme.onBackground else ext.secondaryText,
+                                    modifier = Modifier.size(24.dp),
+                                )
+                                if (selected) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .height(2.dp)
+                                            .background(MaterialTheme.colorScheme.onBackground),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(thickness = 0.6.dp, color = ext.hairlineBorder)
+                }
+            }
+
+            // Saved Collections Sub-strip
+            if (isOwner && selectedTab == ProfileTab.SAVED) {
+                item {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        item {
+                            FilterChip(
+                                selected = false,
+                                onClick = { showNewCollectionDialog = true },
+                                label = { Text("+ New Collection") },
+                            )
+                        }
+                        items(savedCollections.size) { idx ->
+                            val col = savedCollections[idx]
+                            FilterChip(
+                                selected = selectedCollectionIdx == idx,
+                                onClick = { selectedCollectionIdx = idx },
+                                label = { Text("${col.name} (${col.postIds.size})") },
+                                trailingIcon = if (savedCollections.size > 1) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = "Delete collection",
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clickable {
+                                                    viewModel.deleteCollection(col.id)
+                                                    selectedCollectionIdx = 0
+                                                },
+                                        )
+                                    }
+                                } else null,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Grid Content or Empty State
+            if (displayedGridPosts.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp, horizontal = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        LumoraLogoMark(size = 44.dp)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = when (selectedTab) {
+                                ProfileTab.POSTS -> "No posts yet"
+                                ProfileTab.REELS -> "No Reels shared yet"
+                                ProfileTab.SAVED -> "No saved posts yet"
+                                ProfileTab.TAGGED -> "No tagged posts yet"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = if (isOwner && selectedTab == ProfileTab.POSTS) {
+                                "Share your first photo, carousel, or Reel to light up your Lumora grid."
+                            } else {
+                                "When content is shared here, it will appear in this grid."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryText,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (isOwner && (selectedTab == ProfileTab.POSTS || selectedTab == ProfileTab.REELS)) {
+                            Spacer(Modifier.height(14.dp))
+                            Button(
+                                onClick = onOpenCreate,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                            ) {
+                                Text("Create Now", color = Color.White)
+                            }
+                        }
+                    }
+                }
+            } else {
+                val rows = displayedGridPosts.chunked(3)
+                items(rows.size) { rowIdx ->
+                    val rowPosts = rows[rowIdx]
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 1.5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                    ) {
+                        rowPosts.forEach { post ->
+                            val ratio = if (selectedTab == ProfileTab.REELS) 9f / 14f else 1f
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(ratio)
+                                    .clickable { focusedPost = post },
+                            ) {
+                                LumoraMediaSurface(
+                                    mediaUrl = post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id },
+                                    filterName = post.filterName,
+                                    contentDescription = post.caption.ifBlank { "Profile post" },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                if (post.pinned) {
+                                    Icon(
+                                        Icons.Filled.PushPin,
+                                        contentDescription = "Pinned",
+                                        tint = Color.White,
+                                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp),
+                                    )
+                                } else if (post.mediaUrls.size > 1) {
+                                    Icon(
+                                        Icons.Filled.Collections,
+                                        contentDescription = "Carousel",
+                                        tint = Color.White,
+                                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp),
+                                    )
+                                } else if (post.postType == "REEL") {
+                                    Row(
+                                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = formatCompactCount(maxOf(1L, post.viewsCount + post.likesCount)),
+                                            color = Color.White,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        repeat(3 - rowPosts.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ==================== MODALS & SHEETS ====================
+
+    if (showEditProfile) {
+        EditProfileSheet(
+            profile = profile,
+            onDismiss = { showEditProfile = false },
+            onSave = { username, displayName, pronouns, bio, category, website, avatarData, accountType, privateAcc ->
+                viewModel.saveProfile(
+                    username = username,
+                    displayName = displayName,
+                    pronouns = pronouns,
+                    bio = bio,
+                    category = category,
+                    websiteUrl = website,
+                    avatarData = avatarData,
+                    accountType = accountType,
+                    privateAccount = privateAcc,
+                    isNewProfile = false,
+                    onComplete = { showEditProfile = false },
+                )
+            },
+        )
+    }
+
+    if (showShareQr) {
+        ShareProfileQrDialog(
+            profile = profile,
+            onDismiss = { showShareQr = false },
+            onCopied = { viewModel.showToast("Profile link copied") },
+        )
+    }
+
+    if (showMenuSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showMenuSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                ProfileMenuRow(Icons.Filled.Settings, "Settings & Privacy") {
+                    showMenuSheet = false
+                    onOpenSettings()
+                }
+                ProfileMenuRow(Icons.Filled.BarChart, "Creator & Business Dashboard") {
+                    showMenuSheet = false
+                    onOpenDashboard()
+                }
+                ProfileMenuRow(Icons.Filled.Campaign, "Broadcast Channels & Communities") {
+                    showMenuSheet = false
+                    onOpenChannels()
+                }
+                ProfileMenuRow(Icons.Filled.Archive, "Archive (Stories & Posts)") {
+                    showMenuSheet = false
+                    showArchiveSheet = true
+                }
+                ProfileMenuRow(Icons.Filled.Bookmark, "Saved Collections") {
+                    showMenuSheet = false
+                    selectedTab = ProfileTab.SAVED
+                }
+                ProfileMenuRow(Icons.Filled.QrCode2, "Lumora QR Code") {
+                    showMenuSheet = false
+                    showShareQr = true
+                }
+            }
+        }
+    }
+
+    if (showAccountSwitcher) {
+        ModalBottomSheet(
+            onDismissRequest = { showAccountSwitcher = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                Text("Accounts on this device", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StoryRingAvatar(
+                        avatarData = profile.avatarData,
+                        fallbackInitial = profile.username,
+                        size = 44.dp,
+                        ringState = StoryRingState.UNSEEN,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("@${profile.username}", fontWeight = FontWeight.Bold)
+                        Text("Active Lumora account", style = MaterialTheme.typography.labelSmall, color = LumoraGreen)
+                    }
+                }
+                knownAccounts.filterNot { it.contains(profile.username, ignoreCase = true) }.forEach { label ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showAccountSwitcher = false
+                                onSwitchAccount()
+                            }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LumoraLogoMark(size = 36.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Text("Switch", color = LumoraBlue, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        showAccountSwitcher = false
+                        onSwitchAccount()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                ) {
+                    Text("Switch or add Google account")
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+
+    if (showArchiveSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showArchiveSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Stories Archive", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        showArchiveSheet = false
+                        showHighlightDialog = true
+                    }) {
+                        Text("+ Create Highlight", color = LumoraBlue)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                if (ownStories.isEmpty()) {
+                    Text(
+                        "Your shared stories will automatically archive here.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.secondaryText,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                } else {
+                    LazyColumn(modifier = Modifier.height(320.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ownStories, key = { it.id }) { story ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .clickable {
+                                        showArchiveSheet = false
+                                        onOpenStories(listOf(story), 0)
+                                    }
+                                    .padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(modifier = Modifier.size(46.dp).clip(RoundedCornerShape(8.dp))) {
+                                    LumoraMediaSurface(
+                                        mediaUrl = story.mediaData.ifBlank { story.backgroundStyle },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        story.textOverlay.ifBlank { "Story · ${story.audience}" },
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        "${story.viewsCount} views · ${formatRelativeTime(story.createdAt)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ext.secondaryText,
+                                    )
+                                }
+                                IconButton(onClick = { viewModel.deleteStory(story.id) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete story", tint = LumoraHeartRed)
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    if (showHighlightDialog) {
+        var title by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showHighlightDialog = false },
+            title = { Text("New Story Highlight") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it.take(30) },
+                        label = { Text("Highlight name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "Includes ${ownStories.size} archived/active stories.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ext.secondaryText,
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.createHighlight(
+                            title = title.ifBlank { "Highlights" },
+                            coverData = ownStories.firstOrNull()?.mediaData.orEmpty().ifBlank { profile.avatarData },
+                            storyIds = ownStories.take(15).map { it.id },
+                        )
+                        showHighlightDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                ) {
+                    Text("Save", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHighlightDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showNewCollectionDialog) {
+        var colName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showNewCollectionDialog = false },
+            title = { Text("New Saved Collection") },
+            text = {
+                OutlinedTextField(
+                    value = colName,
+                    onValueChange = { colName = it.take(40) },
+                    label = { Text("Collection name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (colName.isNotBlank()) {
+                            viewModel.createCollection(colName.trim())
+                            showNewCollectionDialog = false
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                ) {
+                    Text("Create", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewCollectionDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showNoteDialog) {
+        var noteText by remember { mutableStateOf(profile.activeNoteText) }
+        var noteMusic by remember { mutableStateOf(profile.activeNoteMusic) }
+        var noteAudience by remember { mutableStateOf(profile.activeNoteAudience.ifBlank { "FOLLOWERS" }) }
+        AlertDialog(
+            onDismissRequest = { showNoteDialog = false },
+            title = { Text("Share a 24h Note") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = noteText,
+                        onValueChange = { noteText = it.take(60) },
+                        label = { Text("What's on your mind? (60 chars)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = noteMusic,
+                        onValueChange = { noteMusic = it.take(40) },
+                        label = { Text("Song clip (optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = noteAudience == "FOLLOWERS",
+                            onClick = { noteAudience = "FOLLOWERS" },
+                            label = { Text("Followers") },
+                        )
+                        FilterChip(
+                            selected = noteAudience == "CLOSE_FRIENDS",
+                            onClick = { noteAudience = "CLOSE_FRIENDS" },
+                            label = { Text("Close Friends") },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.updateActiveNote(noteText, noteMusic, noteAudience)
+                        showNoteDialog = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                ) {
+                    Text("Share", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.updateActiveNote("", "", "FOLLOWERS")
+                    showNoteDialog = false
+                }) { Text("Clear Note") }
+            },
+        )
+    }
+
+    if (showFollowListMode != null) {
+        val mode = showFollowListMode!!
+        var filterQuery by remember { mutableStateOf("") }
+        ModalBottomSheet(
+            onDismissRequest = { showFollowListMode = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    text = if (mode == "FOLLOWERS") "Followers" else "Following",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = filterQuery,
+                    onValueChange = { filterQuery = it },
+                    placeholder = { Text("Search users...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                val matchingProfiles = remember(mode, followers, following, publicProfiles, filterQuery, isOwner) {
+                    val base = if (isOwner) {
+                        if (mode == "FOLLOWERS") {
+                            followers.map { rec ->
+                                publicProfiles.firstOrNull { it.userId == rec.followerId }
+                                    ?: PublicProfile(
+                                        id = rec.followerId,
+                                        userId = rec.followerId,
+                                        username = rec.followerUsername,
+                                        displayName = rec.followerUsername,
+                                        avatarData = rec.followerAvatar,
+                                    )
+                            }
+                        } else {
+                            following.map { rec ->
+                                publicProfiles.firstOrNull { it.userId == rec.targetId }
+                                    ?: PublicProfile(
+                                        id = rec.targetId,
+                                        userId = rec.targetId,
+                                        username = rec.targetUsername,
+                                        displayName = rec.targetUsername,
+                                        avatarData = rec.targetAvatar,
+                                    )
+                            }
+                        }
+                    } else {
+                        publicProfiles.filter { it.userId != resolvedUid }
+                    }
+                    if (filterQuery.isBlank()) base
+                    else base.filter {
+                        it.username.contains(filterQuery, ignoreCase = true) ||
+                            it.displayName.contains(filterQuery, ignoreCase = true)
+                    }
+                }
+
+                LazyColumn(modifier = Modifier.height(340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (matchingProfiles.isEmpty()) {
+                        item {
+                            Text(
+                                "No accounts found.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryText,
+                                modifier = Modifier.padding(vertical = 20.dp),
+                            )
+                        }
+                    } else {
+                        items(matchingProfiles, key = { it.userId }) { user ->
+                            val amFollowing = following.any { it.targetId == user.userId }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        showFollowListMode = null
+                                        onOpenProfile(user.userId)
+                                    }
+                                    .padding(vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                StoryRingAvatar(
+                                    avatarData = user.avatarData,
+                                    fallbackInitial = user.username,
+                                    size = 42.dp,
+                                    ringState = StoryRingState.NONE,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(user.username, fontWeight = FontWeight.Bold)
+                                        if (user.verified) {
+                                            Spacer(Modifier.width(4.dp))
+                                            VerifiedBadge(size = 13.dp)
+                                        }
+                                    }
+                                    Text(user.displayName, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                                }
+                                if (user.userId != viewModel.currentUserId) {
+                                    OutlinedButton(
+                                        onClick = { viewModel.toggleFollow(user) },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    ) {
+                                        Text(if (amFollowing) "Following" else "Follow", fontSize = 12.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+
+    // Focused Post Preview Modal
+    focusedPost?.let { post ->
+        val isLiked = likedPostIds.contains(post.id)
+        val isSaved = savedCollections.any { it.postIds.contains(post.id) }
+        val isPostOwner = post.authorId == viewModel.currentUserId
+        ModalBottomSheet(
+            onDismissRequest = { focusedPost = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = 24.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StoryRingAvatar(
+                        avatarData = post.authorAvatar,
+                        fallbackInitial = post.authorUsername,
+                        size = 34.dp,
+                        ringState = StoryRingState.NONE,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(post.authorUsername, fontWeight = FontWeight.Bold)
+                        if (post.location.isNotBlank()) {
+                            Text(post.location, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                        }
+                    }
+                    if (isPostOwner) {
+                        TextButton(onClick = {
+                            viewModel.updatePostOwnerFields(
+                                post.id,
+                                mapOf("pinned" to !post.pinned),
+                                if (post.pinned) "Unpinned from profile" else "Pinned to profile",
+                            )
+                            focusedPost = null
+                        }) {
+                            Text(if (post.pinned) "Unpin" else "Pin")
+                        }
+                        IconButton(onClick = {
+                            viewModel.deletePost(post.id)
+                            focusedPost = null
+                        }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete post", tint = LumoraHeartRed)
+                        }
+                    }
+                }
+                MediaCarousel(
+                    mediaUrls = post.mediaUrls,
+                    filterName = post.filterName,
+                    taggedUsers = post.taggedUsers,
+                    aspectRatio = post.aspectRatio,
+                    onDoubleTapLike = { if (!isLiked) viewModel.toggleLike(post) },
+                    onTagClick = { tag ->
+                        publicProfiles.firstOrNull { it.username.equals(tag, ignoreCase = true) }?.let {
+                            focusedPost = null
+                            onOpenProfile(it.userId)
+                        }
+                    },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = { viewModel.toggleLike(post) }) {
+                        Icon(
+                            imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = "Like",
+                            tint = if (isLiked) LumoraHeartRed else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    IconButton(onClick = {
+                        focusedPost = null
+                        commentsPost = post
+                        viewModel.openPostComments(post.id)
+                    }) {
+                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Comments")
+                    }
+                    IconButton(onClick = {
+                        focusedPost = null
+                        sharePost = post
+                    }) {
+                        Icon(Icons.Filled.Share, contentDescription = "Share")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = {
+                        focusedPost = null
+                        savePost = post
+                    }) {
+                        Icon(
+                            imageVector = if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+                            contentDescription = "Save",
+                        )
+                    }
+                }
+                Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    if (!post.hideLikeCount) {
+                        Text("${formatCompactCount(post.likesCount)} likes", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge)
+                    }
+                    if (post.caption.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text("${post.authorUsername} ${post.caption}", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(formatRelativeTime(post.createdAt), style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                }
+            }
+        }
+    }
+
+    commentsPost?.let { post ->
+        PostCommentsBottomSheet(
+            post = post,
+            viewModel = viewModel,
+            onDismiss = {
+                commentsPost = null
+                viewModel.openPostComments(null)
+            },
+            onOpenProfile = { uid ->
+                commentsPost = null
+                viewModel.openPostComments(null)
+                onOpenProfile(uid)
+            },
+        )
+    }
+
+    sharePost?.let { post ->
+        PostShareBottomSheet(
+            post = post,
+            viewModel = viewModel,
+            onDismiss = { sharePost = null },
+            onQuotePost = {
+                sharePost = null
+                viewModel.publishPost(
+                    postType = "PHOTO",
+                    mediaUrls = post.mediaUrls.take(1),
+                    caption = "Quoting @${post.authorUsername}: ${post.caption.take(120)}",
+                    location = "",
+                    musicTitle = "",
+                    musicArtist = "",
+                    filterName = "Normal",
+                    aspectRatio = "1:1",
+                    altText = "",
+                    taggedUsers = listOf(post.authorUsername),
+                    collaboratorUsername = "",
+                    visibility = "PUBLIC",
+                    hideLikeCount = false,
+                    commentsDisabled = false,
+                    paidPartnership = false,
+                    quotedPost = post,
+                )
+            },
+            onAddToStory = {
+                sharePost = null
+                viewModel.publishStory(
+                    mediaType = "PHOTO",
+                    mediaData = post.mediaUrls.firstOrNull().orEmpty(),
+                    textOverlay = "Shared @${post.authorUsername}'s post",
+                    backgroundStyle = "AURORA",
+                    musicTitle = post.musicTitle,
+                    audience = "PUBLIC",
+                    stickerType = "NONE",
+                    stickerPrompt = "",
+                    stickerOptionA = "",
+                    stickerOptionB = "",
+                    stickerLinkUrl = "",
+                )
+            },
+        )
+    }
+
+    savePost?.let { post ->
+        SaveToCollectionBottomSheet(
+            post = post,
+            viewModel = viewModel,
+            onDismiss = { savePost = null },
+        )
+    }
+}
+
+@Composable
+private fun ProfileStatCounter(
+    count: Long,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = formatCompactCount(count),
+            style = TabularCounterStyle.copy(fontSize = 17.sp, fontWeight = FontWeight.Bold),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = LocalLumoraColors.current.secondaryText,
+        )
+    }
+}
+
+@Composable
+private fun ProfileMenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(14.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditProfileSheet(
+    profile: PublicProfile,
+    onDismiss: () -> Unit,
+    onSave: (
+        username: String,
+        displayName: String,
+        pronouns: String,
+        bio: String,
+        category: String,
+        website: String,
+        avatarData: String,
+        accountType: String,
+        privateAcc: Boolean,
+    ) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var username by remember { mutableStateOf(profile.username) }
+    var displayName by remember { mutableStateOf(profile.displayName) }
+    var pronouns by remember { mutableStateOf(profile.pronouns) }
+    var bio by remember { mutableStateOf(profile.bio) }
+    var category by remember { mutableStateOf(profile.category) }
+    var website by remember { mutableStateOf(profile.websiteUrl) }
+    var avatarData by remember { mutableStateOf(profile.avatarData) }
+    var accountType by remember { mutableStateOf(profile.accountType.ifBlank { "PERSONAL" }) }
+    var privateAcc by remember { mutableStateOf(profile.privateAccount) }
+
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val encoded = withContext(Dispatchers.IO) {
+                    MediaCodecUtil.compressUriToDataUri(context, uri, maxDimension = 384, quality = 74)
+                }
+                if (!encoded.isNullOrBlank()) {
+                    avatarData = encoded
+                }
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("Edit Profile", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    StoryRingAvatar(
+                        avatarData = avatarData,
+                        fallbackInitial = displayName.ifBlank { username },
+                        size = 76.dp,
+                        ringState = StoryRingState.UNSEEN,
+                        onClick = {
+                            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    )
+                    TextButton(onClick = {
+                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    }) {
+                        Text("Change profile photo", color = LumoraBlue)
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = displayName,
+                onValueChange = { displayName = it.take(60) },
+                label = { Text("Display Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = username,
+                onValueChange = { username = it.lowercase().replace(Regex("[^a-z0-9._]"), "").take(30) },
+                label = { Text("Username") },
+                prefix = { Text("@") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = pronouns,
+                onValueChange = { pronouns = it.take(24) },
+                label = { Text("Pronouns") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = bio,
+                onValueChange = { bio = it.take(240) },
+                label = { Text("Bio") },
+                maxLines = 3,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = category,
+                onValueChange = { category = it.take(40) },
+                label = { Text("Category (e.g. Photographer, Digital Creator)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = website,
+                onValueChange = { website = it.take(120) },
+                label = { Text("Website Link") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Text("Account Type", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AccountType.entries.forEach { type ->
+                    FilterChip(
+                        selected = accountType == type.name,
+                        onClick = { accountType = type.name },
+                        label = { Text(type.label) },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Private Account", fontWeight = FontWeight.SemiBold)
+                    Text("Approve new followers manually", style = MaterialTheme.typography.labelSmall, color = LocalLumoraColors.current.secondaryText)
+                }
+                Switch(checked = privateAcc, onCheckedChange = { privateAcc = it })
+            }
+
+            Button(
+                onClick = {
+                    onSave(username, displayName, pronouns, bio, category, website, avatarData, accountType, privateAcc)
+                },
+                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("save_profile_btn"),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+            ) {
+                Text("Save Changes", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+@Composable
+private fun ShareProfileQrDialog(
+    profile: PublicProfile,
+    onDismiss: () -> Unit,
+    onCopied: () -> Unit,
+) {
+    val context = LocalContext.current
+    val profileUrl = "https://lumora.social/u/${profile.username.ifBlank { profile.userId }}"
+    val seed = abs(profileUrl.hashCode())
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                LumoraLogoMark(size = 24.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Lumora QR Card", fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(AuroraBrush)
+                        .padding(14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White)
+                            .padding(12.dp),
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val grid = 15
+                            val cell = size.width / grid
+                            for (r in 0 until grid) {
+                                for (c in 0 until grid) {
+                                    val isFinder = (r < 4 && c < 4) || (r < 4 && c >= grid - 4) || (r >= grid - 4 && c < 4)
+                                    val isCenter = r in 6..8 && c in 6..8
+                                    val bit = ((seed xor (r * 31 + c * 17)) and 3) == 0
+                                    if (!isCenter && (isFinder || bit)) {
+                                        drawRect(
+                                            color = Color.Black,
+                                            topLeft = Offset(c * cell, r * cell),
+                                            size = Size(cell * 0.88f, cell * 0.88f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        LumoraLogoMark(size = 34.dp, modifier = Modifier.align(Alignment.Center))
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("@${profile.username}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(profileUrl, style = MaterialTheme.typography.labelSmall, color = LocalLumoraColors.current.secondaryText)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "Connect with me on Lumora: $profileUrl")
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Share Lumora Profile"))
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+            ) {
+                Text("Share", color = Color.White)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("Lumora Profile", profileUrl))
+                onCopied()
+            }) {
+                Text("Copy Link")
+            }
+        },
+    )
+}

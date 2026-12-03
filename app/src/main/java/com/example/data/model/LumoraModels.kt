@@ -1,0 +1,390 @@
+package com.example.data.model
+
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
+
+sealed interface UiState<out T> {
+    data object Loading : UiState<Nothing>
+    data class Success<T>(val data: T) : UiState<T>
+    data class Error(val message: String) : UiState<Nothing>
+}
+
+enum class FeedFilter(val label: String) {
+    FOR_YOU("For you"),
+    FOLLOWING("Following"),
+    FAVORITES("Favorites"),
+}
+
+enum class AccountType(val label: String) {
+    PERSONAL("Personal"),
+    CREATOR("Creator"),
+    BUSINESS("Business"),
+}
+
+enum class LumoraFilterPreset(val label: String) {
+    NORMAL("Normal"),
+    CLARENDON("Clarendon"),
+    GINGHAM("Gingham"),
+    MOON("Moon"),
+    LARK("Lark"),
+    REYES("Reyes"),
+    JUNO("Juno"),
+    SLUMBER("Slumber"),
+    ADEN("Aden"),
+}
+
+@Keep
+@IgnoreExtraProperties
+data class PublicProfile(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val username: String = "",
+    val displayName: String = "",
+    val pronouns: String = "",
+    val bio: String = "",
+    val category: String = "",
+    val websiteUrl: String = "",
+    val extraLinks: List<String> = emptyList(),
+    val avatarData: String = "",
+    val accountType: String = "PERSONAL",
+    val visibility: String = "PUBLIC",
+    val privateAccount: Boolean = false,
+    val verified: Boolean = false,
+    val followersCount: Long = 0L,
+    val followingCount: Long = 0L,
+    val postsCount: Long = 0L,
+    val activeNoteText: String = "",
+    val activeNoteMusic: String = "",
+    val activeNoteAudience: String = "FOLLOWERS",
+    val onlineStatus: Boolean = true,
+    @ServerTimestamp val lastActiveAt: Timestamp? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class PrivateUserSettings(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val email: String = "",
+    val activityStatusEnabled: Boolean = true,
+    val readReceiptsEnabled: Boolean = true,
+    val hideLikeCountsDefault: Boolean = false,
+    val dataSaverEnabled: Boolean = false,
+    val highQualityUploads: Boolean = true,
+    val captionsEnabled: Boolean = true,
+    val twoFactorEnabled: Boolean = false,
+    val dailyLimitMinutes: Long = 60L,
+    val languageCode: String = "en",
+    val hiddenWords: List<String> = emptyList(),
+    val closeFriendIds: List<String> = emptyList(),
+    val favoriteIds: List<String> = emptyList(),
+    val blockedIds: List<String> = emptyList(),
+    val restrictedIds: List<String> = emptyList(),
+    val mutedIds: List<String> = emptyList(),
+    val recentSearches: List<String> = emptyList(),
+    val notifyLikes: Boolean = true,
+    val notifyComments: Boolean = true,
+    val notifyFollows: Boolean = true,
+    val notifyMessages: Boolean = true,
+    val notifyLive: Boolean = true,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class Post(
+    @DocumentId val id: String = "",
+    val authorId: String = "",
+    val authorUsername: String = "",
+    val authorDisplayName: String = "",
+    val authorAvatar: String = "",
+    val authorVerified: Boolean = false,
+    val collaboratorUsername: String = "",
+    val postType: String = "PHOTO",
+    val mediaUrls: List<String> = emptyList(),
+    val caption: String = "",
+    val location: String = "",
+    val musicTitle: String = "",
+    val musicArtist: String = "",
+    val filterName: String = "Normal",
+    val aspectRatio: String = "1:1",
+    val altText: String = "",
+    val taggedUsers: List<String> = emptyList(),
+    val hashtags: List<String> = emptyList(),
+    val visibility: String = "PUBLIC",
+    val hideLikeCount: Boolean = false,
+    val commentsDisabled: Boolean = false,
+    val pinned: Boolean = false,
+    val paidPartnership: Boolean = false,
+    val quotedPostId: String = "",
+    val quotedAuthorUsername: String = "",
+    val quotedCaption: String = "",
+    val likesCount: Long = 0L,
+    val commentsCount: Long = 0L,
+    val sharesCount: Long = 0L,
+    val savesCount: Long = 0L,
+    val viewsCount: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class PostLike(
+    @DocumentId val id: String = "",
+    val postId: String = "",
+    val userId: String = "",
+    val username: String = "",
+    val displayName: String = "",
+    val avatarData: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CommentItem(
+    @DocumentId val id: String = "",
+    val postId: String = "",
+    val authorId: String = "",
+    val authorUsername: String = "",
+    val authorAvatar: String = "",
+    val authorVerified: Boolean = false,
+    val parentCommentId: String = "",
+    val text: String = "",
+    val pinned: Boolean = false,
+    val likesCount: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class StoryItem(
+    @DocumentId val id: String = "",
+    val authorId: String = "",
+    val authorUsername: String = "",
+    val authorAvatar: String = "",
+    val authorVerified: Boolean = false,
+    val mediaData: String = "",
+    val mediaType: String = "TEXT",
+    val textOverlay: String = "",
+    val backgroundStyle: String = "AURORA",
+    val musicTitle: String = "",
+    val audience: String = "PUBLIC",
+    val stickerType: String = "NONE",
+    val stickerPrompt: String = "",
+    val stickerOptionA: String = "",
+    val stickerOptionB: String = "",
+    val stickerVotesA: Long = 0L,
+    val stickerVotesB: Long = 0L,
+    val stickerSliderAvg: Long = 75L,
+    val stickerLinkUrl: String = "",
+    val archived: Boolean = false,
+    val viewsCount: Long = 0L,
+    val likesCount: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class HighlightItem(
+    @DocumentId val id: String = "",
+    val authorId: String = "",
+    val title: String = "",
+    val coverData: String = "",
+    val storyIds: List<String> = emptyList(),
+    val visibility: String = "PUBLIC",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FollowRecord(
+    @DocumentId val id: String = "",
+    val followerId: String = "",
+    val followerUsername: String = "",
+    val followerAvatar: String = "",
+    val targetId: String = "",
+    val targetUsername: String = "",
+    val targetAvatar: String = "",
+    val status: String = "FOLLOWING",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ChatThread(
+    @DocumentId val id: String = "",
+    val memberUids: List<String> = emptyList(),
+    val memberNames: List<String> = emptyList(),
+    val title: String = "",
+    val groupChat: Boolean = false,
+    val folder: String = "PRIMARY",
+    val themeName: String = "Aurora",
+    val vanishMode: Boolean = false,
+    val pinnedByUids: List<String> = emptyList(),
+    val mutedByUids: List<String> = emptyList(),
+    val lastMessageText: String = "",
+    val lastMessageSenderId: String = "",
+    val typingUids: List<String> = emptyList(),
+    val activeCallType: String = "NONE",
+    val activeCallHostId: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ChatMessage(
+    @DocumentId val id: String = "",
+    val chatId: String = "",
+    val memberUids: List<String> = emptyList(),
+    val senderId: String = "",
+    val senderUsername: String = "",
+    val text: String = "",
+    val messageType: String = "TEXT",
+    val mediaData: String = "",
+    val voiceDurationSec: Long = 0L,
+    val sharedPostId: String = "",
+    val replyToPreview: String = "",
+    val reactionEmoji: String = "",
+    val edited: Boolean = false,
+    val unsent: Boolean = false,
+    val vanish: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class SavedCollection(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val name: String = "",
+    val postIds: List<String> = emptyList(),
+    val coverData: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class DraftItem(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val postType: String = "PHOTO",
+    val caption: String = "",
+    val location: String = "",
+    val musicTitle: String = "",
+    val filterName: String = "Normal",
+    val visibility: String = "PUBLIC",
+    val scheduledLabel: String = "",
+    val mediaData: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class NotificationItem(
+    @DocumentId val id: String = "",
+    val recipientId: String = "",
+    val actorId: String = "",
+    val actorUsername: String = "",
+    val actorAvatar: String = "",
+    val type: String = "LIKE",
+    val message: String = "",
+    val targetPostId: String = "",
+    val read: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class BroadcastChannel(
+    @DocumentId val id: String = "",
+    val creatorId: String = "",
+    val creatorUsername: String = "",
+    val creatorAvatar: String = "",
+    val creatorVerified: Boolean = false,
+    val name: String = "",
+    val description: String = "",
+    val membersCount: Long = 1L,
+    val visibility: String = "PUBLIC",
+    val lastUpdateText: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ChannelUpdate(
+    @DocumentId val id: String = "",
+    val channelId: String = "",
+    val creatorId: String = "",
+    val text: String = "",
+    val pollQuestion: String = "",
+    val pollOptionA: String = "",
+    val pollOptionB: String = "",
+    val votesA: Long = 0L,
+    val votesB: Long = 0L,
+    val reactionsCount: Long = 0L,
+    val visibility: String = "PUBLIC",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CommunityEvent(
+    @DocumentId val id: String = "",
+    val creatorId: String = "",
+    val creatorUsername: String = "",
+    val name: String = "",
+    val description: String = "",
+    val category: String = "Design",
+    val itemType: String = "COMMUNITY",
+    val eventDateLabel: String = "",
+    val eventLocation: String = "",
+    val membersCount: Long = 1L,
+    val goingCount: Long = 0L,
+    val interestedCount: Long = 0L,
+    val visibility: String = "PUBLIC",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ModerationReport(
+    @DocumentId val id: String = "",
+    val reporterId: String = "",
+    val targetType: String = "POST",
+    val targetId: String = "",
+    val reason: String = "",
+    val status: String = "OPEN",
+    val adminNote: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class PlatformAnnouncement(
+    @DocumentId val id: String = "",
+    val authorId: String = "",
+    val title: String = "",
+    val body: String = "",
+    val visibility: String = "PUBLIC",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
