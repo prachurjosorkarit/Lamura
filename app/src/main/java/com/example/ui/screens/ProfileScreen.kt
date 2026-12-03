@@ -427,7 +427,7 @@ fun ProfileScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 84.dp),
+            contentPadding = PaddingValues(bottom = 112.dp),
         ) {
             // Profile Header Info
             item {

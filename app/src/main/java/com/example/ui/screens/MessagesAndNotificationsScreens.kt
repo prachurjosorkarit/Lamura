@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -47,6 +48,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Photo
@@ -783,12 +785,26 @@ fun NotificationsScreen(
     onOpenProfile: (String) -> Unit,
 ) {
     BackHandler { onBack() }
+    val context = LocalContext.current
     val ext = LocalLumoraColors.current
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val followers by viewModel.followers.collectAsStateWithLifecycle()
     val following by viewModel.following.collectAsStateWithLifecycle()
     val followingIds = remember(following) { following.map { it.targetId }.toSet() }
     val pendingRequests = remember(followers) { followers.filter { it.status == "REQUESTED" } }
+
+    var hasNotifPermission by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasNotifPermission = granted
+        viewModel.showToast(if (granted) "Notifications enabled" else "Notification permission denied")
+    }
 
     Column(
         modifier = Modifier
@@ -818,6 +834,36 @@ fun NotificationsScreen(
             contentPadding = PaddingValues(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                item {
+                    Surface(
+                        color = LumoraBlue.copy(alpha = 0.12f),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, LumoraBlue.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = LumoraBlue)
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Enable push alerts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("Get instant alerts for likes, comments, DMs & follows.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Button(
+                                onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue, contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            ) {
+                                Text("Allow", fontSize = 12.sp)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Follow Requests Section
             if (pendingRequests.isNotEmpty()) {
                 item {

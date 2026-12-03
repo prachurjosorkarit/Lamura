@@ -34,9 +34,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.Save
@@ -81,6 +85,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.MediaCodecUtil
 import com.example.data.model.LumoraFilterPreset
+import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.LumoraAuroraLoader
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.theme.AuroraBrush
 import com.example.ui.theme.AuroraCoral
@@ -122,6 +128,13 @@ fun CreateStudioScreen(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED,
         )
     }
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    var isProcessingMedia by remember { mutableStateOf(false) }
+    var previewIndex by remember { mutableIntStateOf(0) }
 
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -129,6 +142,13 @@ fun CreateStudioScreen(
         hasCameraPermission = granted
         if (granted) useCamera = true
         else viewModel.showToast("Camera permission needed for live capture. You can still pick media from Gallery.")
+    }
+
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasAudioPermission = granted
+        viewModel.showToast(if (granted) "Microphone ready for Reels & Live audio" else "Microphone permission denied")
     }
 
     // Shared media selection (up to 10 items for Carousel!)
@@ -173,20 +193,39 @@ fun CreateStudioScreen(
     val liveComments = remember { mutableStateListOf<String>() }
     var liveCommentDraft by remember { mutableStateOf("") }
 
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            if (location.isBlank()) location = "Current Location"
+            viewModel.showToast("Location permission granted")
+        } else {
+            viewModel.showToast("Location permission denied — type any place manually")
+        }
+    }
+
     // Play-Policy Compliant Zero-Permission Android Photo Picker
     val multiPhotoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(10),
     ) { uris ->
         if (uris.isNotEmpty()) {
             scope.launch {
+                isProcessingMedia = true
                 val encoded = withContext(Dispatchers.IO) {
                     uris.mapNotNull { uri ->
                         MediaCodecUtil.compressUriToDataUri(context, uri, maxDimension = 720, quality = 66)
                     }
                 }
+                isProcessingMedia = false
                 if (encoded.isNotEmpty()) {
-                    selectedMedia.clear()
-                    selectedMedia.addAll(encoded)
+                    val remaining = (10 - selectedMedia.size).coerceAtLeast(0)
+                    if (remaining == 0) {
+                        selectedMedia.clear()
+                        selectedMedia.addAll(encoded.take(10))
+                    } else {
+                        selectedMedia.addAll(encoded.take(remaining))
+                    }
+                    previewIndex = 0
                     useCamera = false
                 }
             }
@@ -199,6 +238,7 @@ fun CreateStudioScreen(
         if (uri != null) {
             selectedMedia.clear()
             selectedMedia.add(uri.toString())
+            previewIndex = 0
             useCamera = false
         }
     }
@@ -245,36 +285,43 @@ fun CreateStudioScreen(
 
         HorizontalDivider(color = ext.hairlineBorder)
 
-        // Mode Switcher Row: POST | STORY | REEL | LIVE
-        Row(
+        // iOS Liquid Glass Mode Switcher Pill: POST | STORY | REEL | LIVE
+        LiquidGlassSurface(
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            CreateMode.entries.forEach { m ->
-                val active = m == mode
-                Surface(
-                    color = if (active) LumoraBlue else MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("create_mode_${m.name.lowercase()}")
-                        .clickable {
-                            mode = m
-                            if (m == CreateMode.LIVE && hasCameraPermission) useCamera = true
-                        },
-                ) {
-                    Box(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                CreateMode.entries.forEach { m ->
+                    val active = m == mode
+                    Surface(
+                        color = if (active) LumoraBlue else Color.Transparent,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("create_mode_${m.name.lowercase()}")
+                            .clickable {
+                                mode = m
+                                if (m == CreateMode.LIVE && hasCameraPermission) useCamera = true
+                            },
                     ) {
-                        Text(
-                            text = m.label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Box(
+                            modifier = Modifier.padding(vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = m.label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }
@@ -322,8 +369,9 @@ fun CreateStudioScreen(
                         }
                     }
                     selectedMedia.isNotEmpty() -> {
+                        val activeMedia = selectedMedia.getOrElse(previewIndex) { selectedMedia.first() }
                         LumoraMediaSurface(
-                            mediaUrl = selectedMedia.first(),
+                            mediaUrl = activeMedia,
                             filterName = selectedFilter.label,
                             brightness = brightness,
                             contrast = contrast,
@@ -338,7 +386,7 @@ fun CreateStudioScreen(
                                 modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
                             ) {
                                 Text(
-                                    text = "${selectedMedia.size} slides selected",
+                                    text = "${previewIndex + 1} / ${selectedMedia.size} slides",
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -401,9 +449,19 @@ fun CreateStudioScreen(
                         }
                     }
                 }
+                if (isProcessingMedia) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.65f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LumoraAuroraLoader(size = 64.dp, label = "Preparing media...")
+                    }
+                }
             }
 
-            // Capture / Pick Action Row
+            // Capture / Pick Action Row (Android Photo Picker + CameraX + Mic)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -413,14 +471,14 @@ fun CreateStudioScreen(
                         if (mode == CreateMode.REEL) {
                             videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                         } else {
-                            multiPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            multiPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
                         }
                     },
                     modifier = Modifier.weight(1f).testTag("create_pick_media_button"),
                 ) {
                     Icon(Icons.Filled.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (mode == CreateMode.REEL) "Pick Video/Photo" else "Gallery (1–10)")
+                    Text(if (mode == CreateMode.REEL) "Gallery Media" else "Gallery (1–10)")
                 }
 
                 OutlinedButton(
@@ -440,6 +498,124 @@ fun CreateStudioScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(if (useCamera) "Close Camera" else "CameraX")
+                }
+
+                if (mode == CreateMode.REEL || mode == CreateMode.LIVE) {
+                    IconButton(
+                        onClick = {
+                            if (hasAudioPermission) {
+                                viewModel.showToast("Microphone active")
+                            } else {
+                                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (hasAudioPermission) LumoraGreen.copy(alpha = 0.2f)
+                                else MaterialTheme.colorScheme.surfaceVariant,
+                            ),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Mic,
+                            contentDescription = "Microphone permission",
+                            tint = if (hasAudioPermission) LumoraGreen else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            // Selected Gallery Media Tray (IG-style thumbnail strip with add & remove)
+            if (selectedMedia.isNotEmpty()) {
+                LiquidGlassSurface(
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Selected Gallery (${selectedMedia.size}/10)",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "Clear",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = LumoraHeartRed,
+                                modifier = Modifier.clickable {
+                                    selectedMedia.clear()
+                                    previewIndex = 0
+                                },
+                            )
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(selectedMedia.size) { idx ->
+                                val item = selectedMedia[idx]
+                                val isSelected = idx == previewIndex
+                                Box(
+                                    modifier = Modifier
+                                        .size(66.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .border(
+                                            width = if (isSelected) 2.dp else 0.8.dp,
+                                            color = if (isSelected) LumoraBlue else ext.hairlineBorder,
+                                            shape = RoundedCornerShape(10.dp),
+                                        )
+                                        .clickable { previewIndex = idx },
+                                ) {
+                                    LumoraMediaSurface(
+                                        mediaUrl = item,
+                                        filterName = selectedFilter.label,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(3.dp)
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.72f))
+                                            .clickable {
+                                                selectedMedia.removeAt(idx)
+                                                previewIndex = previewIndex.coerceAtMost((selectedMedia.size - 1).coerceAtLeast(0))
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = "Remove media",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            if (selectedMedia.size < 10 && mode != CreateMode.REEL) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(66.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                                            .border(1.dp, ext.hairlineBorder, RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                multiPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                                            },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = "Add more from gallery")
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -504,11 +680,25 @@ fun CreateStudioScreen(
                         modifier = Modifier.fillMaxWidth().testTag("create_caption_input"),
                     )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = location,
                             onValueChange = { location = it.take(100) },
                             label = { Text("Location") },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                                            if (location.isBlank()) location = "Current Location"
+                                            viewModel.showToast("Location tagged")
+                                        } else {
+                                            locationPermissionLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                        }
+                                    },
+                                ) {
+                                    Icon(Icons.Filled.MyLocation, contentDescription = "Use current location", modifier = Modifier.size(18.dp))
+                                }
+                            },
                             singleLine = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -860,7 +1050,7 @@ fun CreateStudioScreen(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(108.dp))
         }
     }
 }

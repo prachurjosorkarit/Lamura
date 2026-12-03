@@ -243,7 +243,7 @@ fun ExploreScreen(
             // Explore 3-Column Alternating Featured Grid
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 16.dp),
+                contentPadding = PaddingValues(bottom = 108.dp),
             ) {
                 // Trending Hashtags row
                 item(key = "trending_tags") {
@@ -388,7 +388,7 @@ fun ExploreScreen(
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(14.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (activeTab) {

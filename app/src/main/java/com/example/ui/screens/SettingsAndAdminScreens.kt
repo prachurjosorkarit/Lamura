@@ -182,6 +182,7 @@ fun SettingsScreen(
     val savedCollections by viewModel.savedCollections.collectAsStateWithLifecycle()
     val following by viewModel.following.collectAsStateWithLifecycle()
     val followers by viewModel.followers.collectAsStateWithLifecycle()
+    val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
 
     val profile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
     val settings = settingsOrNull ?: PrivateUserSettings(userId = viewModel.currentUserId)
@@ -655,7 +656,7 @@ fun SettingsScreen(
             }
 
             // ROLE-GUARDED ADMIN SECTION
-            if (viewModel.isAdminUser && matches("admin", "moderation", "reports", "verify")) {
+            if (isAdmin && matches("admin", "moderation", "reports", "verify")) {
                 item {
                     SettingsSectionHeader("Administration")
                     Box(
@@ -1475,11 +1476,15 @@ fun AdminCenterScreen(
     val reports by viewModel.reports.collectAsStateWithLifecycle()
     val profiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
     val announcements by viewModel.announcements.collectAsStateWithLifecycle()
+    val adminRoster by viewModel.adminRoster.collectAsStateWithLifecycle()
+    val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var searchUser by remember { mutableStateOf("") }
     var announceTitle by remember { mutableStateOf("") }
     var announceBody by remember { mutableStateOf("") }
+    var newAdminEmail by remember { mutableStateOf("") }
+    var newAdminNote by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -1500,7 +1505,7 @@ fun AdminCenterScreen(
             Text("Lumora Admin Center", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
 
-        if (!viewModel.isAdminUser) {
+        if (!isAdmin) {
             Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text("Admin access is restricted to verified Lumora administrators.", color = LumoraHeartRed)
             }
@@ -1508,9 +1513,10 @@ fun AdminCenterScreen(
         }
 
         TabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Reports (${reports.size})") })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Verification") })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("Announcements") })
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Reports", fontSize = 12.sp) })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Verify", fontSize = 12.sp) })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("News", fontSize = 12.sp) })
+            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Admins", fontSize = 12.sp) })
         }
 
         when (selectedTab) {
@@ -1614,7 +1620,7 @@ fun AdminCenterScreen(
                 }
             }
 
-            else -> {
+            2 -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -1672,6 +1678,95 @@ fun AdminCenterScreen(
                                 Text(ann.body, style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
                                 Spacer(Modifier.height(4.dp))
                                 Text(formatRelativeTime(ann.createdAt), style = MaterialTheme.typography.labelSmall, color = LumoraBlue)
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Add New Admin", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Grant verified Google accounts full Admin Center access in real time.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryText,
+                                )
+                                OutlinedTextField(
+                                    value = newAdminEmail,
+                                    onValueChange = { newAdminEmail = it.take(160) },
+                                    label = { Text("New admin Google email") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_add_email_input"),
+                                )
+                                OutlinedTextField(
+                                    value = newAdminNote,
+                                    onValueChange = { newAdminNote = it.take(120) },
+                                    label = { Text("Role / Note (e.g. Moderator)") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Button(
+                                    onClick = {
+                                        if (newAdminEmail.isNotBlank()) {
+                                            viewModel.adminAddAdmin(email = newAdminEmail.trim(), note = newAdminNote.trim())
+                                            newAdminEmail = ""
+                                            newAdminNote = ""
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_add_submit_btn"),
+                                    colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                                ) {
+                                    Text("Add Admin", color = Color.White, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Primary Super-Admin", style = MaterialTheme.typography.labelSmall, color = LumoraBlue, fontWeight = FontWeight.Bold)
+                                Text("prachurjosorkarporosh@gmail.com", fontWeight = FontWeight.Bold)
+                                Text("sorkarporosh6@gmail.com (Creator)", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                            }
+                        }
+                    }
+
+                    items(adminRoster, key = { it.id }) { admin ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(admin.email, fontWeight = FontWeight.Bold)
+                                    if (admin.note.isNotBlank()) {
+                                        Text(admin.note, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                                    }
+                                }
+                                TextButton(onClick = { viewModel.adminRemoveAdmin(admin.email, admin.targetUid) }) {
+                                    Text("Remove", color = LumoraHeartRed)
+                                }
                             }
                         }
                     }

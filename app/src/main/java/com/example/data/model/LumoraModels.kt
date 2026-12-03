@@ -388,3 +388,16 @@ data class PlatformAnnouncement(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
+
+@Keep
+@IgnoreExtraProperties
+data class AdminRecord(
+    @DocumentId val id: String = "",
+    val targetUid: String = "",
+    val email: String = "",
+    val addedByUid: String = "",
+    val note: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+

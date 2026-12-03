@@ -297,7 +297,7 @@ fun HomeFeedScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(bottom = 108.dp),
             ) {
                 // Horizontal Stories Tray
                 item(key = "stories_tray") {

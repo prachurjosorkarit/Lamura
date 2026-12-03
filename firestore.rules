@@ -50,9 +50,20 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
         ('email' in request.auth.token &&
          'email_verified' in request.auth.token &&
-         request.auth.token.email == 'sorkarporosh6@gmail.com' &&
-         request.auth.token.email_verified == true)
+         request.auth.token.email_verified == true &&
+         (request.auth.token.email == 'prachurjosorkarporosh@gmail.com' ||
+          request.auth.token.email == 'sorkarporosh6@gmail.com' ||
+          exists(/databases/$(database)/documents/adminsByEmail/$(request.auth.token.email))))
       );
+    }
+
+    function isValidAdminEntry(data) {
+      return isOptionalString(data, 'targetUid', 128) &&
+        isStringBounded(data.email, 3, 160) &&
+        isValidId(data.addedByUid) &&
+        isOptionalString(data, 'note', 160) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
     }
 
     // ==================== VALIDATION BLUEPRINTS ====================
@@ -360,8 +371,39 @@ service cloud.firestore {
     // ==================== COLLECTIONS ====================
 
     match /admins/{adminUid} {
-      allow get: if isOwner(adminUid) && isValidId(adminUid);
-      allow list, create, update, delete: if false;
+      allow get: if (isOwner(adminUid) && isValidId(adminUid)) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['email', 'addedByUid', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['targetUid', 'email', 'addedByUid', 'note', 'createdAt', 'updatedAt']) &&
+        isValidAdminEntry(incoming());
+      allow update: if isAdmin() && isValidId(adminUid) &&
+        incoming().createdAt == existing().createdAt &&
+        isValidAdminEntry(incoming());
+      allow delete: if isAdmin() && isValidId(adminUid);
+    }
+
+    match /adminsByEmail/{adminEmail} {
+      allow get: if isAdmin() || (
+        isSignedIn() &&
+        'email' in request.auth.token &&
+        'email_verified' in request.auth.token &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.email == adminEmail
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isStringBounded(adminEmail, 3, 160) &&
+        incoming().email == adminEmail &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['email', 'addedByUid', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['targetUid', 'email', 'addedByUid', 'note', 'createdAt', 'updatedAt']) &&
+        isValidAdminEntry(incoming());
+      allow update: if isAdmin() && isStringBounded(adminEmail, 3, 160) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        isValidAdminEntry(incoming());
+      allow delete: if isAdmin() && isStringBounded(adminEmail, 3, 160);
     }
 
     match /profiles/{userId} {

@@ -1,5 +1,6 @@
 package com.example.data
 
+import com.example.data.model.AdminRecord
 import com.example.data.model.BroadcastChannel
 import com.example.data.model.ChannelUpdate
 import com.example.data.model.ChatMessage
@@ -562,6 +563,106 @@ class LumoraCommunityRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, "announcements")
+            Result.failure(e)
+        }
+    }
+
+    fun observeDynamicAdminByEmail(email: String, uid: String): Flow<Boolean> = flow {
+        val clean = email.trim().lowercase()
+        if (clean.isBlank() || uid.isBlank()) {
+            emit(false)
+            return@flow
+        }
+        emitAll(
+            db.collection("adminsByEmail").document(clean)
+                .snapshots()
+                .map { it.exists() }
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    emit(false)
+                },
+        )
+    }
+
+    fun observeDynamicAdminByUid(uid: String): Flow<Boolean> = flow {
+        if (uid.isBlank()) {
+            emit(false)
+            return@flow
+        }
+        emitAll(
+            db.collection("admins").document(uid)
+                .snapshots()
+                .map { it.exists() }
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    emit(false)
+                },
+        )
+    }
+
+    fun observeAdminRoster(uid: String): Flow<List<AdminRecord>> = flow {
+        require(uid.isNotBlank())
+        emitAll(
+            db.collection("adminsByEmail")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(AdminRecord::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+                .logAndRethrow(OperationType.LIST, "adminsByEmail", uid),
+        )
+    }
+
+    suspend fun adminAddByEmail(email: String, targetUid: String = "", note: String = ""): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val cleanEmail = email.trim().lowercase().take(160)
+        if (!cleanEmail.contains("@") || cleanEmail.length < 5) {
+            return Result.failure(IllegalArgumentException("Enter a valid admin email"))
+        }
+        return try {
+            val payload = mapOf(
+                "targetUid" to targetUid.trim().take(128),
+                "email" to cleanEmail,
+                "addedByUid" to uid,
+                "note" to note.trim().take(160),
+                "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp(),
+            )
+            db.collection("adminsByEmail").document(cleanEmail).set(payload).await()
+            if (targetUid.isNotBlank()) {
+                db.collection("admins").document(targetUid.trim()).set(payload).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, "adminsByEmail/$cleanEmail")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminRemoveByEmail(email: String, targetUid: String = ""): Result<Unit> {
+        val cleanEmail = email.trim().lowercase()
+        if (cleanEmail == "prachurjosorkarporosh@gmail.com" || cleanEmail == "sorkarporosh6@gmail.com") {
+            return Result.failure(IllegalArgumentException("Primary super-admin cannot be removed"))
+        }
+        return try {
+            requireUserId()
+            db.collection("adminsByEmail").document(cleanEmail).delete().await()
+            if (targetUid.isNotBlank()) {
+                db.collection("admins").document(targetUid).delete().await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, "adminsByEmail/$cleanEmail")
             Result.failure(e)
         }
     }

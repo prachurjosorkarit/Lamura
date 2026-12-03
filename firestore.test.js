@@ -11,7 +11,7 @@ const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
 const ALICE_UID = "alice_uid_1";
 const BOB_UID = "bob_uid_2";
 const ADMIN_UID = "admin_uid_3";
-const ADMIN_EMAIL = "sorkarporosh6@gmail.com";
+const ADMIN_EMAIL = "prachurjosorkarporosh@gmail.com";
 
 const [emulatorHost, emulatorPortStr] = (
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
@@ -499,4 +499,33 @@ test("Admin security: email spoofing blocked, verified admin allowed", async () 
       updatedAt: ts,
     })
   );
+
+  // Non-admin CANNOT promote themselves to admin
+  await assertFails(
+    alice.collection("adminsByEmail").doc("alice@example.com").set({
+      email: "alice@example.com",
+      addedByUid: ALICE_UID,
+      note: "Self promotion",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Verified admin CAN add a new admin by email, and that new admin gains privileges
+  await assertSucceeds(
+    realAdmin.collection("adminsByEmail").doc("co_admin@lumora.social").set({
+      email: "co_admin@lumora.social",
+      addedByUid: ADMIN_UID,
+      note: "Trusted moderator",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  const promotedAdmin = testEnv
+    .authenticatedContext("co_admin_uid", { email: "co_admin@lumora.social", email_verified: true })
+    .firestore();
+  await assertSucceeds(promotedAdmin.collection("reports").doc("rep_1").get());
+  await assertSucceeds(promotedAdmin.collection("adminsByEmail").doc("co_admin@lumora.social").get());
 });
+

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.LumoraCommunityRepository
 import com.example.data.LumoraRepository
+import com.example.data.model.AdminRecord
 import com.example.data.model.BroadcastChannel
 import com.example.data.model.ChannelUpdate
 import com.example.data.model.ChatMessage
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -50,11 +52,27 @@ class LumoraViewModel(
     val currentUserId: String,
 ) : ViewModel() {
 
-    val isAdminUser: Boolean
+    private val bootstrappedAdminEmails = setOf(
+        "prachurjosorkarporosh@gmail.com",
+        "sorkarporosh6@gmail.com",
+    )
+
+    private val isBootstrappedAdmin: Boolean
         get() {
             val u = Firebase.auth.currentUser
-            return u?.email == "sorkarporosh6@gmail.com" && u.isEmailVerified
+            val email = u?.email?.lowercase().orEmpty()
+            return email in bootstrappedAdminEmails && u?.isEmailVerified == true
         }
+
+    val isAdminState: StateFlow<Boolean> = combine(
+        communityRepo.observeDynamicAdminByUid(currentUserId),
+        communityRepo.observeDynamicAdminByEmail(Firebase.auth.currentUser?.email.orEmpty(), currentUserId),
+    ) { byUid, byEmail ->
+        isBootstrappedAdmin || byUid || (byEmail && Firebase.auth.currentUser?.isEmailVerified == true)
+    }.toSafeList("isAdminState", isBootstrappedAdmin)
+
+    val isAdminUser: Boolean
+        get() = isBootstrappedAdmin || isAdminState.value
 
     private fun <T> Flow<T>.toSafeUiState(tag: String, fallbackError: String): StateFlow<UiState<T>> =
         map<T, UiState<T>> { UiState.Success(it) }
@@ -140,8 +158,15 @@ class LumoraViewModel(
     val announcements: StateFlow<List<PlatformAnnouncement>> =
         communityRepo.observeAnnouncements(currentUserId).toSafeList("announcements", emptyList())
 
-    val reports: StateFlow<List<ModerationReport>> =
-        communityRepo.observeReports(currentUserId, isAdminUser).toSafeList("reports", emptyList())
+    val reports: StateFlow<List<ModerationReport>> = isAdminState
+        .flatMapLatest { admin -> communityRepo.observeReports(currentUserId, admin) }
+        .toSafeList("reports", emptyList())
+
+    val adminRoster: StateFlow<List<AdminRecord>> = isAdminState
+        .flatMapLatest { admin ->
+            if (admin) communityRepo.observeAdminRoster(currentUserId) else flowOf(emptyList())
+        }
+        .toSafeList("adminRoster", emptyList())
 
     // ==================== FOCUSED SUB-STREAMS ====================
 
@@ -792,6 +817,22 @@ class LumoraViewModel(
             communityRepo.adminPublishAnnouncement(title, body)
                 .onSuccess { showToast("Platform announcement published") }
                 .onFailure { showToast(it.localizedMessage ?: "Could not publish announcement") }
+        }
+    }
+
+    fun adminAddAdmin(email: String, targetUid: String = "", note: String = "") {
+        viewModelScope.launch {
+            communityRepo.adminAddByEmail(email, targetUid, note)
+                .onSuccess { showToast("Admin added: $email") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not add admin") }
+        }
+    }
+
+    fun adminRemoveAdmin(email: String, targetUid: String = "") {
+        viewModelScope.launch {
+            communityRepo.adminRemoveByEmail(email, targetUid)
+                .onSuccess { showToast("Admin removed: $email") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not remove admin") }
         }
     }
 }

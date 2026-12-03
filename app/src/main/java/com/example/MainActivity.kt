@@ -6,6 +6,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,11 +21,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -36,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +68,7 @@ import com.example.data.authStateFlow
 import com.example.data.model.StoryItem
 import com.example.data.model.UiState
 import com.example.data.signOutLumora
+import com.example.ui.components.LumoraAuroraLoader
 import com.example.ui.components.LumoraBottomNavBar
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraTab
@@ -80,6 +89,8 @@ import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ReelsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StoryViewerScreen
+import com.example.ui.theme.AuroraIndigo
+import com.example.ui.theme.AuroraMagenta
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.LumoraBlue
 import com.example.ui.theme.LumoraTheme
@@ -151,7 +162,10 @@ private fun LumoraRootApp(
         .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
 
     if (authUser == null) {
-        LumoraAuthScreen(onAuthSuccess = {})
+        LumoraAuthScreen(
+            themePrefs = themePrefs,
+            onAuthSuccess = {},
+        )
         return
     }
 
@@ -282,16 +296,26 @@ private fun LumoraSplashLoading() {
             .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center,
     ) {
+        Box(
+            modifier = Modifier
+                .size(280.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            AuroraIndigo.copy(alpha = 0.24f),
+                            AuroraMagenta.copy(alpha = 0.14f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LumoraLogoMark(size = 76.dp)
-            Spacer(Modifier.height(18.dp))
-            LumoraWordmark(height = 34.dp)
-            Spacer(Modifier.height(20.dp))
-            CircularProgressIndicator(
-                color = LumoraBlue,
-                strokeWidth = 2.5.dp,
-                modifier = Modifier.size(28.dp),
+            LumoraAuroraLoader(
+                size = 86.dp,
+                label = "Lighting up Lumora...",
             )
+            Spacer(Modifier.height(14.dp))
+            LumoraWordmark(height = 32.dp)
         }
     }
 }
@@ -383,27 +407,30 @@ private fun LumoraMainShell(
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            bottomBar = {
-                if (currentTab != null && activeStories == null) {
-                    LumoraBottomNavBar(
-                        currentTab = currentTab,
-                        userAvatar = ownProfile.avatarData,
-                        userInitial = ownProfile.displayName.ifBlank { ownProfile.username },
-                        hasUnreadBadge = hasUnreadNotifs,
-                        onSelectTab = { tab ->
-                            if (tab == LumoraTab.CREATE) {
-                                pendingCreateMode = CreateMode.POST
-                            }
-                            navigateTopTab(tab)
-                        },
-                    )
-                }
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .navigationBarsPadding()
+                        .padding(bottom = if (currentTab != null) 82.dp else 12.dp),
+                )
             },
         ) { innerPadding ->
             NavHost(
                 navController = navController,
                 startDestination = LumoraRoutes.HOME,
+                enterTransition = {
+                    fadeIn(animationSpec = tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(170))
+                },
+                popEnterTransition = {
+                    fadeIn(animationSpec = tween(200))
+                },
+                popExitTransition = {
+                    fadeOut(animationSpec = tween(160))
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding),
@@ -585,6 +612,29 @@ private fun LumoraMainShell(
                         onOpenProfile = { uid -> openUserProfile(uid) },
                     )
                 }
+            }
+        }
+
+        // Floating iOS 26 Liquid Glass Capsule Tab Bar Overlay
+        AnimatedVisibility(
+            visible = currentTab != null && activeStories == null,
+            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 2 },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            if (currentTab != null) {
+                LumoraBottomNavBar(
+                    currentTab = currentTab,
+                    userAvatar = ownProfile.avatarData,
+                    userInitial = ownProfile.displayName.ifBlank { ownProfile.username },
+                    hasUnreadBadge = hasUnreadNotifs,
+                    onSelectTab = { tab ->
+                        if (tab == LumoraTab.CREATE) {
+                            pendingCreateMode = CreateMode.POST
+                        }
+                        navigateTopTab(tab)
+                    },
+                )
             }
         }
 
