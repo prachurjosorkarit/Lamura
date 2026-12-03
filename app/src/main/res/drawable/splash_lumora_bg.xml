@@ -2,12 +2,12 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#050914" />
+            <solid android:color="#050714" />
         </shape>
     </item>
     <item
         android:width="124dp"
         android:height="124dp"
         android:gravity="center"
-        android:drawable="@drawable/lumora_new_logo_1796292062209" />
+        android:drawable="@drawable/lumora_l_logo_1796293575427" />
 </layer-list>

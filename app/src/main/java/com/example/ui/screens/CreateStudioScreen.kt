@@ -204,6 +204,8 @@ fun CreateStudioScreen(
         }
     }
 
+    var mediaStatusText by remember { mutableStateOf("Preparing media...") }
+
     // Play-Policy Compliant Zero-Permission Android Photo Picker
     val multiPhotoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(10),
@@ -211,9 +213,20 @@ fun CreateStudioScreen(
         if (uris.isNotEmpty()) {
             scope.launch {
                 isProcessingMedia = true
-                val encoded = withContext(Dispatchers.IO) {
-                    uris.mapNotNull { uri ->
-                        MediaCodecUtil.compressUriToDataUri(context, uri, maxDimension = 720, quality = 66)
+                val encoded = mutableListOf<String>()
+                for (uri in uris) {
+                    val mime = context.contentResolver.getType(uri).orEmpty()
+                    if (mime.startsWith("video/")) {
+                        mediaStatusText = "Uploading video to cloud..."
+                        viewModel.uploadVideoToCloud(uri)
+                            .onSuccess { playbackUri -> encoded.add(playbackUri) }
+                            .onFailure { err -> viewModel.showToast(err.localizedMessage ?: "Video upload failed") }
+                    } else {
+                        mediaStatusText = "Optimizing photo..."
+                        val img = withContext(Dispatchers.IO) {
+                            MediaCodecUtil.compressUriToDataUri(context, uri, maxDimension = 720, quality = 66)
+                        }
+                        if (img != null) encoded.add(img)
                     }
                 }
                 isProcessingMedia = false
@@ -236,10 +249,35 @@ fun CreateStudioScreen(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         if (uri != null) {
-            selectedMedia.clear()
-            selectedMedia.add(uri.toString())
-            previewIndex = 0
-            useCamera = false
+            scope.launch {
+                isProcessingMedia = true
+                val mime = context.contentResolver.getType(uri).orEmpty()
+                if (mime.startsWith("video/")) {
+                    mediaStatusText = "Uploading video to cloud..."
+                    viewModel.uploadVideoToCloud(uri)
+                        .onSuccess { playbackUri ->
+                            selectedMedia.clear()
+                            selectedMedia.add(playbackUri)
+                            previewIndex = 0
+                            useCamera = false
+                        }
+                        .onFailure { err ->
+                            viewModel.showToast(err.localizedMessage ?: "Video upload failed")
+                        }
+                } else {
+                    mediaStatusText = "Optimizing media..."
+                    val img = withContext(Dispatchers.IO) {
+                        MediaCodecUtil.compressUriToDataUri(context, uri, maxDimension = 720, quality = 66)
+                    }
+                    if (img != null) {
+                        selectedMedia.clear()
+                        selectedMedia.add(img)
+                        previewIndex = 0
+                        useCamera = false
+                    }
+                }
+                isProcessingMedia = false
+            }
         }
     }
 
@@ -456,8 +494,24 @@ fun CreateStudioScreen(
                             .background(Color.Black.copy(alpha = 0.65f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        LumoraAuroraLoader(size = 64.dp, label = "Preparing media...")
+                        LumoraAuroraLoader(size = 64.dp, label = mediaStatusText)
                     }
+                }
+            }
+
+            if (mode == CreateMode.REEL) {
+                Surface(
+                    color = LumoraBlue.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier.align(Alignment.Start),
+                ) {
+                    Text(
+                        text = "Video Storage: ${viewModel.videoStorageBackendLabel}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = LumoraBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                    )
                 }
             }
 

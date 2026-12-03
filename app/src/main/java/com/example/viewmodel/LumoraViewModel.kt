@@ -1,8 +1,10 @@
 package com.example.viewmodel
 
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.CloudSqlVideoRepository
 import com.example.data.LumoraCommunityRepository
 import com.example.data.LumoraRepository
 import com.example.data.model.AdminRecord
@@ -49,8 +51,12 @@ import kotlinx.coroutines.launch
 class LumoraViewModel(
     private val repo: LumoraRepository,
     private val communityRepo: LumoraCommunityRepository,
+    private val videoRepo: CloudSqlVideoRepository,
     val currentUserId: String,
 ) : ViewModel() {
+
+    val videoStorageBackendLabel: String
+        get() = videoRepo.storageBackendLabel
 
     private val bootstrappedAdminEmails = setOf(
         "prachurjosorkarporosh@gmail.com",
@@ -834,5 +840,16 @@ class LumoraViewModel(
                 .onSuccess { showToast("Admin removed: $email") }
                 .onFailure { showToast(it.localizedMessage ?: "Could not remove admin") }
         }
+    }
+
+    suspend fun uploadVideoToCloud(sourceUri: Uri): Result<String> {
+        return videoRepo.uploadVideo(sourceUri, currentUserId).map { uploaded ->
+            showToast("Video stored on ${uploaded.backendUsed}")
+            uploaded.playbackUri
+        }
+    }
+
+    suspend fun resolveVideoUri(mediaUrl: String): Uri? {
+        return videoRepo.resolvePlayableVideoUri(mediaUrl)
     }
 }

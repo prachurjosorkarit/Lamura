@@ -27,4 +27,6 @@
     <string name="cd_voice_note">Record voice note</string>
     <string name="cd_audio_call">Start audio call</string>
     <string name="cd_video_call">Start video call</string>
+    <!-- Optional HTTPS base URL for your Cloud Run / Cloud SQL video storage API (e.g., https://lumora-video-api.run.app/) -->
+    <string name="cloud_sql_video_api_base_url" translatable="false"></string>
 </resources>

@@ -819,5 +819,32 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'updatedAt']);
       allow delete: if isSignedIn() && isValidId(announcementId) && isAdmin();
     }
+
+    match /videoAssets/{videoId} {
+      allow get: if isSignedIn() && isValidId(videoId);
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(videoId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'mimeType', 'sizeBytes', 'chunkCount', 'createdAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'mimeType', 'sizeBytes', 'chunkCount', 'createdAt']) &&
+        incoming().mimeType is string && incoming().mimeType.size() >= 6 && incoming().mimeType.size() <= 64 &&
+        incoming().sizeBytes is int && incoming().sizeBytes > 0 && incoming().sizeBytes <= 6291456 &&
+        incoming().chunkCount is int && incoming().chunkCount >= 1 && incoming().chunkCount <= 20 &&
+        incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(videoId) && (isOwner(existing().ownerId) || isAdmin());
+
+      match /chunks/{chunkIndex} {
+        allow get, list: if isSignedIn() && isValidId(videoId);
+        allow create: if isSignedIn() && isValidId(videoId) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().keys().hasAll(['ownerId', 'chunkIndex', 'data']) &&
+          incoming().keys().hasOnly(['ownerId', 'chunkIndex', 'data']) &&
+          incoming().chunkIndex is int && incoming().chunkIndex >= 0 && incoming().chunkIndex < 20 &&
+          incoming().data is string && incoming().data.size() > 0 && incoming().data.size() <= 750000;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(videoId) && (isOwner(existing().ownerId) || isAdmin());
+      }
+    }
   }
 }

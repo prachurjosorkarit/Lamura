@@ -119,7 +119,7 @@ fun LumoraLogoMark(
 ) {
     val shape = RoundedCornerShape(percent = 24)
     Image(
-        painter = painterResource(id = R.drawable.lumora_new_logo_1796292062209),
+        painter = painterResource(id = R.drawable.lumora_l_logo_1796293575427),
         contentDescription = "Lumora emblem",
         contentScale = ContentScale.Crop,
         modifier = modifier

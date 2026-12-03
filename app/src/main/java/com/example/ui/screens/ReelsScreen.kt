@@ -79,6 +79,7 @@ import com.example.data.model.Post
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.ui.components.DoubleTapHeartBurst
+import com.example.ui.components.LumoraAuroraLoader
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.StoryRingAvatar
@@ -184,6 +185,7 @@ fun ReelsScreen(
                     onOpenProfile = { onOpenProfile(reel.authorId) },
                     onOpenAudio = { audioSheetPost = reel },
                     onReport = { viewModel.submitReport("POST", reel.id, "Reported from Reels") },
+                    resolveVideoUri = { url -> viewModel.resolveVideoUri(url) },
                 )
             }
         }
@@ -320,6 +322,7 @@ private fun ReelPageItem(
     onOpenProfile: () -> Unit,
     onOpenAudio: () -> Unit,
     onReport: () -> Unit,
+    resolveVideoUri: suspend (String) -> Uri?,
 ) {
     val context = LocalContext.current
     var isPaused by remember { mutableStateOf(false) }
@@ -335,9 +338,23 @@ private fun ReelPageItem(
     }
 
     val mediaUrl = reel.mediaUrls.firstOrNull().orEmpty()
-    val isPlayableVideo = remember(mediaUrl) {
-        mediaUrl.startsWith("http") && (mediaUrl.endsWith(".mp4") || mediaUrl.endsWith(".webm") || mediaUrl.endsWith(".m3u8")) ||
-            mediaUrl.startsWith("content://") && reel.postType == "REEL"
+    val isPlayableVideo = remember(mediaUrl, reel.postType) {
+        mediaUrl.startsWith("lumora-video://") ||
+            (mediaUrl.startsWith("http") && (mediaUrl.endsWith(".mp4") || mediaUrl.endsWith(".webm") || mediaUrl.endsWith(".m3u8") || mediaUrl.contains("/api/videos/"))) ||
+            (mediaUrl.startsWith("content://") && (reel.postType == "REEL" || reel.postType == "VIDEO"))
+    }
+    var resolvedVideoUri by remember(mediaUrl) { mutableStateOf<Uri?>(null) }
+    var isResolvingVideo by remember(mediaUrl) { mutableStateOf(isPlayableVideo) }
+
+    LaunchedEffect(mediaUrl, isPlayableVideo) {
+        if (isPlayableVideo) {
+            isResolvingVideo = true
+            resolvedVideoUri = resolveVideoUri(mediaUrl)
+            isResolvingVideo = false
+        } else {
+            resolvedVideoUri = null
+            isResolvingVideo = false
+        }
     }
 
     val discSpin = rememberInfiniteTransition(label = "disc")
@@ -366,30 +383,44 @@ private fun ReelPageItem(
             },
     ) {
         if (isPlayableVideo) {
-            val exoPlayer = remember(mediaUrl) {
-                ExoPlayer.Builder(context).build().apply {
-                    setMediaItem(MediaItem.fromUri(Uri.parse(mediaUrl)))
-                    repeatMode = Player.REPEAT_MODE_ONE
-                    prepare()
-                }
-            }
-            LaunchedEffect(isActive, isPaused, isMuted, fastSpeed) {
-                exoPlayer.playWhenReady = isActive && !isPaused
-                exoPlayer.volume = if (isMuted) 0f else 1f
-                exoPlayer.setPlaybackSpeed(if (fastSpeed) 2f else 1f)
-            }
-            DisposableEffect(exoPlayer) {
-                onDispose { exoPlayer.release() }
-            }
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        player = exoPlayer
-                        useController = false
+            val playable = resolvedVideoUri
+            if (playable != null) {
+                val exoPlayer = remember(playable) {
+                    ExoPlayer.Builder(context).build().apply {
+                        setMediaItem(MediaItem.fromUri(playable))
+                        repeatMode = Player.REPEAT_MODE_ONE
+                        prepare()
                     }
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+                }
+                LaunchedEffect(isActive, isPaused, isMuted, fastSpeed, exoPlayer) {
+                    exoPlayer.playWhenReady = isActive && !isPaused
+                    exoPlayer.volume = if (isMuted) 0f else 1f
+                    exoPlayer.setPlaybackSpeed(if (fastSpeed) 2f else 1f)
+                }
+                DisposableEffect(exoPlayer) {
+                    onDispose { exoPlayer.release() }
+                }
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            player = exoPlayer
+                            useController = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else if (isResolvingVideo) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    LumoraAuroraLoader(size = 64.dp, label = "Loading cloud video...")
+                }
+            } else {
+                LumoraMediaSurface(
+                    mediaUrl = mediaUrl,
+                    filterName = reel.filterName,
+                    contentDescription = "Reel visual by ${reel.authorUsername}",
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
             LumoraMediaSurface(
                 mediaUrl = mediaUrl,

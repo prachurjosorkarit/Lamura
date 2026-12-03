@@ -60,6 +60,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.data.CloudSqlVideoRepository
 import com.example.data.LumoraCommunityRepository
 import com.example.data.LumoraRepository
 import com.example.data.ThemeMode
@@ -186,7 +187,8 @@ private fun LumoraRootApp(
                     )
                     val repo = LumoraRepository(db)
                     val communityRepo = LumoraCommunityRepository(db)
-                    LumoraViewModel(repo, communityRepo, uid)
+                    val videoRepo = CloudSqlVideoRepository(appContext, db)
+                    LumoraViewModel(repo, communityRepo, videoRepo, uid)
                 }
             },
         )

@@ -529,3 +529,48 @@ test("Admin security: email spoofing blocked, verified admin allowed", async () 
   await assertSucceeds(promotedAdmin.collection("adminsByEmail").doc("co_admin@lumora.social").get());
 });
 
+test("VideoAssets cloud video storage: owner upload, signed-in stream, spoof/non-owner delete blocked", async () => {
+  const unauth = testEnv.unauthenticatedContext().firestore();
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = nowPast(3000);
+
+  // Unauthenticated access denied
+  await assertFails(unauth.collection("videoAssets").doc("vid_1").get());
+
+  // Owner Alice can upload video metadata + chunk
+  await assertSucceeds(
+    alice.collection("videoAssets").doc("vid_1").set({
+      ownerId: ALICE_UID,
+      mimeType: "video/mp4",
+      sizeBytes: 102400,
+      chunkCount: 1,
+      createdAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("videoAssets").doc("vid_1").collection("chunks").doc("0000").set({
+      ownerId: ALICE_UID,
+      chunkIndex: 0,
+      data: "AAAAIGZ0eXBpc29t",
+    })
+  );
+
+  // Another signed-in user Bob can stream/read the video chunks
+  await assertSucceeds(bob.collection("videoAssets").doc("vid_1").get());
+  await assertSucceeds(bob.collection("videoAssets").doc("vid_1").collection("chunks").doc("0000").get());
+
+  // Non-owner Bob CANNOT delete Alice's video or spoof ownerId
+  await assertFails(bob.collection("videoAssets").doc("vid_1").delete());
+  await assertFails(
+    bob.collection("videoAssets").doc("vid_spoof").set({
+      ownerId: ALICE_UID,
+      mimeType: "video/mp4",
+      sizeBytes: 1024,
+      chunkCount: 1,
+      createdAt: ts,
+    })
+  );
+});
+
+
