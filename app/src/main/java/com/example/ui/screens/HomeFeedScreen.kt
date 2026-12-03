@@ -822,16 +822,20 @@ fun PostCard(
             }
         }
 
-        // Action Bar
+        // Action Bar with inline engagement counters
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .padding(horizontal = 8.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
-                onClick = onLikeClick,
-                modifier = Modifier.testTag("like_button_${post.id}"),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .testTag("like_button_${post.id}")
+                    .clickable(onClick = onLikeClick)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
             ) {
                 Icon(
                     imageVector = if (isLiked) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -839,11 +843,24 @@ fun PostCard(
                     tint = if (isLiked) LumoraHeartRed else MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(26.dp).scale(heartScale),
                 )
+                if (!post.hideLikeCount && post.likesCount > 0L) {
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = formatCompactCount(post.likesCount),
+                        style = TabularCounterStyle.copy(fontSize = 13.sp),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
             }
             if (!post.commentsDisabled) {
-                IconButton(
-                    onClick = onCommentClick,
-                    modifier = Modifier.testTag("comment_button_${post.id}"),
+                Spacer(Modifier.width(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .testTag("comment_button_${post.id}")
+                        .clickable(onClick = onCommentClick)
+                        .padding(horizontal = 6.dp, vertical = 8.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ChatBubbleOutline,
@@ -851,11 +868,24 @@ fun PostCard(
                         tint = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.size(24.dp),
                     )
+                    if (post.commentsCount > 0L) {
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = formatCompactCount(post.commentsCount),
+                            style = TabularCounterStyle.copy(fontSize = 13.sp),
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                    }
                 }
             }
-            IconButton(
-                onClick = onShareClick,
-                modifier = Modifier.testTag("share_button_${post.id}"),
+            Spacer(Modifier.width(6.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .testTag("share_button_${post.id}")
+                    .clickable(onClick = onShareClick)
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.Send,
@@ -863,6 +893,14 @@ fun PostCard(
                     tint = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.size(23.dp),
                 )
+                if (post.sharesCount > 0L) {
+                    Spacer(Modifier.width(5.dp))
+                    Text(
+                        text = formatCompactCount(post.sharesCount),
+                        style = TabularCounterStyle.copy(fontSize = 13.sp),
+                        color = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
             }
             Spacer(Modifier.weight(1f))
             Box(

@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PersonPin
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
@@ -237,6 +238,7 @@ fun ProfileScreen(
     var showNoteDialog by remember { mutableStateOf(false) }
     var showFollowListMode by remember { mutableStateOf<String?>(null) }
     var showVisitorMenu by remember { mutableStateOf(false) }
+    var showDiscoverPeople by remember { mutableStateOf(false) }
     var focusedPost by remember { mutableStateOf<Post?>(null) }
     var commentsPost by remember { mutableStateOf<Post?>(null) }
     var sharePost by remember { mutableStateOf<Post?>(null) }
@@ -334,10 +336,10 @@ fun ProfileScreen(
                     Icon(Icons.Filled.AddBox, contentDescription = "Create post or story")
                 }
                 IconButton(
-                    onClick = { showMenuSheet = true },
+                    onClick = onOpenSettings,
                     modifier = Modifier.testTag("profile_menu_btn"),
                 ) {
-                    Icon(Icons.Filled.Menu, contentDescription = "Profile menu")
+                    Icon(Icons.Filled.Menu, contentDescription = "Settings and activity")
                 }
             } else {
                 Box {
@@ -591,50 +593,126 @@ fun ProfileScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    // Primary Action Buttons
+                    // Flat pill Action Buttons
                     if (isOwner) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            OutlinedButton(
-                                onClick = { showEditProfile = true },
-                                modifier = Modifier.weight(1f).height(40.dp).testTag("edit_profile_btn"),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(0.dp),
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .testTag("edit_profile_btn")
+                                    .clickable { showEditProfile = true },
                             ) {
-                                Text("Edit profile", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                            }
-                            OutlinedButton(
-                                onClick = { showShareQr = true },
-                                modifier = Modifier.weight(1f).height(40.dp).testTag("share_profile_btn"),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(0.dp),
-                            ) {
-                                Text("Share profile", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("Edit profile", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                }
                             }
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
-                                    .size(40.dp)
-                                    .testTag("profile_archive_btn")
-                                    .clickable { showArchiveSheet = true },
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .testTag("share_profile_btn")
+                                    .clickable { showShareQr = true },
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Filled.Archive, contentDescription = "Archive", modifier = Modifier.size(19.dp))
+                                    Text("Share profile", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                }
+                            }
+                            Surface(
+                                color = if (showDiscoverPeople) LumoraBlue.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .testTag("profile_discover_people_btn")
+                                    .clickable { showDiscoverPeople = !showDiscoverPeople },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Filled.PersonAdd,
+                                        contentDescription = "Discover people",
+                                        tint = if (showDiscoverPeople) LumoraBlue else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        if (showDiscoverPeople) {
+                            val suggestions = remember(publicProfiles, following) {
+                                val followingSet = following.map { it.targetId }.toSet()
+                                publicProfiles.filter { it.userId != viewModel.currentUserId && it.userId !in followingSet }.take(10)
+                            }
+                            if (suggestions.isNotEmpty()) {
+                                Spacer(Modifier.height(12.dp))
+                                Text("Discover people", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(suggestions, key = { it.userId }) { suggested ->
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surface,
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier
+                                                .width(136.dp)
+                                                .border(0.8.dp, ext.hairlineBorder, RoundedCornerShape(12.dp))
+                                                .clickable { onOpenProfile(suggested.userId) },
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(10.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                            ) {
+                                                StoryRingAvatar(
+                                                    avatarData = suggested.avatarData,
+                                                    fallbackInitial = suggested.username,
+                                                    size = 54.dp,
+                                                    ringState = StoryRingState.NONE,
+                                                )
+                                                Spacer(Modifier.height(6.dp))
+                                                Text(
+                                                    suggested.username,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    suggested.displayName.ifBlank { "Suggested" },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = ext.secondaryText,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Spacer(Modifier.height(8.dp))
+                                                Button(
+                                                    onClick = { viewModel.toggleFollow(suggested) },
+                                                    modifier = Modifier.fillMaxWidth().height(30.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                                                    contentPadding = PaddingValues(0.dp),
+                                                ) {
+                                                    Text("Follow", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Button(
                                 onClick = { viewModel.toggleFollow(profile) },
-                                modifier = Modifier.weight(1f).height(40.dp).testTag("profile_follow_btn"),
-                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.weight(1f).height(34.dp).testTag("profile_follow_btn"),
+                                shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (isFollowingTarget || isRequestedTarget) MaterialTheme.colorScheme.surfaceVariant else LumoraBlue,
                                     contentColor = if (isFollowingTarget || isRequestedTarget) MaterialTheme.colorScheme.onSurface else Color.White,
@@ -651,23 +729,28 @@ fun ProfileScreen(
                                     fontSize = 13.sp,
                                 )
                             }
-                            OutlinedButton(
-                                onClick = {
-                                    viewModel.openOrCreateChat(listOf(profile)) { chatId ->
-                                        onOpenChat(chatId)
-                                    }
-                                },
-                                modifier = Modifier.weight(1f).height(40.dp).testTag("profile_message_btn"),
-                                shape = RoundedCornerShape(10.dp),
-                                contentPadding = PaddingValues(0.dp),
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .testTag("profile_message_btn")
+                                    .clickable {
+                                        viewModel.openOrCreateChat(listOf(profile)) { chatId ->
+                                            onOpenChat(chatId)
+                                        }
+                                    },
                             ) {
-                                Text("Message", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("Message", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                }
                             }
                             Surface(
                                 color = if (isCloseFriend) LumoraGreen.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(34.dp)
                                     .clickable {
                                         viewModel.toggleUserInPrivacyList(
                                             "closeFriendIds",
@@ -682,7 +765,7 @@ fun ProfileScreen(
                                         Icons.Filled.Star,
                                         contentDescription = "Close Friends",
                                         tint = if (isCloseFriend) LumoraGreen else ext.secondaryText,
-                                        modifier = Modifier.size(19.dp),
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }

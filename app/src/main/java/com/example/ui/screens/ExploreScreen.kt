@@ -8,10 +8,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
@@ -50,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,29 +131,64 @@ fun ExploreScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        // Universal Search Bar
+        // Authentic Compact Pill Search Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Search Lumora accounts, #tags, audio, places...") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotBlank()) {
-                        IconButton(onClick = { query = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Icon(
+                        imageVector = Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = ext.secondaryText,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            Text("Search", style = MaterialTheme.typography.bodyMedium, color = ext.secondaryText)
                         }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onBackground),
+                            cursorBrush = SolidColor(LumoraBlue),
+                            modifier = Modifier.fillMaxWidth().testTag("explore_search_input"),
+                        )
                     }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.weight(1f).testTag("explore_search_input"),
-            )
+                    if (query.isNotBlank()) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "Clear search",
+                            tint = ext.secondaryText,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable { query = "" },
+                        )
+                    }
+                }
+            }
+            if (query.isNotBlank()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Cancel",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable { query = "" }.padding(horizontal = 4.dp, vertical = 6.dp),
+                )
+            }
         }
 
         // Category & Trending Chips
@@ -234,50 +273,95 @@ fun ExploreScreen(
                         }
                     }
                 } else {
-                    val chunks = filteredPosts.chunked(3)
-                    items(chunks.size) { rowIndex ->
-                        val rowPosts = chunks[rowIndex]
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            rowPosts.forEach { post ->
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .aspectRatio(if (rowIndex % 3 == 0 && post == rowPosts.last()) 0.72f else 1f)
-                                        .combinedClickable(
-                                            onClick = {
-                                                if (post.postType == "REEL") onOpenReels()
-                                                else peekPost = post
-                                            },
-                                            onLongClick = { peekPost = post },
-                                        ),
-                                ) {
-                                    LumoraMediaSurface(
-                                        mediaUrl = post.mediaUrls.firstOrNull().orEmpty(),
-                                        filterName = post.filterName,
-                                        modifier = Modifier.fillMaxSize(),
+                    val blocks = filteredPosts.chunked(5)
+                    items(blocks.size) { blockIdx ->
+                        val block = blocks[blockIdx]
+                        if (block.size == 5) {
+                            val tallOnRight = blockIdx % 2 == 0
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min)
+                                    .padding(bottom = 1.5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                            ) {
+                                if (!tallOnRight) {
+                                    ExploreMosaicTile(
+                                        post = block[0],
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        onClick = {
+                                            if (block[0].postType == "REEL") onOpenReels() else peekPost = block[0]
+                                        },
+                                        onLongClick = { peekPost = block[0] },
                                     )
-                                    if (post.postType == "REEL" || post.postType == "VIDEO") {
-                                        Icon(
-                                            Icons.Filled.Movie,
-                                            contentDescription = "Reel",
-                                            tint = Color.White,
-                                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
+                                }
+                                Column(
+                                    modifier = Modifier.weight(2f),
+                                    verticalArrangement = Arrangement.spacedBy(1.5.dp),
+                                ) {
+                                    val small = if (tallOnRight) block.take(4) else block.drop(1)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                    ) {
+                                        ExploreMosaicTile(
+                                            post = small[0],
+                                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                                            onClick = { if (small[0].postType == "REEL") onOpenReels() else peekPost = small[0] },
+                                            onLongClick = { peekPost = small[0] },
                                         )
-                                    } else if (post.mediaUrls.size > 1) {
-                                        Icon(
-                                            Icons.Filled.Collections,
-                                            contentDescription = "Carousel",
-                                            tint = Color.White,
-                                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
+                                        ExploreMosaicTile(
+                                            post = small[1],
+                                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                                            onClick = { if (small[1].postType == "REEL") onOpenReels() else peekPost = small[1] },
+                                            onLongClick = { peekPost = small[1] },
+                                        )
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                    ) {
+                                        ExploreMosaicTile(
+                                            post = small[2],
+                                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                                            onClick = { if (small[2].postType == "REEL") onOpenReels() else peekPost = small[2] },
+                                            onLongClick = { peekPost = small[2] },
+                                        )
+                                        ExploreMosaicTile(
+                                            post = small[3],
+                                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                                            onClick = { if (small[3].postType == "REEL") onOpenReels() else peekPost = small[3] },
+                                            onLongClick = { peekPost = small[3] },
                                         )
                                     }
                                 }
+                                if (tallOnRight) {
+                                    ExploreMosaicTile(
+                                        post = block[4],
+                                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                                        onClick = {
+                                            if (block[4].postType == "REEL") onOpenReels() else peekPost = block[4]
+                                        },
+                                        onLongClick = { peekPost = block[4] },
+                                    )
+                                }
                             }
-                            repeat(3 - rowPosts.size) {
-                                Spacer(Modifier.weight(1f))
+                        } else {
+                            block.chunked(3).forEach { rowPosts ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 1.5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                ) {
+                                    rowPosts.forEach { post ->
+                                        ExploreMosaicTile(
+                                            post = post,
+                                            modifier = Modifier.weight(1f).aspectRatio(1f),
+                                            onClick = { if (post.postType == "REEL") onOpenReels() else peekPost = post },
+                                            onLongClick = { peekPost = post },
+                                        )
+                                    }
+                                    repeat(3 - rowPosts.size) { Spacer(Modifier.weight(1f)) }
+                                }
                             }
                         }
                     }
@@ -457,3 +541,41 @@ fun ExploreScreen(
         )
     }
 }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ExploreMosaicTile(
+    post: Post,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier.combinedClickable(
+            onClick = onClick,
+            onLongClick = onLongClick,
+        ),
+    ) {
+        LumoraMediaSurface(
+            mediaUrl = post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id },
+            filterName = post.filterName,
+            modifier = Modifier.fillMaxSize(),
+        )
+        if (post.postType == "REEL" || post.postType == "VIDEO") {
+            Icon(
+                Icons.Filled.Movie,
+                contentDescription = "Reel",
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
+            )
+        } else if (post.mediaUrls.size > 1) {
+            Icon(
+                Icons.Filled.Collections,
+                contentDescription = "Carousel",
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
+            )
+        }
+    }
+}
+

@@ -39,16 +39,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddBox
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.AddBox
-import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -754,7 +754,7 @@ fun LumoraBottomNavBar(
                     } else {
                         val icon = when (tab) {
                             LumoraTab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-                            LumoraTab.EXPLORE -> if (selected) Icons.Filled.Explore else Icons.Outlined.Explore
+                            LumoraTab.EXPLORE -> if (selected) Icons.Filled.Search else Icons.Outlined.Search
                             LumoraTab.CREATE -> if (selected) Icons.Filled.AddBox else Icons.Outlined.AddBox
                             LumoraTab.REELS -> if (selected) Icons.Filled.Movie else Icons.Outlined.Movie
                             LumoraTab.PROFILE -> if (selected) Icons.Filled.Person else Icons.Outlined.Person

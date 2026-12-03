@@ -573,6 +573,7 @@ private fun LumoraMainShell(
                         onBack = { navController.popBackStack() },
                         onOpenAdmin = { navController.navigate(LumoraRoutes.ADMIN) },
                         onOpenDashboard = { navController.navigate(LumoraRoutes.DASHBOARD) },
+                        onOpenChannels = { navController.navigate(LumoraRoutes.CHANNELS) },
                         onSignOut = onSignOut,
                     )
                 }
