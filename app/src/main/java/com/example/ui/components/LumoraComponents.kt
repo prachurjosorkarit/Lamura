@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +89,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.data.MediaCodecUtil
 import com.example.ui.theme.AuroraBrush
 import com.example.ui.theme.AuroraCoral
@@ -108,69 +110,34 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /**
- * Original "Aurora Jewel" Lumora vector emblem drawn with Jetpack Compose Canvas.
+ * Lumora Liquid Glass Prism emblem matching the launcher & splash icon.
  */
 @Composable
 fun LumoraLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
 ) {
-    Canvas(
+    val shape = RoundedCornerShape(percent = 24)
+    Image(
+        painter = painterResource(id = R.drawable.lumora_new_logo_1796292062209),
+        contentDescription = "Lumora emblem",
+        contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
-            .semantics { contentDescription = "Lumora Aurora Jewel emblem" },
-    ) {
-        val w = this.size.width
-        val h = this.size.height
-        val corner = w * 0.26f
-
-        // Rounded squircle with diagonal Aurora gradient
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = AuroraGradientColors,
-                start = Offset(0f, 0f),
-                end = Offset(w, h),
+            .shadow(elevation = 10.dp, shape = shape, clip = false)
+            .clip(shape)
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.42f),
+                        AuroraCyan.copy(alpha = 0.35f),
+                        AuroraMagenta.copy(alpha = 0.35f),
+                    ),
+                ),
+                shape = shape,
             ),
-            topLeft = Offset.Zero,
-            size = Size(w, h),
-            cornerRadius = CornerRadius(corner, corner),
-        )
-
-        // Open white orbital ring with upper-right gap
-        val ringInset = w * 0.21f
-        val ringSize = w - ringInset * 2f
-        drawArc(
-            color = Color.White,
-            startAngle = 0f,
-            sweepAngle = 270f,
-            useCenter = false,
-            topLeft = Offset(ringInset, ringInset),
-            size = Size(ringSize, ringSize),
-            style = Stroke(width = w * 0.068f, cap = StrokeCap.Round),
-        )
-
-        // Crisp white 4-point star centered
-        val cx = w * 0.5f
-        val cy = h * 0.5f
-        val rOuter = w * 0.20f
-        val rCtrl = w * 0.032f
-        val starPath = Path().apply {
-            moveTo(cx, cy - rOuter)
-            cubicTo(cx + rCtrl, cy - rCtrl, cx + rCtrl, cy - rCtrl, cx + rOuter, cy)
-            cubicTo(cx + rCtrl, cy + rCtrl, cx + rCtrl, cy + rCtrl, cx, cy + rOuter)
-            cubicTo(cx - rCtrl, cy + rCtrl, cx - rCtrl, cy + rCtrl, cx - rOuter, cy)
-            cubicTo(cx - rCtrl, cy - rCtrl, cx - rCtrl, cy - rCtrl, cx, cy - rOuter)
-            close()
-        }
-        drawPath(path = starPath, color = Color.White)
-
-        // Golden spark dot sitting in the upper-right gap
-        drawCircle(
-            color = AuroraGoldSpark,
-            radius = w * 0.064f,
-            center = Offset(w * 0.72f, h * 0.28f),
-        )
-    }
+    )
 }
 
 /**
