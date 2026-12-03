@@ -19,6 +19,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,18 +40,18 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddBox
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.AddBox
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlayCircleOutline
+import androidx.compose.material.icons.rounded.SlowMotionVideo
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,16 +81,25 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.MediaCodecUtil
@@ -370,24 +382,175 @@ fun StoryRingAvatar(
     }
 }
 
+/**
+ * Original Lumora Crystal Aurora Prism Seal — faceted 8-point iridescent starlight seal
+ * with a crisp geometric spark check inside (distinctive Lumora identity).
+ */
 @Composable
 fun VerifiedBadge(
     modifier: Modifier = Modifier,
-    size: Dp = 15.dp,
+    size: Dp = 17.dp,
 ) {
-    Box(
+    Canvas(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
-            .background(LumoraBlue)
-            .semantics { contentDescription = "Verified Lumora account" },
-        contentAlignment = Alignment.Center,
+            .semantics { contentDescription = "Verified Lumora Prism Seal" },
+    ) {
+        val w = this.size.width
+        val h = this.size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val outerR = w * 0.49f
+        val innerR = w * 0.35f
+        val points = 8
+
+        val sealPath = Path().apply {
+            for (i in 0 until points * 2) {
+                val angle = Math.toRadians((i * 360.0 / (points * 2)) - 90.0)
+                val r = if (i % 2 == 0) outerR else innerR
+                val px = cx + (r * cos(angle)).toFloat()
+                val py = cy + (r * sin(angle)).toFloat()
+                if (i == 0) moveTo(px, py) else lineTo(px, py)
+            }
+            close()
+        }
+
+        drawPath(
+            path = sealPath,
+            brush = Brush.linearGradient(
+                colors = listOf(AuroraCyan, AuroraIndigo, AuroraMagenta),
+                start = Offset(0f, 0f),
+                end = Offset(w, h),
+            ),
+        )
+        drawPath(
+            path = sealPath,
+            color = Color.White.copy(alpha = 0.55f),
+            style = Stroke(width = w * 0.055f, join = StrokeJoin.Round),
+        )
+
+        val checkPath = Path().apply {
+            moveTo(w * 0.31f, h * 0.52f)
+            lineTo(w * 0.45f, h * 0.66f)
+            lineTo(w * 0.71f, h * 0.36f)
+        }
+        drawPath(
+            path = checkPath,
+            color = Color.White,
+            style = Stroke(width = w * 0.13f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        )
+    }
+}
+
+/**
+ * Exclusive Lumora Admin Royal Obsidian & Molten Gold Hex-Crown Seal.
+ */
+@Composable
+fun AdminBadge(
+    modifier: Modifier = Modifier,
+    size: Dp = 19.dp,
+) {
+    val goldStart = Color(0xFFFFE082)
+    val goldMid = Color(0xFFFFB300)
+    val goldEnd = Color(0xFFFF6D00)
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .semantics { contentDescription = "Lumora Royal Admin Shield" },
+    ) {
+        val w = this.size.width
+        val h = this.size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val r = w * 0.48f
+
+        val hexPath = Path().apply {
+            for (i in 0 until 6) {
+                val angle = Math.toRadians(i * 60.0 - 90.0)
+                val px = cx + (r * cos(angle)).toFloat()
+                val py = cy + (r * sin(angle)).toFloat()
+                if (i == 0) moveTo(px, py) else lineTo(px, py)
+            }
+            close()
+        }
+
+        drawPath(
+            path = hexPath,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF1A1424), Color(0xFF0A0912)),
+                start = Offset(0f, 0f),
+                end = Offset(w, h),
+            ),
+        )
+        drawPath(
+            path = hexPath,
+            brush = Brush.linearGradient(
+                colors = listOf(goldStart, goldMid, goldEnd),
+                start = Offset(0f, 0f),
+                end = Offset(w, h),
+            ),
+            style = Stroke(width = w * 0.11f, join = StrokeJoin.Round),
+        )
+
+        // 3-peak Royal Crown inside the obsidian hex shield
+        val crownPath = Path().apply {
+            moveTo(w * 0.27f, h * 0.65f)
+            lineTo(w * 0.24f, h * 0.40f)
+            lineTo(w * 0.40f, h * 0.51f)
+            lineTo(w * 0.50f, h * 0.31f)
+            lineTo(w * 0.60f, h * 0.51f)
+            lineTo(w * 0.76f, h * 0.40f)
+            lineTo(w * 0.73f, h * 0.65f)
+            close()
+        }
+        drawPath(
+            path = crownPath,
+            brush = Brush.linearGradient(
+                colors = listOf(goldStart, goldMid, goldEnd),
+                start = Offset(0f, h * 0.3f),
+                end = Offset(w, h * 0.7f),
+            ),
+        )
+    }
+}
+
+/**
+ * Compact Royal Obsidian & Gold "ADMIN" Glass Pill for Admin profiles & posts.
+ */
+@Composable
+fun AdminCrownPill(
+    label: String = "ADMIN",
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Color(0xFF1E172A), Color(0xFF100C18)),
+                ),
+            )
+            .border(
+                width = 0.9.dp,
+                brush = Brush.linearGradient(listOf(Color(0xFFFFE082), Color(0xFFFF8F00))),
+                shape = RoundedCornerShape(999.dp),
+            )
+            .padding(horizontal = 7.dp, vertical = 2.dp),
     ) {
         Icon(
-            imageVector = Icons.Filled.Check,
+            imageVector = Icons.Rounded.WorkspacePremium,
             contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(size * 0.68f),
+            tint = Color(0xFFFFCA28),
+            modifier = Modifier.size(12.dp),
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = label,
+            color = Color(0xFFFFE082),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.7.sp,
         )
     }
 }
@@ -437,6 +600,12 @@ fun LumoraMediaSurface(
         MediaCodecUtil.buildColorFilter(filterName, brightness, contrast, saturation, warmth)
     }
     val decoded = remember(mediaUrl) { MediaCodecUtil.decodeDataUri(mediaUrl) }
+    val isCloudVideo = remember(mediaUrl) {
+        mediaUrl.startsWith("lumora-video://") ||
+            mediaUrl.contains("/api/videos/") ||
+            mediaUrl.endsWith(".mp4", ignoreCase = true) ||
+            mediaUrl.endsWith(".webm", ignoreCase = true)
+    }
 
     when {
         decoded != null -> Image(
@@ -446,6 +615,61 @@ fun LumoraMediaSurface(
             colorFilter = colorFilter,
             modifier = modifier,
         )
+        isCloudVideo -> {
+            Box(
+                modifier = modifier.background(
+                    Brush.linearGradient(
+                        listOf(
+                            Color(0xFF070B1A),
+                            Color(0xFF1A1236),
+                            Color(0xFF0D2137),
+                        ),
+                    ),
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.16f))
+                            .border(1.2.dp, AuroraBrush, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "Play cloud video",
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color.Black.copy(alpha = 0.5f))
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CloudDone,
+                            contentDescription = null,
+                            tint = AuroraCyan,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "CLOUD MOTION VIDEO",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                        )
+                    }
+                }
+            }
+        }
         mediaUrl.startsWith("http") || mediaUrl.startsWith("content://") -> AsyncImage(
             model = mediaUrl,
             contentDescription = contentDescription,
@@ -814,15 +1038,18 @@ fun LumoraShimmerPostCard(modifier: Modifier = Modifier) {
 }
 
 enum class LumoraTab(val route: String, val label: String) {
-    HOME("home", "Home"),
-    EXPLORE("explore", "Search"),
-    CREATE("create", "Create"),
-    REELS("reels", "Reels"),
-    PROFILE("profile", "Profile"),
+    HOME("home", "Pulse"),
+    EXPLORE("explore", "Prism"),
+    CREATE("create", "Spark"),
+    REELS("reels", "Motion"),
+    PROFILE("profile", "Orbit"),
 }
 
 /**
- * Floating iOS Liquid Glass Capsule Bottom Navigation Bar with spring-animated active glass pill.
+ * Original Lumora Long-Press & Move Draggable Liquid Glass Navigation Dock.
+ * - Tap any item for instant spring-animated navigation.
+ * - Long-press anywhere on the dock and drag/move smoothly to glide the refractive
+ *   glass lens across tabs with live magnetic dock motion and floating label preview!
  */
 @Composable
 fun LumoraBottomNavBar(
@@ -835,111 +1062,276 @@ fun LumoraBottomNavBar(
 ) {
     val ext = LocalLumoraColors.current
     val isDark = ext.isDark
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val tabs = LumoraTab.entries
 
-    Box(
+    var dockWidthPx by remember { mutableFloatStateOf(1f) }
+    var isDragging by remember { mutableStateOf(false) }
+    var hoveredIndex by remember(currentTab) { mutableIntStateOf(tabs.indexOf(currentTab).coerceAtLeast(0)) }
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+
+    val activeIndex = if (isDragging) hoveredIndex else tabs.indexOf(currentTab).coerceAtLeast(0)
+
+    val animatedDockScale by animateFloatAsState(
+        targetValue = if (isDragging) 1.055f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "dock_drag_scale",
+    )
+    val animatedFloatX by animateFloatAsState(
+        targetValue = if (isDragging) dragOffsetX else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "dock_float_x",
+    )
+    val animatedFloatY by animateFloatAsState(
+        targetValue = if (isDragging) (dragOffsetY - 14f) else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "dock_float_y",
+    )
+    val animatedLensFraction by animateFloatAsState(
+        targetValue = activeIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "dock_lens_slide",
+    )
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        LiquidGlassSurface(
-            shape = RoundedCornerShape(32.dp),
-            elevation = 16.dp,
+        // Floating Liquid Glass Label Pill shown while long-pressing & moving across tabs
+        AnimatedVisibility(
+            visible = isDragging,
+            enter = fadeIn(tween(140)),
+            exit = fadeOut(tween(140)),
+        ) {
+            Surface(
+                color = if (isDark) Color(0xEE14182B) else Color(0xF2FFFFFF),
+                shape = RoundedCornerShape(999.dp),
+                shadowElevation = 8.dp,
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .border(1.dp, AuroraBrush, RoundedCornerShape(999.dp)),
+            ) {
+                Text(
+                    text = tabs.getOrElse(activeIndex) { currentTab }.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                )
+            }
+        }
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(62.dp),
+                .height(66.dp)
+                .offset { IntOffset(animatedFloatX.roundToInt(), animatedFloatY.roundToInt()) }
+                .graphicsLayer {
+                    scaleX = animatedDockScale
+                    scaleY = animatedDockScale
+                }
+                .onSizeChanged { dockWidthPx = it.width.toFloat().coerceAtLeast(1f) }
+                .pointerInput(tabs) {
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { startOffset ->
+                            isDragging = true
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            val slotW = dockWidthPx / tabs.size
+                            hoveredIndex = (startOffset.x / slotW).toInt().coerceIn(0, tabs.lastIndex)
+                            dragOffsetX = 0f
+                            dragOffsetY = 0f
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            val slotW = dockWidthPx / tabs.size
+                            val newIdx = (change.position.x / slotW).toInt().coerceIn(0, tabs.lastIndex)
+                            if (newIdx != hoveredIndex) {
+                                hoveredIndex = newIdx
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            dragOffsetX = (dragOffsetX + dragAmount.x * 0.22f).coerceIn(-36f, 36f)
+                            dragOffsetY = (dragOffsetY + dragAmount.y * 0.35f).coerceIn(-52f, 18f)
+                        },
+                        onDragEnd = {
+                            val targetTab = tabs.getOrElse(hoveredIndex) { currentTab }
+                            isDragging = false
+                            dragOffsetX = 0f
+                            dragOffsetY = 0f
+                            onSelectTab(targetTab)
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            dragOffsetX = 0f
+                            dragOffsetY = 0f
+                        },
+                    )
+                },
         ) {
-            Row(
+            LiquidGlassSurface(
+                shape = RoundedCornerShape(34.dp),
+                elevation = if (isDragging) 24.dp else 14.dp,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 8.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LumoraTab.entries.forEach { tab ->
-                    val selected = tab == currentTab
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.14f else 1.0f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                        label = "tab_scale_${tab.route}",
-                    )
-                    val pillColor by animateColorAsState(
-                        targetValue = when {
-                            selected && isDark -> Color.White.copy(alpha = 0.16f)
-                            selected && !isDark -> Color.Black.copy(alpha = 0.08f)
-                            else -> Color.Transparent
+                    .then(
+                        if (isDragging) {
+                            Modifier.border(1.4.dp, AuroraBrush, RoundedCornerShape(34.dp))
+                        } else {
+                            Modifier
                         },
-                        animationSpec = tween(220),
-                        label = "tab_pill_${tab.route}",
-                    )
+                    ),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    // Sliding refractive liquid-glass lens indicator behind the active/hovered tab
+                    val innerWidthPx = (dockWidthPx - with(density) { 16.dp.toPx() }).coerceAtLeast(1f)
+                    val slotWidthDp = with(density) { (innerWidthPx / tabs.size).toDp() }
+                    val lensOffsetPx = (innerWidthPx / tabs.size) * animatedLensFraction
 
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
+                            .offset { IntOffset(lensOffsetPx.roundToInt(), 0) }
+                            .width(slotWidthDp)
+                            .height(52.dp)
                             .padding(horizontal = 3.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(pillColor)
-                            .then(
-                                if (selected) {
-                                    Modifier.border(
-                                        width = 0.8.dp,
-                                        brush = Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = if (isDark) 0.36f else 0.85f),
-                                                Color.White.copy(alpha = 0.05f),
-                                            ),
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(
+                                if (isDragging) {
+                                    Brush.linearGradient(
+                                        listOf(
+                                            AuroraCyan.copy(alpha = 0.28f),
+                                            AuroraIndigo.copy(alpha = 0.28f),
+                                            AuroraMagenta.copy(alpha = 0.24f),
                                         ),
-                                        shape = RoundedCornerShape(24.dp),
                                     )
                                 } else {
-                                    Modifier
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.08f),
+                                            if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.03f),
+                                        ),
+                                    )
                                 },
                             )
-                            .testTag("nav_tab_${tab.route}")
-                            .clickable { onSelectTab(tab) },
-                        contentAlignment = Alignment.Center,
+                            .border(
+                                width = 0.9.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (isDark) 0.42f else 0.85f),
+                                        Color.White.copy(alpha = 0.06f),
+                                    ),
+                                ),
+                                shape = RoundedCornerShape(26.dp),
+                            ),
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (tab == LumoraTab.PROFILE) {
+                        tabs.forEachIndexed { idx, tab ->
+                            val selected = idx == activeIndex
+                            val iconScale by animateFloatAsState(
+                                targetValue = when {
+                                    isDragging && selected -> 1.24f
+                                    selected -> 1.12f
+                                    else -> 0.96f
+                                },
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                                label = "tab_scale_${tab.route}",
+                            )
+
                             Box(
-                                contentAlignment = Alignment.TopEnd,
-                                modifier = Modifier.scale(iconScale),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(26.dp))
+                                    .testTag("nav_tab_${tab.route}")
+                                    .clickable { onSelectTab(tab) },
+                                contentAlignment = Alignment.Center,
                             ) {
-                                StoryRingAvatar(
-                                    avatarData = userAvatar,
-                                    fallbackInitial = userInitial,
-                                    size = 26.dp,
-                                    ringState = if (selected) StoryRingState.UNSEEN else StoryRingState.NONE,
-                                )
-                                if (hasUnreadBadge) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(LumoraHeartRed),
-                                    )
+                                when (tab) {
+                                    LumoraTab.CREATE -> {
+                                        // Original elevated Aurora Spark Prism Orb
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .scale(iconScale)
+                                                .clip(CircleShape)
+                                                .background(AuroraBrush)
+                                                .border(1.2.dp, Color.White.copy(alpha = 0.55f), CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.AutoAwesome,
+                                                contentDescription = tab.label,
+                                                tint = Color.White,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    }
+                                    LumoraTab.PROFILE -> {
+                                        Box(
+                                            contentAlignment = Alignment.TopEnd,
+                                            modifier = Modifier.scale(iconScale),
+                                        ) {
+                                            StoryRingAvatar(
+                                                avatarData = userAvatar,
+                                                fallbackInitial = userInitial,
+                                                size = 28.dp,
+                                                ringState = if (selected) StoryRingState.UNSEEN else StoryRingState.NONE,
+                                            )
+                                            if (hasUnreadBadge) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(8.dp)
+                                                        .clip(CircleShape)
+                                                        .background(LumoraHeartRed),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    else -> {
+                                        val icon = when (tab) {
+                                            LumoraTab.HOME -> if (selected) Icons.Rounded.AutoAwesomeMosaic else Icons.Outlined.AutoAwesomeMosaic
+                                            LumoraTab.EXPLORE -> if (selected) Icons.Rounded.Explore else Icons.Outlined.Explore
+                                            LumoraTab.REELS -> if (selected) Icons.Rounded.SlowMotionVideo else Icons.Rounded.PlayCircleOutline
+                                            else -> Icons.Rounded.AutoAwesome
+                                        }
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = tab.label,
+                                            tint = if (selected) MaterialTheme.colorScheme.onBackground else ext.secondaryText,
+                                            modifier = Modifier
+                                                .size(25.dp)
+                                                .scale(iconScale),
+                                        )
+                                    }
                                 }
                             }
-                        } else {
-                            val icon = when (tab) {
-                                LumoraTab.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home
-                                LumoraTab.EXPLORE -> if (selected) Icons.Filled.Search else Icons.Outlined.Search
-                                LumoraTab.CREATE -> if (selected) Icons.Filled.AddBox else Icons.Outlined.AddBox
-                                LumoraTab.REELS -> if (selected) Icons.Filled.Movie else Icons.Outlined.Movie
-                                LumoraTab.PROFILE -> if (selected) Icons.Filled.Person else Icons.Outlined.Person
-                            }
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = tab.label,
-                                tint = if (selected) MaterialTheme.colorScheme.onBackground else ext.secondaryText,
-                                modifier = Modifier
-                                    .size(25.dp)
-                                    .scale(iconScale),
-                            )
                         }
                     }
                 }

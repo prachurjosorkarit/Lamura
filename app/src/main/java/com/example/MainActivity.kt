@@ -345,6 +345,12 @@ private fun LumoraMainShell(
     var activeStories by remember { mutableStateOf<List<StoryItem>?>(null) }
     var activeStoryStartIndex by remember { mutableIntStateOf(0) }
 
+    val savedCloudSqlUrl by themePrefs.cloudSqlApiUrl.collectAsStateWithLifecycle(initialValue = "")
+
+    LaunchedEffect(savedCloudSqlUrl) {
+        viewModel.updateCloudSqlEndpoint(savedCloudSqlUrl)
+    }
+
     LaunchedEffect(toastMessage) {
         val msg = toastMessage
         if (!msg.isNullOrBlank()) {
@@ -460,6 +466,7 @@ private fun LumoraMainShell(
                             navigateTopTab(LumoraTab.EXPLORE)
                         },
                         onOpenChannelsHub = { navController.navigate(LumoraRoutes.CHANNELS) },
+                        onOpenReels = { navigateTopTab(LumoraTab.REELS) },
                     )
                 }
 
@@ -610,6 +617,7 @@ private fun LumoraMainShell(
                 composable(LumoraRoutes.ADMIN) {
                     AdminCenterScreen(
                         viewModel = viewModel,
+                        themePrefs = themePrefs,
                         onBack = { navController.popBackStack() },
                         onOpenProfile = { uid -> openUserProfile(uid) },
                     )

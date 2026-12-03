@@ -27,20 +27,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Movie
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.rounded.AutoAwesomeMotion
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.SlowMotionVideo
+import androidx.compose.material.icons.rounded.Tag
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,11 +59,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.Post
 import com.example.data.model.UiState
+import com.example.ui.components.AdminBadge
+import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.components.formatCompactCount
+import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.LumoraBlue
 import com.example.viewmodel.LumoraViewModel
@@ -131,46 +132,48 @@ fun ExploreScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        // Authentic Compact Pill Search Bar
+        // Original Liquid Glass Prism Search Capsule
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
+            LiquidGlassSurface(
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier
                     .weight(1f)
-                    .height(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(horizontal = 12.dp),
-                contentAlignment = Alignment.CenterStart,
+                    .height(46.dp),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                ) {
                     Icon(
-                        imageVector = Icons.Filled.Search,
+                        imageVector = Icons.Rounded.TravelExplore,
                         contentDescription = null,
-                        tint = ext.secondaryText,
-                        modifier = Modifier.size(18.dp),
+                        tint = AuroraCyan,
+                        modifier = Modifier.size(20.dp),
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (query.isEmpty()) {
-                            Text("Search", style = MaterialTheme.typography.bodyMedium, color = ext.secondaryText)
+                            Text("Explore Prism — creators, motion, tags...", style = MaterialTheme.typography.bodyMedium, color = ext.secondaryText)
                         }
                         BasicTextField(
                             value = query,
                             onValueChange = { query = it },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onBackground),
-                            cursorBrush = SolidColor(LumoraBlue),
+                            cursorBrush = SolidColor(AuroraCyan),
                             modifier = Modifier.fillMaxWidth().testTag("explore_search_input"),
                         )
                     }
                     if (query.isNotBlank()) {
                         Icon(
-                            imageVector = Icons.Filled.Close,
+                            imageVector = Icons.Rounded.Close,
                             contentDescription = "Clear search",
                             tint = ext.secondaryText,
                             modifier = Modifier
@@ -185,7 +188,8 @@ fun ExploreScreen(
                 Text(
                     text = "Cancel",
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AuroraCyan,
                     modifier = Modifier.clickable { query = "" }.padding(horizontal = 4.dp, vertical = 6.dp),
                 )
             }
@@ -282,8 +286,9 @@ fun ExploreScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(IntrinsicSize.Min)
-                                    .padding(bottom = 1.5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                    .padding(horizontal = 10.dp)
+                                    .padding(bottom = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 if (!tallOnRight) {
                                     ExploreMosaicTile(
@@ -297,12 +302,12 @@ fun ExploreScreen(
                                 }
                                 Column(
                                     modifier = Modifier.weight(2f),
-                                    verticalArrangement = Arrangement.spacedBy(1.5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     val small = if (tallOnRight) block.take(4) else block.drop(1)
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         ExploreMosaicTile(
                                             post = small[0],
@@ -319,7 +324,7 @@ fun ExploreScreen(
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         ExploreMosaicTile(
                                             post = small[2],
@@ -349,8 +354,11 @@ fun ExploreScreen(
                         } else {
                             block.chunked(3).forEach { rowPosts ->
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(bottom = 1.5.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp)
+                                        .padding(bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 ) {
                                     rowPosts.forEach { post ->
                                         ExploreMosaicTile(
@@ -420,7 +428,11 @@ fun ExploreScreen(
                                         Text(profile.username, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                         if (profile.verified) {
                                             Spacer(Modifier.width(4.dp))
-                                            VerifiedBadge(size = 13.dp)
+                                            VerifiedBadge(size = 14.dp)
+                                        }
+                                        if (viewModel.isKnownAdmin(profile.userId)) {
+                                            Spacer(Modifier.width(4.dp))
+                                            AdminBadge(size = 15.dp)
                                         }
                                     }
                                     Text(
@@ -437,7 +449,7 @@ fun ExploreScreen(
                                     modifier = Modifier.fillMaxWidth().clickable { peekPost = post },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(8.dp))) {
+                                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))) {
                                         LumoraMediaSurface(post.mediaUrls.firstOrNull().orEmpty(), post.filterName, modifier = Modifier.fillMaxSize())
                                     }
                                     Spacer(Modifier.width(12.dp))
@@ -456,7 +468,7 @@ fun ExploreScreen(
                                 modifier = Modifier.fillMaxWidth().clickable { viewModel.toggleSavedAudio(post.musicTitle) },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = LumoraBlue)
+                                Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = AuroraCyan)
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(post.musicTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
@@ -473,7 +485,7 @@ fun ExploreScreen(
                                 modifier = Modifier.fillMaxWidth().clickable { query = "#$tag" },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.Filled.Tag, contentDescription = null, tint = LumoraBlue)
+                                Icon(Icons.Rounded.Tag, contentDescription = null, tint = AuroraCyan)
                                 Spacer(Modifier.width(12.dp))
                                 Text("#$tag", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             }
@@ -483,7 +495,7 @@ fun ExploreScreen(
                         val places = filteredPosts.map { it.location }.filter { it.isNotBlank() }.distinct()
                         items(places) { place ->
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Filled.LocationOn, contentDescription = null, tint = LumoraBlue)
+                                Icon(Icons.Rounded.Place, contentDescription = null, tint = AuroraCyan)
                                 Spacer(Modifier.width(12.dp))
                                 Text(place, style = MaterialTheme.typography.titleSmall)
                             }
@@ -551,10 +563,13 @@ private fun ExploreMosaicTile(
     onLongClick: () -> Unit,
 ) {
     Box(
-        modifier = modifier.combinedClickable(
-            onClick = onClick,
-            onLongClick = onLongClick,
-        ),
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .border(0.7.dp, LocalLumoraColors.current.hairlineBorder, RoundedCornerShape(16.dp))
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
     ) {
         LumoraMediaSurface(
             mediaUrl = post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id },
@@ -562,19 +577,37 @@ private fun ExploreMosaicTile(
             modifier = Modifier.fillMaxSize(),
         )
         if (post.postType == "REEL" || post.postType == "VIDEO") {
-            Icon(
-                Icons.Filled.Movie,
-                contentDescription = "Reel",
-                tint = Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(4.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.SlowMotionVideo,
+                    contentDescription = "Motion Video",
+                    tint = AuroraCyan,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
         } else if (post.mediaUrls.size > 1) {
-            Icon(
-                Icons.Filled.Collections,
-                contentDescription = "Carousel",
-                tint = Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(4.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.AutoAwesomeMotion,
+                    contentDescription = "Carousel",
+                    tint = Color.White,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
         }
     }
 }

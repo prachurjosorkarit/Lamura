@@ -64,6 +64,12 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.AlternateEmail
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.SlowMotionVideo
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -95,6 +101,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -112,6 +119,9 @@ import com.example.data.model.PublicProfile
 import com.example.data.model.SavedCollection
 import com.example.data.model.StoryItem
 import com.example.data.model.UiState
+import com.example.ui.components.AdminBadge
+import com.example.ui.components.AdminCrownPill
+import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.MediaCarousel
@@ -121,6 +131,9 @@ import com.example.ui.components.VerifiedBadge
 import com.example.ui.components.formatCompactCount
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.theme.AuroraBrush
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.AuroraIndigo
+import com.example.ui.theme.AuroraMagenta
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.LumoraBlue
 import com.example.ui.theme.LumoraGreen
@@ -177,6 +190,11 @@ fun ProfileScreen(
 
     val isOwner = targetUserId.isNullOrBlank() || targetUserId == viewModel.currentUserId
     val resolvedUid = if (isOwner) viewModel.currentUserId else targetUserId!!
+    val isAdminState by viewModel.isAdminState.collectAsStateWithLifecycle()
+    val adminRoster by viewModel.adminRoster.collectAsStateWithLifecycle()
+    val isProfileAdmin = remember(isOwner, isAdminState, adminRoster, resolvedUid) {
+        (isOwner && isAdminState) || adminRoster.any { it.targetUid.isNotBlank() && it.targetUid == resolvedUid }
+    }
     val profile = remember(ownProfileState, publicProfiles, resolvedUid, isOwner) {
         if (isOwner) {
             (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
@@ -317,7 +335,11 @@ fun ProfileScreen(
                 )
                 if (profile.verified) {
                     Spacer(Modifier.width(5.dp))
-                    VerifiedBadge(size = 16.dp)
+                    VerifiedBadge(size = 17.dp)
+                }
+                if (isProfileAdmin) {
+                    Spacer(Modifier.width(6.dp))
+                    AdminBadge(size = 18.dp)
                 }
                 if (isOwner) {
                     Icon(
@@ -333,13 +355,13 @@ fun ProfileScreen(
                     onClick = onOpenCreate,
                     modifier = Modifier.testTag("profile_create_btn"),
                 ) {
-                    Icon(Icons.Filled.AddBox, contentDescription = "Create post or story")
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = "Create spark or post", tint = AuroraCyan)
                 }
                 IconButton(
                     onClick = onOpenSettings,
                     modifier = Modifier.testTag("profile_menu_btn"),
                 ) {
-                    Icon(Icons.Filled.Menu, contentDescription = "Settings and activity")
+                    Icon(Icons.Rounded.Tune, contentDescription = "Settings and activity")
                 }
             } else {
                 Box {
@@ -429,95 +451,155 @@ fun ProfileScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 112.dp),
         ) {
-            // Profile Header Info
+            // Original Lumora Orbit Hero Banner + Liquid Glass Identity Card
             item {
-                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    // Subtle Aurora Hero Glow Backdrop
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(110.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        AuroraCyan.copy(alpha = 0.24f),
+                                        AuroraIndigo.copy(alpha = 0.30f),
+                                        AuroraMagenta.copy(alpha = 0.24f),
+                                    ),
+                                ),
+                            ),
+                    )
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(26.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp),
                     ) {
-                        Box(contentAlignment = Alignment.TopCenter) {
-                            StoryRingAvatar(
-                                avatarData = profile.avatarData,
-                                fallbackInitial = profile.displayName.ifBlank { profile.username },
-                                size = 80.dp,
-                                ringState = when {
-                                    userStories.any { it.audience == "CLOSE_FRIENDS" } -> StoryRingState.CLOSE_FRIENDS
-                                    userStories.isNotEmpty() -> StoryRingState.UNSEEN
-                                    else -> StoryRingState.NONE
-                                },
-                                showAddBadge = isOwner && userStories.isEmpty(),
-                                onClick = {
-                                    if (userStories.isNotEmpty()) {
-                                        onOpenStories(userStories, 0)
-                                    } else if (isOwner) {
-                                        onOpenCreate()
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(contentAlignment = Alignment.TopCenter) {
+                                    StoryRingAvatar(
+                                        avatarData = profile.avatarData,
+                                        fallbackInitial = profile.displayName.ifBlank { profile.username },
+                                        size = 82.dp,
+                                        ringState = when {
+                                            userStories.any { it.audience == "CLOSE_FRIENDS" } -> StoryRingState.CLOSE_FRIENDS
+                                            userStories.isNotEmpty() -> StoryRingState.UNSEEN
+                                            else -> StoryRingState.NONE
+                                        },
+                                        showAddBadge = isOwner && userStories.isEmpty(),
+                                        onClick = {
+                                            if (userStories.isNotEmpty()) {
+                                                onOpenStories(userStories, 0)
+                                            } else if (isOwner) {
+                                                onOpenCreate()
+                                            }
+                                        },
+                                    )
+                                    if (profile.activeNoteText.isNotBlank() || isOwner) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surfaceVariant,
+                                            shape = RoundedCornerShape(14.dp),
+                                            shadowElevation = 2.dp,
+                                            modifier = Modifier
+                                                .padding(bottom = 4.dp)
+                                                .clickable(enabled = isOwner) { showNoteDialog = true },
+                                        ) {
+                                            Text(
+                                                text = profile.activeNoteText.ifBlank { "Status..." },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (profile.activeNoteText.isBlank()) ext.secondaryText else MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            )
+                                        }
                                     }
-                                },
-                            )
-                            if (profile.activeNoteText.isNotBlank() || isOwner) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceVariant,
-                                    shape = RoundedCornerShape(14.dp),
-                                    shadowElevation = 2.dp,
-                                    modifier = Modifier
-                                        .padding(bottom = 4.dp)
-                                        .clickable(enabled = isOwner) { showNoteDialog = true },
+                                }
+
+                                Spacer(Modifier.width(14.dp))
+
+                                // Frosted Glass Stat Tiles
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                            ProfileStatCounter(
+                                                count = maxOf(profile.postsCount, userPosts.size.toLong()),
+                                                label = "Posts",
+                                                onClick = { selectedTab = ProfileTab.POSTS },
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                            ProfileStatCounter(
+                                                count = if (isOwner) maxOf(profile.followersCount, followers.count { it.status == "FOLLOWING" }.toLong()) else profile.followersCount,
+                                                label = "Followers",
+                                                onClick = { showFollowListMode = "FOLLOWERS" },
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                            ProfileStatCounter(
+                                                count = if (isOwner) maxOf(profile.followingCount, following.count { it.status == "FOLLOWING" }.toLong()) else profile.followingCount,
+                                                label = "Following",
+                                                onClick = { showFollowListMode = "FOLLOWING" },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            // Display name + pronouns + Exclusive Admin Crown Pill
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = profile.displayName.ifBlank { profile.username },
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                                if (profile.verified) {
+                                    VerifiedBadge(size = 16.dp)
+                                }
+                                if (isProfileAdmin) {
+                                    AdminCrownPill(label = if (isOwner) "ADMIN" else "STAFF")
+                                }
+                                if (profile.pronouns.isNotBlank()) {
                                     Text(
-                                        text = profile.activeNoteText.ifBlank { "Note..." },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (profile.activeNoteText.isBlank()) ext.secondaryText else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        text = profile.pronouns,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ext.secondaryText,
                                     )
                                 }
                             }
-                        }
-
-                        Spacer(Modifier.width(18.dp))
-
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                        ) {
-                            ProfileStatCounter(
-                                count = maxOf(profile.postsCount, userPosts.size.toLong()),
-                                label = "Posts",
-                                onClick = { selectedTab = ProfileTab.POSTS },
-                            )
-                            ProfileStatCounter(
-                                count = if (isOwner) maxOf(profile.followersCount, followers.count { it.status == "FOLLOWING" }.toLong()) else profile.followersCount,
-                                label = "Followers",
-                                onClick = { showFollowListMode = "FOLLOWERS" },
-                            )
-                            ProfileStatCounter(
-                                count = if (isOwner) maxOf(profile.followingCount, following.count { it.status == "FOLLOWING" }.toLong()) else profile.followingCount,
-                                label = "Following",
-                                onClick = { showFollowListMode = "FOLLOWING" },
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    // Display name + pronouns
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = profile.displayName.ifBlank { profile.username },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (profile.pronouns.isNotBlank()) {
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = profile.pronouns,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryText,
-                            )
-                        }
-                    }
 
                     if (profile.category.isNotBlank() || profile.accountType != "PERSONAL") {
                         Text(
@@ -771,6 +853,8 @@ fun ProfileScreen(
                             }
                         }
                     }
+                        }
+                    }
                 }
             }
 
@@ -839,46 +923,42 @@ fun ProfileScreen(
                 }
             }
 
-            // Profile Grid Tabs
+            // Profile Grid Tabs with Original Rounded Iconography
             item {
-                Column {
-                    HorizontalDivider(thickness = 0.8.dp, color = ext.hairlineBorder)
-                    Row(modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        availableTabs.forEach { tab ->
-                            val selected = selectedTab == tab
-                            val icon = when (tab) {
-                                ProfileTab.POSTS -> Icons.Filled.GridOn
-                                ProfileTab.REELS -> Icons.Filled.Movie
-                                ProfileTab.SAVED -> Icons.Filled.Bookmark
-                                ProfileTab.TAGGED -> Icons.Filled.PersonPin
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                                    .testTag("profile_tab_${tab.name.lowercase()}")
-                                    .clickable { selectedTab = tab },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = tab.label,
-                                    tint = if (selected) MaterialTheme.colorScheme.onBackground else ext.secondaryText,
-                                    modifier = Modifier.size(24.dp),
-                                )
-                                if (selected) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .fillMaxWidth()
-                                            .height(2.dp)
-                                            .background(MaterialTheme.colorScheme.onBackground),
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    ) {
+                        Row(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+                            availableTabs.forEach { tab ->
+                                val selected = selectedTab == tab
+                                val icon = when (tab) {
+                                    ProfileTab.POSTS -> Icons.Rounded.AutoAwesomeMosaic
+                                    ProfileTab.REELS -> Icons.Rounded.SlowMotionVideo
+                                    ProfileTab.SAVED -> Icons.Rounded.Bookmarks
+                                    ProfileTab.TAGGED -> Icons.Rounded.AlternateEmail
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxSize()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) AuroraIndigo.copy(alpha = 0.22f) else Color.Transparent)
+                                        .testTag("profile_tab_${tab.name.lowercase()}")
+                                        .clickable { selectedTab = tab },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = tab.label,
+                                        tint = if (selected) AuroraCyan else ext.secondaryText,
+                                        modifier = Modifier.size(22.dp),
                                     )
                                 }
                             }
                         }
                     }
-                    HorizontalDivider(thickness = 0.6.dp, color = ext.hairlineBorder)
                 }
             }
 
@@ -971,8 +1051,11 @@ fun ProfileScreen(
                 items(rows.size) { rowIdx ->
                     val rowPosts = rows[rowIdx]
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 1.5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(1.5.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp)
+                            .padding(bottom = 5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         rowPosts.forEach { post ->
                             val ratio = if (selectedTab == ProfileTab.REELS) 9f / 14f else 1f
@@ -980,6 +1063,8 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .aspectRatio(ratio)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(0.7.dp, ext.hairlineBorder, RoundedCornerShape(14.dp))
                                     .clickable { focusedPost = post },
                             ) {
                                 LumoraMediaSurface(

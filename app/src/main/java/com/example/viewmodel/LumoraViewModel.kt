@@ -55,8 +55,29 @@ class LumoraViewModel(
     val currentUserId: String,
 ) : ViewModel() {
 
+    private val _videoStorageBackendLabel = MutableStateFlow(videoRepo.storageBackendLabel)
+    val videoStorageBackendLabelFlow: StateFlow<String> = _videoStorageBackendLabel.asStateFlow()
+
     val videoStorageBackendLabel: String
         get() = videoRepo.storageBackendLabel
+
+    val activeCloudSqlUrl: String
+        get() = videoRepo.activeCloudSqlBaseUrl
+
+    fun updateCloudSqlEndpoint(url: String) {
+        videoRepo.updateCloudSqlEndpoint(url)
+        _videoStorageBackendLabel.value = videoRepo.storageBackendLabel
+    }
+
+    fun testCloudSqlEndpoint(url: String) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = videoRepo.testCloudSqlConnection(url)
+            _isBusy.value = false
+            res.onSuccess { msg -> showToast(msg) }
+                .onFailure { err -> showToast(err.localizedMessage ?: "Cloud SQL connection check failed") }
+        }
+    }
 
     private val bootstrappedAdminEmails = setOf(
         "prachurjosorkarporosh@gmail.com",
@@ -79,6 +100,12 @@ class LumoraViewModel(
 
     val isAdminUser: Boolean
         get() = isBootstrappedAdmin || isAdminState.value
+
+    fun isKnownAdmin(userId: String): Boolean {
+        if (userId.isBlank()) return false
+        if (userId == currentUserId && isAdminState.value) return true
+        return adminRoster.value.any { it.targetUid.isNotBlank() && it.targetUid == userId }
+    }
 
     private fun <T> Flow<T>.toSafeUiState(tag: String, fallbackError: String): StateFlow<UiState<T>> =
         map<T, UiState<T>> { UiState.Success(it) }

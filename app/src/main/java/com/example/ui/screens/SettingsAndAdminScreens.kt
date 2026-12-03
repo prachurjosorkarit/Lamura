@@ -67,6 +67,9 @@ import androidx.compose.material.icons.filled.Stars
 import androidx.compose.material.icons.filled.SwitchAccount
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.WifiTethering
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -115,12 +118,16 @@ import com.example.data.model.AccountType
 import com.example.data.model.PrivateUserSettings
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
+import com.example.ui.components.AdminBadge
+import com.example.ui.components.AdminCrownPill
+import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.components.formatRelativeTime
 import com.example.ui.theme.AuroraBrush
+import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.LumoraBlue
 import com.example.ui.theme.LumoraGreen
@@ -183,6 +190,7 @@ fun SettingsScreen(
     val following by viewModel.following.collectAsStateWithLifecycle()
     val followers by viewModel.followers.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
+    val videoBackendLabel by viewModel.videoStorageBackendLabelFlow.collectAsStateWithLifecycle()
 
     val profile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
     val settings = settingsOrNull ?: PrivateUserSettings(userId = viewModel.currentUserId)
@@ -656,27 +664,36 @@ fun SettingsScreen(
             }
 
             // ROLE-GUARDED ADMIN SECTION
-            if (isAdmin && matches("admin", "moderation", "reports", "verify")) {
+            if (isAdmin && matches("admin", "moderation", "reports", "verify", "cloud", "sql", "video")) {
                 item {
                     SettingsSectionHeader("Administration")
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(AuroraBrush)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(Color(0xFF14110B))
+                            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.65f), RoundedCornerShape(18.dp))
                             .testTag("open_admin_center_btn")
                             .clickable { onOpenAdmin() }
                             .padding(14.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                            AdminBadge(size = 32.dp)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Lumora Admin Center", color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("Moderation queue, badges & announcements", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.labelSmall)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("Lumora Admin Center", color = Color.White, fontWeight = FontWeight.Bold)
+                                    AdminCrownPill(label = "ADMIN")
+                                }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    "Moderation, Badges, Admins & Cloud SQL Video Storage",
+                                    color = Color(0xFFFDE68A).copy(alpha = 0.85f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
                             }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color.White)
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color(0xFFFBBF24))
                         }
                     }
                     SettingsSectionDivider()
@@ -1208,7 +1225,30 @@ fun SettingsScreen(
                     }
 
                     SettingsSheet.DATA_MEDIA -> {
-                        Text("Media quality & data usage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Media quality & Cloud Video Storage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        LiquidGlassSurface(
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.CloudDone, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Active Video Storage Engine", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                }
+                                Text(
+                                    text = videoBackendLabel,
+                                    color = LumoraBlue,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Text(
+                                    text = "Videos upload automatically from Spark Studio to cloud storage and stream seamlessly on every device. Admins can connect a dedicated Cloud SQL REST API inside Admin Center -> Cloud SQL.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.secondaryText,
+                                )
+                            }
+                        }
                         SettingsToggleRow(
                             title = "Use less mobile data",
                             subtitle = "Reduce media preloading when on cellular connections",
@@ -1217,7 +1257,7 @@ fun SettingsScreen(
                         )
                         SettingsToggleRow(
                             title = "Upload at highest quality",
-                            subtitle = "Always upload crisp photos, carousels, and Reels",
+                            subtitle = "Always upload crisp photos, carousels, and Motion Reels",
                             checked = settings.highQualityUploads,
                             onCheckedChange = { viewModel.updateSettings(mapOf("highQualityUploads" to it)) },
                         )
@@ -1467,17 +1507,21 @@ private fun SettingsToggleRow(
 @Composable
 fun AdminCenterScreen(
     viewModel: LumoraViewModel,
+    themePrefs: ThemePreferences,
     onBack: () -> Unit,
     onOpenProfile: (String) -> Unit,
 ) {
     BackHandler { onBack() }
 
     val ext = LocalLumoraColors.current
+    val scope = rememberCoroutineScope()
     val reports by viewModel.reports.collectAsStateWithLifecycle()
     val profiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
     val announcements by viewModel.announcements.collectAsStateWithLifecycle()
     val adminRoster by viewModel.adminRoster.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
+    val videoBackendLabel by viewModel.videoStorageBackendLabelFlow.collectAsStateWithLifecycle()
+    val savedCloudSqlUrl by themePrefs.cloudSqlApiUrl.collectAsStateWithLifecycle(initialValue = "")
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var searchUser by remember { mutableStateOf("") }
@@ -1485,6 +1529,9 @@ fun AdminCenterScreen(
     var announceBody by remember { mutableStateOf("") }
     var newAdminEmail by remember { mutableStateOf("") }
     var newAdminNote by remember { mutableStateOf("") }
+    var cloudSqlEndpointInput by remember(savedCloudSqlUrl) {
+        mutableStateOf(savedCloudSqlUrl.ifBlank { viewModel.activeCloudSqlUrl })
+    }
 
     Column(
         modifier = Modifier
@@ -1495,14 +1542,23 @@ fun AdminCenterScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp)
+                .height(58.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("admin_back_btn")) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
-            Text("Lumora Admin Center", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            AdminBadge(size = 24.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Admin Center",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            AdminCrownPill(label = "ROYAL ADMIN")
+            Spacer(Modifier.width(8.dp))
         }
 
         if (!isAdmin) {
@@ -1513,10 +1569,11 @@ fun AdminCenterScreen(
         }
 
         TabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Reports", fontSize = 12.sp) })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Verify", fontSize = 12.sp) })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("News", fontSize = 12.sp) })
-            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Admins", fontSize = 12.sp) })
+            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Reports", fontSize = 11.sp, maxLines = 1) })
+            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Verify", fontSize = 11.sp, maxLines = 1) })
+            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("News", fontSize = 11.sp, maxLines = 1) })
+            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Admins", fontSize = 11.sp, maxLines = 1) })
+            Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Cloud SQL", fontSize = 11.sp, maxLines = 1) })
         }
 
         when (selectedTab) {
@@ -1684,7 +1741,7 @@ fun AdminCenterScreen(
                 }
             }
 
-            else -> {
+            3 -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
@@ -1697,9 +1754,12 @@ fun AdminCenterScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Add New Admin", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AdminBadge(size = 20.dp)
+                                    Text("Add New Admin", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                }
                                 Text(
-                                    "Grant verified Google accounts full Admin Center access in real time.",
+                                    "Grant verified Google accounts full Admin Center access and the exclusive Royal Admin Crown badge.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ext.secondaryText,
                                 )
@@ -1736,14 +1796,19 @@ fun AdminCenterScreen(
 
                     item {
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF14110B)),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Primary Super-Admin", style = MaterialTheme.typography.labelSmall, color = LumoraBlue, fontWeight = FontWeight.Bold)
-                                Text("prachurjosorkarporosh@gmail.com", fontWeight = FontWeight.Bold)
-                                Text("sorkarporosh6@gmail.com (Creator)", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AdminBadge(size = 22.dp)
+                                    AdminCrownPill(label = "FOUNDER · SUPER ADMIN")
+                                }
+                                Text("prachurjosorkarporosh@gmail.com", fontWeight = FontWeight.Bold, color = Color.White)
+                                Text("sorkarporosh6@gmail.com (Creator)", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFDE68A))
                             }
                         }
                     }
@@ -1758,6 +1823,8 @@ fun AdminCenterScreen(
                                 modifier = Modifier.padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
+                                AdminBadge(size = 20.dp)
+                                Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(admin.email, fontWeight = FontWeight.Bold)
                                     if (admin.note.isNotBlank()) {
@@ -1767,6 +1834,104 @@ fun AdminCenterScreen(
                                 TextButton(onClick = { viewModel.adminRemoveAdmin(admin.email, admin.targetUid) }) {
                                     Text("Remove", color = LumoraHeartRed)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item {
+                        LiquidGlassSurface(
+                            shape = RoundedCornerShape(20.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Icon(Icons.Rounded.Storage, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(24.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text("Cloud SQL Video Storage", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                        Text(videoBackendLabel, color = LumoraBlue, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                Text(
+                                    "Connect your Google Cloud SQL / Cloud Run video API endpoint below. Lumora automatically authenticates uploads using your Firebase ID token and stores video metadata + chunks into PostgreSQL tables (cloud_sql_video_schema.sql).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryText,
+                                )
+                                OutlinedTextField(
+                                    value = cloudSqlEndpointInput,
+                                    onValueChange = { cloudSqlEndpointInput = it.take(240) },
+                                    label = { Text("Cloud SQL API Base URL") },
+                                    placeholder = { Text("https://lumora-video-api.run.app") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth().testTag("admin_cloud_sql_url_input"),
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        onClick = {
+                                            val clean = cloudSqlEndpointInput.trim().trimEnd('/')
+                                            scope.launch {
+                                                themePrefs.setCloudSqlApiUrl(clean)
+                                                viewModel.updateCloudSqlEndpoint(clean)
+                                                viewModel.showToast(
+                                                    if (clean.isBlank()) "Switched to Built-in Cloud Video Sync"
+                                                    else "Cloud SQL Video Endpoint activated",
+                                                )
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f).testTag("admin_cloud_sql_save_btn"),
+                                        colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                                    ) {
+                                        Text("Save & Enable", color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { viewModel.testCloudSqlEndpoint(cloudSqlEndpointInput) },
+                                        modifier = Modifier.weight(1f).testTag("admin_cloud_sql_test_btn"),
+                                    ) {
+                                        Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Test API")
+                                    }
+                                }
+                                if (cloudSqlEndpointInput.isNotBlank()) {
+                                    TextButton(
+                                        onClick = {
+                                            cloudSqlEndpointInput = ""
+                                            scope.launch {
+                                                themePrefs.setCloudSqlApiUrl("")
+                                                viewModel.updateCloudSqlEndpoint("")
+                                                viewModel.showToast("Using built-in Lumora Cloud Video Sync")
+                                            }
+                                        },
+                                    ) {
+                                        Text("Reset to Built-in Cloud Sync", color = ext.secondaryText)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("How Cloud Video Upload & Playback Works", fontWeight = FontWeight.Bold)
+                                Text(
+                                    "1. Pick any video in Spark Studio (Motion Reel or Post).\n" +
+                                        "2. If a Cloud SQL API URL is set, Lumora uploads via HTTPS multipart POST /api/videos/upload with Bearer Auth into PostgreSQL (lumora_videos & lumora_video_chunks).\n" +
+                                        "3. If no external API is configured, Lumora automatically stores video chunks in Cloud Sync (/videoAssets/{id}/chunks) and streams smoothly via ExoPlayer cache across all devices — zero setup errors!",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryText,
+                                )
                             }
                         }
                     }

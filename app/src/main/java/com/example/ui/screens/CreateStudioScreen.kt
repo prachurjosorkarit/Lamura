@@ -119,6 +119,7 @@ fun CreateStudioScreen(
     val scope = rememberCoroutineScope()
     val ext = LocalLumoraColors.current
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+    val videoBackendLabel by viewModel.videoStorageBackendLabelFlow.collectAsStateWithLifecycle()
 
     var mode by remember { mutableStateOf(initialMode) }
     var useCamera by remember { mutableStateOf(false) }
@@ -499,14 +500,14 @@ fun CreateStudioScreen(
                 }
             }
 
-            if (mode == CreateMode.REEL) {
+            if (mode == CreateMode.REEL || mode == CreateMode.POST) {
                 Surface(
                     color = LumoraBlue.copy(alpha = 0.14f),
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.align(Alignment.Start),
                 ) {
                     Text(
-                        text = "Video Storage: ${viewModel.videoStorageBackendLabel}",
+                        text = "Cloud Video Engine: $videoBackendLabel",
                         style = MaterialTheme.typography.labelSmall,
                         color = LumoraBlue,
                         fontWeight = FontWeight.SemiBold,

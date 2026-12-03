@@ -46,17 +46,43 @@ class CloudSqlVideoRepository(
         File(context.cacheDir, "lumora_videos").apply { mkdirs() }
     }
 
-    private val configuredBaseUrl: String by lazy {
+    private val staticBaseUrl: String by lazy {
         runCatching { context.getString(R.string.cloud_sql_video_api_base_url).trim() }
             .getOrDefault("")
             .trimEnd('/')
     }
 
+    @Volatile
+    private var dynamicBaseUrl: String = ""
+
+    fun updateCloudSqlEndpoint(url: String) {
+        dynamicBaseUrl = url.trim().trimEnd('/')
+    }
+
+    val activeCloudSqlBaseUrl: String
+        get() = dynamicBaseUrl.ifBlank { staticBaseUrl }
+
     val isCloudSqlApiConfigured: Boolean
-        get() = configuredBaseUrl.startsWith("https://")
+        get() = activeCloudSqlBaseUrl.startsWith("https://")
 
     val storageBackendLabel: String
-        get() = if (isCloudSqlApiConfigured) "Cloud SQL Storage" else "Cloud Video Storage (Cloud SQL Ready)"
+        get() = if (isCloudSqlApiConfigured) "Cloud SQL API Active" else "Lumora Cloud Sync (Cloud SQL Ready)"
+
+    suspend fun testCloudSqlConnection(endpointUrl: String): Result<String> = withContext(Dispatchers.IO) {
+        val clean = endpointUrl.trim().trimEnd('/')
+        if (!clean.startsWith("https://")) {
+            return@withContext Result.failure(IllegalArgumentException("Endpoint must start with https://"))
+        }
+        try {
+            val req = Request.Builder().url("$clean/health").get().build()
+            httpClient.newCall(req).execute().use { res ->
+                if (res.isSuccessful) Result.success("Cloud SQL API Connected (HTTP ${res.code})")
+                else Result.failure(IllegalStateException("Endpoint responded with HTTP ${res.code}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -99,7 +125,7 @@ class CloudSqlVideoRepository(
                         .build()
 
                     val request = Request.Builder()
-                        .url("$configuredBaseUrl/api/videos/upload")
+                        .url("$activeCloudSqlBaseUrl/api/videos/upload")
                         .header("Authorization", "Bearer $idToken")
                         .post(body)
                         .build()

@@ -4,15 +4,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,10 +40,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AddAPhoto
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.SwitchAccount
-import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.SwitchAccount
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,14 +69,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.MediaCodecUtil
 import com.example.data.ThemePreferences
 import com.example.data.attemptAutoSignIn
@@ -89,6 +105,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LumoraAuthScreen(
     themePrefs: ThemePreferences,
@@ -97,12 +114,31 @@ fun LumoraAuthScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
-    val ext = LocalLumoraColors.current
     val knownAccounts by themePrefs.knownAccounts.collectAsStateWithLifecycle(initialValue = emptyList())
 
     var isLoading by remember { mutableStateOf(false) }
     var isAutoChecking by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val motion = rememberInfiniteTransition(label = "auth_3d_float")
+    val floatY by motion.animateFloat(
+        initialValue = -10f,
+        targetValue = 10f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "cosmos_float_y",
+    )
+    val cosmosScale by motion.animateFloat(
+        initialValue = 1.02f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(4800, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "cosmos_scale",
+    )
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -144,22 +180,34 @@ fun LumoraAuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
+            .background(Color(0xFF050714)),
     ) {
-        // Atmospheric Liquid Aurora radial glow
+        // Full-bleed 3D Crystal Cosmos Artwork with subtle floating 3D parallax motion
+        Image(
+            painter = painterResource(id = R.drawable.img_auth_3d_cosmos_1796301547401),
+            contentDescription = "Lumora 3D Crystal Cosmos",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = floatY
+                    scaleX = cosmosScale
+                    scaleY = cosmosScale
+                },
+        )
+
+        // Cinematic depth vignette keeping 3D crystal prism glowing up top and readable dark velvet below
         Box(
             modifier = Modifier
-                .size(320.dp)
-                .align(Alignment.TopCenter)
+                .fillMaxSize()
                 .background(
-                    Brush.radialGradient(
-                        listOf(
-                            AuroraIndigo.copy(alpha = 0.25f),
-                            AuroraMagenta.copy(alpha = 0.14f),
-                            AuroraCyan.copy(alpha = 0.06f),
-                            Color.Transparent,
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color(0x88050714),
+                            0.32f to Color(0x18050714),
+                            0.58f to Color(0xBB050714),
+                            0.82f to Color(0xEE050714),
+                            1.0f to Color(0xFF050714),
                         ),
                     ),
                 ),
@@ -169,195 +217,241 @@ fun LumoraAuthScreen(
             targetState = isAutoChecking,
             transitionSpec = { fadeIn() togetherWith fadeOut() },
             label = "auth_content_transition",
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding(),
         ) { checking ->
             if (checking) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.padding(32.dp),
-                ) {
-                    LumoraAuroraLoader(
-                        size = 90.dp,
-                        label = "Restoring your Lumora session...",
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    LumoraWordmark(height = 34.dp)
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        LumoraAuroraLoader(
+                            size = 94.dp,
+                            label = "Entering the Lumora Universe...",
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        LumoraWordmark(height = 34.dp, color = Color.White)
+                    }
                 }
             } else {
                 Column(
                     modifier = Modifier
-                        .widthIn(max = 460.dp)
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 24.dp, vertical = 20.dp),
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
                 ) {
-                    LumoraLogoMark(size = 80.dp)
-                    Spacer(Modifier.height(16.dp))
-                    LumoraWordmark(height = 36.dp)
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Share Your Light. Connect Everyone.",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = ext.secondaryText,
-                        textAlign = TextAlign.Center,
-                    )
-
-                    Spacer(Modifier.height(24.dp))
-
-                    // iOS Liquid Glass Feature Card
-                    LiquidGlassSurface(
-                        shape = RoundedCornerShape(24.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    // Top floating brand header over 3D sphere
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(Color(0x800B1024))
+                            .border(0.9.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
                     ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(11.dp),
-                        ) {
-                            AuthFeatureRow("Photos, Carousels, 24h Stories & Vertical Reels")
-                            AuthFeatureRow("Real-time Direct Messages, Notes & Live Rooms")
-                            AuthFeatureRow("Multi-Account Switcher, Channels & Creator Insights")
-                        }
+                        LumoraLogoMark(size = 24.dp)
+                        Spacer(Modifier.width(9.dp))
+                        LumoraWordmark(height = 20.dp, color = Color.White)
                     }
 
-                    // Saved Multi-Account Quick Switcher
-                    if (knownAccounts.isNotEmpty()) {
-                        Spacer(Modifier.height(16.dp))
-                        LiquidGlassSurface(
-                            shape = RoundedCornerShape(22.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                    Spacer(Modifier.weight(1f, fill = true))
+                    Spacer(Modifier.height(185.dp))
+
+                    // Bottom Frosted 3D Liquid Glass Portal Card
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(30.dp),
+                        elevation = 20.dp,
+                        modifier = Modifier
+                            .widthIn(max = 460.dp)
+                            .fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0x99080B18))
+                                .padding(horizontal = 20.dp, vertical = 22.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Column(
-                                modifier = Modifier.padding(14.dp),
+                            Text(
+                                text = "A New Dimension of Social.",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "Pulse streams, cloud motion video, real-time waves & liquid glass worlds.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.72f),
+                                textAlign = TextAlign.Center,
+                            )
+
+                            Spacer(Modifier.height(14.dp))
+
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Text(
-                                    text = "Saved accounts on this device",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ext.secondaryText,
-                                )
-                                knownAccounts.take(4).forEach { acct ->
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                            .clickable(enabled = !isLoading) { launchGoogleAuth(clearStateFirst = true) }
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    ) {
-                                        Box(
+                                AuthConceptChip("Pulse Feed", Icons.Rounded.AutoAwesome, AuroraCyan)
+                                AuthConceptChip("Cloud Motion", Icons.Rounded.CloudDone, AuroraMagenta)
+                                AuthConceptChip("Live Sparks", Icons.Rounded.Bolt, Color(0xFFFFCA28))
+                            }
+
+                            if (knownAccounts.isNotEmpty()) {
+                                Spacer(Modifier.height(16.dp))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Color.White.copy(alpha = 0.06f))
+                                        .border(0.7.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text(
+                                        text = "Quick switch account",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color.White.copy(alpha = 0.65f),
+                                        modifier = Modifier.padding(horizontal = 4.dp),
+                                    )
+                                    knownAccounts.take(3).forEach { acct ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
-                                                .size(30.dp)
-                                                .clip(CircleShape)
-                                                .background(AuroraBrush),
-                                            contentAlignment = Alignment.Center,
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Color.White.copy(alpha = 0.08f))
+                                                .clickable(enabled = !isLoading) { launchGoogleAuth(clearStateFirst = true) }
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.AccountCircle,
-                                                contentDescription = null,
-                                                tint = Color.White,
-                                                modifier = Modifier.size(20.dp),
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clip(CircleShape)
+                                                    .background(AuroraBrush),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.AccountCircle,
+                                                    contentDescription = null,
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                            Spacer(Modifier.width(9.dp))
+                                            Text(
+                                                text = acct,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Color.White,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Text(
+                                                text = "Switch",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = AuroraCyan,
+                                                fontWeight = FontWeight.Bold,
                                             )
                                         }
+                                    }
+                                }
+                            }
+
+                            Spacer(Modifier.height(18.dp))
+
+                            if (errorMessage != null) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.22f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                ) {
+                                    Text(
+                                        text = errorMessage!!,
+                                        color = Color(0xFFFFB4AB),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        modifier = Modifier.padding(10.dp),
+                                    )
+                                }
+                            }
+
+                            // Luminous Aurora Gradient Primary CTA
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(AuroraBrush)
+                                    .border(1.dp, Color.White.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                                    .testTag("google_sign_in_button")
+                                    .clickable(enabled = !isLoading) { launchGoogleAuth(clearStateFirst = false) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (isLoading) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(20.dp),
+                                        )
                                         Spacer(Modifier.width(10.dp))
                                         Text(
-                                            text = acct,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
+                                            text = "Connecting...",
+                                            color = Color.White,
+                                            fontWeight = FontWeight.Bold,
                                         )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Rounded.VerifiedUser,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                        Spacer(Modifier.width(10.dp))
                                         Text(
-                                            text = "Switch",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = LumoraBlue,
-                                            fontWeight = FontWeight.SemiBold,
+                                            text = "Continue with Google",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.ExtraBold,
                                         )
                                     }
                                 }
                             }
-                        }
-                    }
 
-                    Spacer(Modifier.height(22.dp))
+                            Spacer(Modifier.height(10.dp))
 
-                    if (errorMessage != null) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                        ) {
+                            OutlinedButton(
+                                onClick = { launchGoogleAuth(clearStateFirst = true) },
+                                enabled = !isLoading,
+                                shape = RoundedCornerShape(18.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("add_another_account_button"),
+                            ) {
+                                Icon(Icons.Rounded.SwitchAccount, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = "Use another Google account",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+
+                            Spacer(Modifier.height(14.dp))
                             Text(
-                                text = errorMessage!!,
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(12.dp),
+                                text = "End-to-end Firebase Auth · Cloud Video Storage\n© 2026 Lumora · Prachurjo Sorkar Porosh",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.52f),
+                                textAlign = TextAlign.Center,
+                                lineHeight = 15.sp,
                             )
                         }
                     }
-
-                    Button(
-                        onClick = { launchGoogleAuth(clearStateFirst = false) },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = LumoraBlue,
-                            contentColor = Color.White,
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .testTag("google_sign_in_button"),
-                    ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                color = Color.White,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text("Signing in...")
-                        } else {
-                            Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "Continue with Google",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-
-                    OutlinedButton(
-                        onClick = { launchGoogleAuth(clearStateFirst = true) },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("add_another_account_button"),
-                    ) {
-                        Icon(Icons.Filled.SwitchAccount, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "Use another Google account",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        text = "Secured by Firebase Auth & Cloud Firestore\n© 2026 Lumora · Prachurjo Sorkar Porosh",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryText,
-                        textAlign = TextAlign.Center,
-                    )
                 }
             }
         }
@@ -365,19 +459,26 @@ fun LumoraAuthScreen(
 }
 
 @Composable
-private fun AuthFeatureRow(label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = Icons.Filled.AutoAwesome,
-            contentDescription = null,
-            tint = AuroraCyan,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(12.dp))
+private fun AuthConceptChip(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    accent: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(accent.copy(alpha = 0.14f))
+            .border(0.7.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(5.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }
