@@ -448,12 +448,17 @@ private fun LumoraMainShell(
                         viewModel = viewModel,
                         onOpenNotifications = { navController.navigate(LumoraRoutes.NOTIFICATIONS) },
                         onOpenMessages = { navController.navigate(LumoraRoutes.MESSAGES) },
+                        onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
                         onOpenCreateStory = {
                             pendingCreateMode = CreateMode.STORY
                             navigateTopTab(LumoraTab.CREATE)
                         },
                         onOpenCreatePost = {
                             pendingCreateMode = CreateMode.POST
+                            navigateTopTab(LumoraTab.CREATE)
+                        },
+                        onOpenCreateVideo = {
+                            pendingCreateMode = CreateMode.REEL
                             navigateTopTab(LumoraTab.CREATE)
                         },
                         onOpenStoryViewer = { stories, index ->
@@ -572,6 +577,7 @@ private fun LumoraMainShell(
                             viewModel.selectChat(null)
                             navController.popBackStack()
                         },
+                        onOpenProfile = { uid -> openUserProfile(uid) },
                     )
                 }
 

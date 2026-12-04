@@ -342,12 +342,12 @@ fun PostLikesBottomSheet(
                 .heightIn(min = 260.dp, max = 500.dp)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
-            Text("Likes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+            Text("Reactions & Likes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                placeholder = { Text("Search likes...") },
+                placeholder = { Text("Search reactions...") },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -357,7 +357,7 @@ fun PostLikesBottomSheet(
                 if (filtered.isEmpty()) {
                     item {
                         Text(
-                            text = "No likes to display yet.",
+                            text = "No reactions to display yet.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = ext.secondaryText,
                             modifier = Modifier.padding(vertical = 24.dp),
@@ -374,12 +374,24 @@ fun PostLikesBottomSheet(
                                 },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            StoryRingAvatar(
-                                avatarData = like.avatarData,
-                                fallbackInitial = like.username,
-                                size = 40.dp,
-                                ringState = StoryRingState.NONE,
-                            )
+                            Box(contentAlignment = Alignment.BottomEnd) {
+                                StoryRingAvatar(
+                                    avatarData = like.avatarData,
+                                    fallbackInitial = like.username,
+                                    size = 40.dp,
+                                    ringState = StoryRingState.NONE,
+                                )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(999.dp),
+                                ) {
+                                    Text(
+                                        text = like.reactionEmoji.ifBlank { "❤️" },
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp),
+                                    )
+                                }
+                            }
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(like.username, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

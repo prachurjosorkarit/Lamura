@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/lumora_l_logo_1796293575427"
+        android:drawable="@drawable/lumora_l_icon_trimmed"
         android:gravity="center" />
 </layer-list>

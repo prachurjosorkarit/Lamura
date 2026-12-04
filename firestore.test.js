@@ -573,4 +573,352 @@ test("VideoAssets cloud video storage: owner upload, signed-in stream, spoof/non
   );
 });
 
+test("Regression: non-existent chat/follow get(), mixed-case admin email, idempotent like, zero-clamp followersCount", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const mixedCaseAdmin = testEnv
+    .authenticatedContext("mixed_admin_uid", {
+      email: "PrachurjoSorkarPorosh@gmail.com",
+      email_verified: true,
+    })
+    .firestore();
+  const ts = nowPast(5000);
 
+  // 1. Checking non-existent 1-on-1 chat & follow docs before create must NOT throw PERMISSION_DENIED
+  await assertSucceeds(alice.collection("chats").doc(`${ALICE_UID}_${BOB_UID}`).get());
+  await assertSucceeds(alice.collection("follows").doc(`${ALICE_UID}_${BOB_UID}`).get());
+
+  // 2. Mixed-case verified admin email must pass isAdmin() and adminsByEmail get()
+  await assertSucceeds(mixedCaseAdmin.collection("reports").get());
+  await assertSucceeds(
+    mixedCaseAdmin.collection("adminsByEmail").doc("prachurjosorkarporosh@gmail.com").get()
+  );
+
+  // 3. Profile with empty activeNoteAudience and 0->0 followersCount clamp must succeed
+  await assertSucceeds(
+    alice.collection("profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      username: "alice_light",
+      displayName: "Alice",
+      accountType: "PERSONAL",
+      visibility: "PUBLIC",
+      privateAccount: false,
+      verified: false,
+      followersCount: 0,
+      followingCount: 0,
+      postsCount: 0,
+      activeNoteAudience: "",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      followersCount: 0,
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // 4. Re-writing own post like doc must succeed for owner and fail for another user
+  await assertSucceeds(
+    alice.collection("posts").doc("post_like_test").set({
+      authorId: ALICE_UID,
+      authorUsername: "alice_light",
+      postType: "PHOTO",
+      mediaUrls: ["https://example.com/p.jpg"],
+      caption: "Hello",
+      visibility: "PUBLIC",
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      savesCount: 0,
+      viewsCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("posts").doc("post_like_test").collection("likes").doc(BOB_UID).set({
+      postId: "post_like_test",
+      userId: BOB_UID,
+      username: "bob_dev",
+      createdAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("posts").doc("post_like_test").collection("likes").doc(BOB_UID).set({
+      postId: "post_like_test",
+      userId: BOB_UID,
+      username: "bob_dev",
+      createdAt: nowPast(1000),
+    })
+  );
+  await assertFails(
+    alice.collection("posts").doc("post_like_test").collection("likes").doc(BOB_UID).set({
+      postId: "post_like_test",
+      userId: BOB_UID,
+      username: "spoofed",
+      createdAt: nowPast(1000),
+    })
+  );
+});
+
+test("Pulse multi-emoji post reactions and Waves chat typing/pin/mute/folder/edit", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const intruder = testEnv.authenticatedContext("charlie_uid").firestore();
+  const ts = nowPast(5000);
+
+  // Create a public post
+  await assertSucceeds(
+    alice.collection("posts").doc("post_react_1").set({
+      authorId: ALICE_UID,
+      authorUsername: "alice_light",
+      postType: "QUOTE",
+      mediaUrls: [],
+      caption: "Liquid Glass Pulse #lumora",
+      visibility: "PUBLIC",
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      savesCount: 0,
+      viewsCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Bob reacts with 🔥 then switches to 😂
+  await assertSucceeds(
+    bob.collection("posts").doc("post_react_1").collection("likes").doc(BOB_UID).set({
+      postId: "post_react_1",
+      userId: BOB_UID,
+      username: "bob_dev",
+      reactionEmoji: "🔥",
+      createdAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("posts").doc("post_react_1").collection("likes").doc(BOB_UID).set({
+      postId: "post_react_1",
+      userId: BOB_UID,
+      username: "bob_dev",
+      reactionEmoji: "😂",
+      createdAt: nowPast(1000),
+    })
+  );
+
+  // Reject oversized reactionEmoji (>16 chars)
+  await assertFails(
+    bob.collection("posts").doc("post_react_1").collection("likes").doc(BOB_UID).set({
+      postId: "post_react_1",
+      userId: BOB_UID,
+      username: "bob_dev",
+      reactionEmoji: "12345678901234567890",
+      createdAt: nowPast(1000),
+    })
+  );
+
+  // Create Waves chat & test typingUids, pinnedByUids, mutedByUids, folder, and message edit
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_waves_1").set({
+      memberUids: [ALICE_UID, BOB_UID],
+      memberNames: ["alice_light", "bob_dev"],
+      title: "bob_dev",
+      groupChat: false,
+      folder: "PRIMARY",
+      themeName: "Aurora",
+      vanishMode: false,
+      activeCallType: "NONE",
+      lastMessageText: "",
+      lastMessageSenderId: "",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  await assertSucceeds(
+    bob.collection("chats").doc("chat_waves_1").update({
+      typingUids: [BOB_UID],
+      pinnedByUids: [BOB_UID],
+      mutedByUids: [BOB_UID],
+      folder: "GENERAL",
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Non-member cannot mutate chat
+  await assertFails(
+    intruder.collection("chats").doc("chat_waves_1").update({
+      folder: "REQUESTS",
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Sender can create and inline-edit a message; non-sender cannot edit text
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_waves_1").collection("messages").doc("msg_edit_1").set({
+      chatId: "chat_waves_1",
+      memberUids: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderUsername: "alice_light",
+      text: "Initial wave",
+      messageType: "TEXT",
+      edited: false,
+      unsent: false,
+      vanish: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_waves_1").collection("messages").doc("msg_edit_1").update({
+      text: "Updated wave",
+      edited: true,
+      updatedAt: nowPast(1000),
+    })
+  );
+  await assertFails(
+    bob.collection("chats").doc("chat_waves_1").collection("messages").doc("msg_edit_1").update({
+      text: "Hijacked",
+      edited: true,
+      updatedAt: nowPast(500),
+    })
+  );
+});
+
+test("Messenger upgrade: quickEmoji, nicknames, seenByUids, lastMessageId, forwarded, real VOICE audio, toggleable reactions", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const intruder = testEnv.authenticatedContext("charlie_uid").firestore();
+  const ts = nowPast(5000);
+
+  // Create Messenger chat with new customization + receipt fields
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_msg_1").set({
+      memberUids: [ALICE_UID, BOB_UID],
+      memberNames: ["alice_light", "bob_dev"],
+      title: "bob_dev",
+      groupChat: false,
+      folder: "PRIMARY",
+      themeName: "Messenger",
+      quickEmoji: "👍",
+      nicknames: {},
+      seenByUids: [ALICE_UID],
+      lastMessageId: "",
+      vanishMode: false,
+      pinnedByUids: [],
+      mutedByUids: [],
+      lastMessageText: "Started a Lumora conversation",
+      lastMessageSenderId: ALICE_UID,
+      typingUids: [],
+      activeCallType: "NONE",
+      activeCallHostId: "",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Real VOICE message with AAC data URI + forwarded flag
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_msg_1").collection("messages").doc("msg_voice_1").set({
+      chatId: "chat_msg_1",
+      memberUids: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderUsername: "alice_light",
+      text: "Voice message",
+      messageType: "VOICE",
+      mediaData: "data:audio/mp4;base64,AAAAIGZ0eXBNNEEg",
+      voiceDurationSec: 6,
+      sharedPostId: "",
+      replyToPreview: "",
+      reactionEmoji: "",
+      edited: false,
+      unsent: false,
+      forwarded: false,
+      vanish: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Forwarded text message
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_msg_1").collection("messages").doc("msg_fwd_1").set({
+      chatId: "chat_msg_1",
+      memberUids: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderUsername: "alice_light",
+      text: "Check this out!",
+      messageType: "TEXT",
+      mediaData: "",
+      voiceDurationSec: 0,
+      sharedPostId: "",
+      replyToPreview: "",
+      reactionEmoji: "",
+      edited: false,
+      unsent: false,
+      forwarded: true,
+      vanish: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Parent chat lastMessageId + seenByUids reset on send
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_msg_1").update({
+      lastMessageText: "Check this out!",
+      lastMessageSenderId: ALICE_UID,
+      lastMessageId: "msg_fwd_1",
+      seenByUids: [ALICE_UID],
+      updatedAt: nowPast(1500),
+    })
+  );
+
+  // Bob marks seen without touching updatedAt, sets quickEmoji & custom nicknames
+  await assertSucceeds(
+    bob.collection("chats").doc("chat_msg_1").update({
+      seenByUids: [ALICE_UID, BOB_UID],
+    })
+  );
+  await assertSucceeds(
+    bob.collection("chats").doc("chat_msg_1").update({
+      quickEmoji: "🔥",
+      nicknames: { [ALICE_UID]: "Ali", [BOB_UID]: "Bobby" },
+    })
+  );
+
+  // Toggleable message reaction (set then clear to "")
+  await assertSucceeds(
+    bob.collection("chats").doc("chat_msg_1").collection("messages").doc("msg_fwd_1").update({
+      reactionEmoji: "😂",
+      updatedAt: nowPast(1000),
+    })
+  );
+  await assertSucceeds(
+    bob.collection("chats").doc("chat_msg_1").collection("messages").doc("msg_fwd_1").update({
+      reactionEmoji: "",
+      updatedAt: nowPast(500),
+    })
+  );
+
+  // Reject oversized quickEmoji (>16 chars)
+  await assertFails(
+    bob.collection("chats").doc("chat_msg_1").update({
+      quickEmoji: "12345678901234567890",
+    })
+  );
+
+  // Non-member cannot update nicknames, quickEmoji, or seenByUids
+  await assertFails(
+    intruder.collection("chats").doc("chat_msg_1").update({
+      seenByUids: ["charlie_uid"],
+    })
+  );
+  await assertFails(
+    intruder.collection("chats").doc("chat_msg_1").update({
+      nicknames: { [ALICE_UID]: "Hacked" },
+    })
+  );
+});

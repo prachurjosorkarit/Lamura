@@ -45,6 +45,11 @@ class LumoraRepository(
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
 
+    private fun safeUsername(raw: String, uid: String): String {
+        val clean = raw.trim().take(32)
+        return if (clean.length >= 2) clean else "user_${uid.take(6).ifBlank { "lumora" }}"
+    }
+
     private fun <T> Flow<T>.logAndRethrow(op: OperationType, path: String, expectedUid: String): Flow<T> =
         catch { error ->
             val fsError = generateSequence(error) { it.cause }
@@ -233,9 +238,42 @@ class LumoraRepository(
     suspend fun updateSettings(fields: Map<String, Any>): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         return try {
+            val userRef = db.collection("users").document(uid)
             val payload = fields.toMutableMap()
             payload["updatedAt"] = FieldValue.serverTimestamp()
-            db.collection("users").document(uid).update(payload).await()
+            if (userRef.get().await().exists()) {
+                userRef.update(payload).await()
+            } else {
+                val defaults = mutableMapOf<String, Any>(
+                    "userId" to uid,
+                    "email" to (auth.currentUser?.email ?: "").take(160),
+                    "activityStatusEnabled" to true,
+                    "readReceiptsEnabled" to true,
+                    "hideLikeCountsDefault" to false,
+                    "dataSaverEnabled" to false,
+                    "highQualityUploads" to true,
+                    "captionsEnabled" to true,
+                    "twoFactorEnabled" to false,
+                    "dailyLimitMinutes" to 60L,
+                    "languageCode" to "en",
+                    "hiddenWords" to emptyList<String>(),
+                    "closeFriendIds" to emptyList<String>(),
+                    "favoriteIds" to emptyList<String>(),
+                    "blockedIds" to emptyList<String>(),
+                    "restrictedIds" to emptyList<String>(),
+                    "mutedIds" to emptyList<String>(),
+                    "recentSearches" to emptyList<String>(),
+                    "notifyLikes" to true,
+                    "notifyComments" to true,
+                    "notifyFollows" to true,
+                    "notifyMessages" to true,
+                    "notifyLive" to true,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                )
+                defaults.putAll(payload)
+                userRef.set(defaults).await()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -309,7 +347,7 @@ class LumoraRepository(
             val docRef = db.collection("posts").document()
             val payload = mutableMapOf<String, Any>(
                 "authorId" to uid,
-                "authorUsername" to author.username.ifBlank { "user_${uid.take(6)}" },
+                "authorUsername" to safeUsername(author.username, uid),
                 "authorDisplayName" to author.displayName.take(64),
                 "authorAvatar" to author.avatarData.take(290000),
                 "authorVerified" to author.verified,
@@ -344,12 +382,17 @@ class LumoraRepository(
                 payload["quotedCaption"] = quotedPost.caption.take(400)
             }
             docRef.set(payload).await()
-            db.collection("profiles").document(uid).update(
-                mapOf(
-                    "postsCount" to FieldValue.increment(1L),
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                ),
-            ).await()
+            runCatching {
+                db.collection("profiles").document(uid).update(
+                    mapOf(
+                        "postsCount" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                handleFirestoreError(err, OperationType.UPDATE, "profiles/$uid")
+            }
             Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
@@ -380,12 +423,22 @@ class LumoraRepository(
         return try {
             require(postId.isNotBlank())
             db.collection("posts").document(postId).delete().await()
-            db.collection("profiles").document(uid).update(
-                mapOf(
-                    "postsCount" to FieldValue.increment(-1L),
-                    "updatedAt" to FieldValue.serverTimestamp(),
-                ),
-            ).await()
+            runCatching {
+                val profileRef = db.collection("profiles").document(uid)
+                val snap = profileRef.get().await()
+                val currentPosts = (snap.getLong("postsCount") ?: 0L)
+                if (snap.exists() && currentPosts > 0L) {
+                    profileRef.update(
+                        mapOf(
+                            "postsCount" to (currentPosts - 1L).coerceAtLeast(0L),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    ).await()
+                }
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                handleFirestoreError(err, OperationType.UPDATE, "profiles/$uid")
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -396,39 +449,66 @@ class LumoraRepository(
     }
 
     suspend fun toggleLikePost(post: Post, actor: PublicProfile, currentlyLiked: Boolean): Result<Boolean> {
+        val res = reactToPost(
+            post = post,
+            actor = actor,
+            emoji = "❤️",
+            currentEmoji = if (currentlyLiked) "❤️" else null,
+        )
+        return res.map { it != null }
+    }
+
+    suspend fun reactToPost(
+        post: Post,
+        actor: PublicProfile,
+        emoji: String,
+        currentEmoji: String?,
+    ): Result<String?> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val cleanEmoji = emoji.trim().ifBlank { "❤️" }.take(16)
         val likeRef = db.collection("posts").document(post.id).collection("likes").document(uid)
         val postRef = db.collection("posts").document(post.id)
         return try {
-            if (currentlyLiked) {
-                likeRef.delete().await()
-                val nextCount = (post.likesCount - 1L).coerceAtLeast(0L)
-                postRef.update(mapOf("likesCount" to nextCount, "updatedAt" to FieldValue.serverTimestamp())).await()
-                Result.success(false)
+            val existingLike = likeRef.get().await()
+            val serverEmoji = existingLike.getString("reactionEmoji")?.ifBlank { "❤️" }
+            val removing = (currentEmoji != null && currentEmoji == cleanEmoji) ||
+                (currentEmoji == null && existingLike.exists() && serverEmoji == cleanEmoji)
+
+            if (removing) {
+                if (existingLike.exists()) {
+                    likeRef.delete().await()
+                    val nextCount = (post.likesCount - 1L).coerceAtLeast(0L)
+                    postRef.update(mapOf("likesCount" to nextCount, "updatedAt" to FieldValue.serverTimestamp())).await()
+                }
+                Result.success(null)
             } else {
+                val alreadyExisted = existingLike.exists()
                 likeRef.set(
                     mapOf(
                         "postId" to post.id,
                         "userId" to uid,
-                        "username" to actor.username.ifBlank { "user_${uid.take(6)}" },
+                        "username" to safeUsername(actor.username, uid),
                         "displayName" to actor.displayName.take(64),
                         "avatarData" to actor.avatarData.take(290000),
+                        "reactionEmoji" to cleanEmoji,
                         "createdAt" to FieldValue.serverTimestamp(),
                     ),
                 ).await()
-                postRef.update(
-                    mapOf("likesCount" to FieldValue.increment(1L), "updatedAt" to FieldValue.serverTimestamp()),
-                ).await()
-                if (post.authorId != uid) {
-                    sendNotification(
-                        recipientId = post.authorId,
-                        actor = actor,
-                        type = "LIKE",
-                        message = "liked your post",
-                        targetPostId = post.id,
-                    )
+                if (!alreadyExisted) {
+                    postRef.update(
+                        mapOf("likesCount" to FieldValue.increment(1L), "updatedAt" to FieldValue.serverTimestamp()),
+                    ).await()
+                    if (post.authorId != uid) {
+                        sendNotification(
+                            recipientId = post.authorId,
+                            actor = actor,
+                            type = "LIKE",
+                            message = if (cleanEmoji == "❤️") "liked your post" else "reacted $cleanEmoji to your post",
+                            targetPostId = post.id,
+                        )
+                    }
                 }
-                Result.success(true)
+                Result.success(cleanEmoji)
             }
         } catch (e: CancellationException) {
             throw e
@@ -475,7 +555,7 @@ class LumoraRepository(
             val payload = mutableMapOf<String, Any>(
                 "postId" to post.id,
                 "authorId" to uid,
-                "authorUsername" to actor.username.ifBlank { "user_${uid.take(6)}" },
+                "authorUsername" to safeUsername(actor.username, uid),
                 "authorAvatar" to actor.avatarData.take(290000),
                 "authorVerified" to actor.verified,
                 "text" to cleanText,
@@ -606,7 +686,7 @@ class LumoraRepository(
             docRef.set(
                 mapOf(
                     "authorId" to uid,
-                    "authorUsername" to author.username.ifBlank { "user_${uid.take(6)}" },
+                    "authorUsername" to safeUsername(author.username, uid),
                     "authorAvatar" to author.avatarData.take(290000),
                     "authorVerified" to author.verified,
                     "mediaData" to mediaData.take(640000),
@@ -732,25 +812,55 @@ class LumoraRepository(
         val followId = "${uid}_${target.userId}"
         val followRef = db.collection("follows").document(followId)
         return try {
+            val existingFollow = followRef.get().await()
             if (isCurrentlyFollowing) {
-                followRef.delete().await()
-                val nextTargetFollowers = (target.followersCount - 1L).coerceAtLeast(0L)
-                db.collection("profiles").document(target.userId).update(
-                    mapOf("followersCount" to nextTargetFollowers, "updatedAt" to FieldValue.serverTimestamp()),
-                ).await()
-                val nextMyFollowing = (actor.followingCount - 1L).coerceAtLeast(0L)
-                db.collection("profiles").document(uid).update(
-                    mapOf("followingCount" to nextMyFollowing, "updatedAt" to FieldValue.serverTimestamp()),
-                ).await()
-            } else {
+                val wasFollowing = existingFollow.exists() && existingFollow.getString("status") == "FOLLOWING"
+                if (existingFollow.exists()) {
+                    followRef.delete().await()
+                }
+                if (wasFollowing) {
+                    runCatching {
+                        val targetRef = db.collection("profiles").document(target.userId)
+                        val targetSnap = targetRef.get().await()
+                        val liveTargetFollowers = (targetSnap.getLong("followersCount") ?: target.followersCount)
+                        if (targetSnap.exists() && liveTargetFollowers > 0L) {
+                            targetRef.update(
+                                mapOf(
+                                    "followersCount" to (liveTargetFollowers - 1L).coerceAtLeast(0L),
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                ),
+                            ).await()
+                        }
+                    }.onFailure { err ->
+                        if (err is CancellationException) throw err
+                        handleFirestoreError(err, OperationType.UPDATE, "profiles/${target.userId}")
+                    }
+                    runCatching {
+                        val myRef = db.collection("profiles").document(uid)
+                        val mySnap = myRef.get().await()
+                        val liveMyFollowing = (mySnap.getLong("followingCount") ?: actor.followingCount)
+                        if (mySnap.exists() && liveMyFollowing > 0L) {
+                            myRef.update(
+                                mapOf(
+                                    "followingCount" to (liveMyFollowing - 1L).coerceAtLeast(0L),
+                                    "updatedAt" to FieldValue.serverTimestamp(),
+                                ),
+                            ).await()
+                        }
+                    }.onFailure { err ->
+                        if (err is CancellationException) throw err
+                        handleFirestoreError(err, OperationType.UPDATE, "profiles/$uid")
+                    }
+                }
+            } else if (!existingFollow.exists()) {
                 val status = if (target.privateAccount) "REQUESTED" else "FOLLOWING"
                 followRef.set(
                     mapOf(
                         "followerId" to uid,
-                        "followerUsername" to actor.username.ifBlank { "user_${uid.take(6)}" },
+                        "followerUsername" to safeUsername(actor.username, uid),
                         "followerAvatar" to actor.avatarData.take(290000),
                         "targetId" to target.userId,
-                        "targetUsername" to target.username,
+                        "targetUsername" to safeUsername(target.username, target.userId),
                         "targetAvatar" to target.avatarData.take(290000),
                         "status" to status,
                         "createdAt" to FieldValue.serverTimestamp(),
@@ -758,12 +868,22 @@ class LumoraRepository(
                     ),
                 ).await()
                 if (status == "FOLLOWING") {
-                    db.collection("profiles").document(target.userId).update(
-                        mapOf("followersCount" to FieldValue.increment(1L), "updatedAt" to FieldValue.serverTimestamp()),
-                    ).await()
-                    db.collection("profiles").document(uid).update(
-                        mapOf("followingCount" to FieldValue.increment(1L), "updatedAt" to FieldValue.serverTimestamp()),
-                    ).await()
+                    runCatching {
+                        db.collection("profiles").document(target.userId).update(
+                            mapOf("followersCount" to FieldValue.increment(1L), "updatedAt" to FieldValue.serverTimestamp()),
+                        ).await()
+                    }.onFailure { err ->
+                        if (err is CancellationException) throw err
+                        handleFirestoreError(err, OperationType.UPDATE, "profiles/${target.userId}")
+                    }
+                    runCatching {
+                        db.collection("profiles").document(uid).update(
+                            mapOf("followingCount" to FieldValue.increment(1L), "updatedAt" to FieldValue.serverTimestamp()),
+                        ).await()
+                    }.onFailure { err ->
+                        if (err is CancellationException) throw err
+                        handleFirestoreError(err, OperationType.UPDATE, "profiles/$uid")
+                    }
                 }
                 sendNotification(
                     recipientId = target.userId,
@@ -962,7 +1082,7 @@ class LumoraRepository(
                 mapOf(
                     "recipientId" to recipientId,
                     "actorId" to uid,
-                    "actorUsername" to actor.username.ifBlank { "user_${uid.take(6)}" },
+                    "actorUsername" to safeUsername(actor.username, uid),
                     "actorAvatar" to actor.avatarData.take(290000),
                     "type" to type,
                     "message" to message.take(300),

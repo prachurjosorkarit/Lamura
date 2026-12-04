@@ -33,6 +33,11 @@ class LumoraCommunityRepository(
     private fun requireUserId(): String =
         auth.currentUser?.uid ?: throw IllegalStateException("User must be signed in.")
 
+    private fun safeUsername(raw: String, uid: String): String {
+        val clean = raw.trim().take(32)
+        return if (clean.length >= 2) clean else "user_${uid.take(6).ifBlank { "lumora" }}"
+    }
+
     private fun <T> Flow<T>.logAndRethrow(op: OperationType, path: String, expectedUid: String): Flow<T> =
         catch { error ->
             val fsError = generateSequence(error) { it.cause }
@@ -92,14 +97,19 @@ class LumoraCommunityRepository(
             else -> allNames.joinToString(", ").take(80)
         }
         return try {
-            val chatRef = if (!isGroup && otherMembers.size == 1) {
+            val isDeterministicDirect = !isGroup && otherMembers.size == 1
+            val chatRef = if (isDeterministicDirect) {
                 val deterministicId = allUids.sorted().joinToString("_")
                 db.collection("chats").document(deterministicId)
             } else {
                 db.collection("chats").document()
             }
-            val existing = chatRef.get().await()
-            if (!existing.exists()) {
+            val alreadyExists = if (isDeterministicDirect) {
+                chatRef.get().await().exists()
+            } else {
+                false
+            }
+            if (!alreadyExists) {
                 chatRef.set(
                     mapOf(
                         "memberUids" to allUids,
@@ -107,7 +117,11 @@ class LumoraCommunityRepository(
                         "title" to title,
                         "groupChat" to isGroup,
                         "folder" to folder,
-                        "themeName" to "Aurora",
+                        "themeName" to "Messenger",
+                        "quickEmoji" to "👍",
+                        "nicknames" to emptyMap<String, String>(),
+                        "seenByUids" to listOf(uid),
+                        "lastMessageId" to "",
                         "vanishMode" to false,
                         "pinnedByUids" to emptyList<String>(),
                         "mutedByUids" to emptyList<String>(),
@@ -139,6 +153,7 @@ class LumoraCommunityRepository(
         voiceDurationSec: Long = 0L,
         sharedPostId: String = "",
         replyToPreview: String = "",
+        forwarded: Boolean = false,
     ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val safeType = if (messageType in listOf("TEXT", "IMAGE", "VOICE", "POST_SHARE", "POLL", "VIEW_ONCE", "CALL_EVENT")) messageType else "TEXT"
@@ -150,7 +165,7 @@ class LumoraCommunityRepository(
                     "chatId" to chat.id,
                     "memberUids" to chat.memberUids,
                     "senderId" to uid,
-                    "senderUsername" to sender.username.ifBlank { "user_${uid.take(6)}" },
+                    "senderUsername" to safeUsername(sender.username, uid),
                     "text" to cleanText,
                     "messageType" to safeType,
                     "mediaData" to mediaData.take(640000),
@@ -160,23 +175,26 @@ class LumoraCommunityRepository(
                     "reactionEmoji" to "",
                     "edited" to false,
                     "unsent" to false,
+                    "forwarded" to forwarded,
                     "vanish" to chat.vanishMode,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
             val preview = when (safeType) {
-                "IMAGE" -> "Sent a photo"
-                "VOICE" -> "Voice message (${voiceDurationSec}s)"
+                "IMAGE" -> if (forwarded) "Forwarded a photo" else "Sent a photo"
+                "VOICE" -> "Voice message (${voiceDurationSec.coerceAtLeast(1L)}s)"
                 "POST_SHARE" -> "Shared a post"
                 "VIEW_ONCE" -> "View-once photo"
                 "CALL_EVENT" -> cleanText
-                else -> cleanText.ifBlank { "❤️" }
+                else -> cleanText.ifBlank { chat.quickEmoji.ifBlank { "👍" } }
             }
             db.collection("chats").document(chat.id).update(
                 mapOf(
                     "lastMessageText" to preview.take(400),
                     "lastMessageSenderId" to uid,
+                    "lastMessageId" to msgRef.id,
+                    "seenByUids" to listOf(uid),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()
@@ -185,6 +203,66 @@ class LumoraCommunityRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, "chats/${chat.id}/messages")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markChatSeen(chatId: String): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        if (chatId.isBlank()) return Result.success(Unit)
+        return try {
+            db.collection("chats").document(chatId).update(
+                mapOf("seenByUids" to FieldValue.arrayUnion(uid)),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateChatQuickEmoji(chatId: String, emoji: String): Result<Unit> {
+        val clean = emoji.trim().ifBlank { "👍" }.take(16)
+        return try {
+            requireUserId()
+            db.collection("chats").document(chatId).update(
+                mapOf("quickEmoji" to clean),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateChatNickname(
+        chatId: String,
+        targetUid: String,
+        nickname: String,
+        currentNicknames: Map<String, String>,
+    ): Result<Unit> {
+        return try {
+            requireUserId()
+            val updated = currentNicknames.toMutableMap()
+            val clean = nickname.trim().take(40)
+            if (clean.isBlank()) {
+                updated.remove(targetUid)
+            } else {
+                updated[targetUid] = clean
+            }
+            val bounded = updated.entries.take(20).associate { it.key to it.value }
+            db.collection("chats").document(chatId).update(
+                mapOf("nicknames" to bounded),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
             Result.failure(e)
         }
     }
@@ -202,6 +280,60 @@ class LumoraCommunityRepository(
             handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
             Result.failure(e)
         }
+    }
+
+    suspend fun setTypingState(chatId: String, isTyping: Boolean): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        if (chatId.isBlank()) return Result.success(Unit)
+        return try {
+            val op = if (isTyping) FieldValue.arrayUnion(uid) else FieldValue.arrayRemove(uid)
+            db.collection("chats").document(chatId).update(
+                mapOf("typingUids" to op),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun togglePinChat(chatId: String, currentlyPinned: Boolean): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val op = if (currentlyPinned) FieldValue.arrayRemove(uid) else FieldValue.arrayUnion(uid)
+            db.collection("chats").document(chatId).update(
+                mapOf("pinnedByUids" to op),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun toggleMuteChat(chatId: String, currentlyMuted: Boolean): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            val op = if (currentlyMuted) FieldValue.arrayRemove(uid) else FieldValue.arrayUnion(uid)
+            db.collection("chats").document(chatId).update(
+                mapOf("mutedByUids" to op),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun moveChatFolder(chatId: String, folder: String): Result<Unit> {
+        val safeFolder = if (folder in listOf("PRIMARY", "GENERAL", "REQUESTS")) folder else "PRIMARY"
+        return updateChatMetadata(chatId, mapOf("folder" to safeFolder))
     }
 
     suspend fun reactToMessage(chatId: String, messageId: String, emoji: String): Result<Unit> {
@@ -287,7 +419,7 @@ class LumoraCommunityRepository(
             db.collection("channels").document().set(
                 mapOf(
                     "creatorId" to uid,
-                    "creatorUsername" to creator.username.ifBlank { "user_${uid.take(6)}" },
+                    "creatorUsername" to safeUsername(creator.username, uid),
                     "creatorAvatar" to creator.avatarData.take(290000),
                     "creatorVerified" to creator.verified,
                     "name" to cleanName,
@@ -411,7 +543,7 @@ class LumoraCommunityRepository(
             db.collection("communities").document().set(
                 mapOf(
                     "creatorId" to uid,
-                    "creatorUsername" to creator.username.ifBlank { "user_${uid.take(6)}" },
+                    "creatorUsername" to safeUsername(creator.username, uid),
                     "name" to cleanName,
                     "description" to description.trim().take(400),
                     "category" to category.trim().ifBlank { "General" }.take(40),
@@ -634,9 +766,31 @@ class LumoraCommunityRepository(
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp(),
             )
-            db.collection("adminsByEmail").document(cleanEmail).set(payload).await()
+            val emailDocRef = db.collection("adminsByEmail").document(cleanEmail)
+            if (emailDocRef.get().await().exists()) {
+                emailDocRef.update(
+                    mapOf(
+                        "targetUid" to targetUid.trim().take(128),
+                        "note" to note.trim().take(160),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+            } else {
+                emailDocRef.set(payload).await()
+            }
             if (targetUid.isNotBlank()) {
-                db.collection("admins").document(targetUid.trim()).set(payload).await()
+                val uidDocRef = db.collection("admins").document(targetUid.trim())
+                if (uidDocRef.get().await().exists()) {
+                    uidDocRef.update(
+                        mapOf(
+                            "email" to cleanEmail,
+                            "note" to note.trim().take(160),
+                            "updatedAt" to FieldValue.serverTimestamp(),
+                        ),
+                    ).await()
+                } else {
+                    uidDocRef.set(payload).await()
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {

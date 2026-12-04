@@ -77,7 +77,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.net.Uri
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.model.FeedCategory
 import com.example.data.model.FeedFilter
 import com.example.data.model.Post
 import com.example.data.model.PublicProfile
@@ -85,13 +88,23 @@ import com.example.data.model.StoryItem
 import com.example.data.model.UiState
 import com.example.ui.components.AdminBadge
 import com.example.ui.components.AdminCrownPill
+import com.example.ui.components.FeedCategoryChipsRow
+import com.example.ui.components.FeedNotesStrip
+import com.example.ui.components.InlineFeedVideoPlayer
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraShimmerPostCard
 import com.example.ui.components.LumoraWordmark
 import com.example.ui.components.MediaCarousel
+import com.example.ui.components.MotionReelsFeedShelf
+import com.example.ui.components.MultiEmojiReactionDock
+import com.example.ui.components.QuickPulseComposerCard
+import com.example.ui.components.QuickThoughtPostDialog
+import com.example.ui.components.StatusNoteComposerDialog
 import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
+import com.example.ui.components.SuggestedCreatorsFeedCarousel
+import com.example.ui.components.TrendingAndSpotlightCard
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.components.formatCompactCount
 import com.example.ui.components.formatRelativeTime
@@ -113,8 +126,10 @@ fun HomeFeedScreen(
     viewModel: LumoraViewModel,
     onOpenNotifications: () -> Unit,
     onOpenMessages: () -> Unit,
+    onOpenChat: (String) -> Unit = {},
     onOpenCreateStory: () -> Unit,
     onOpenCreatePost: () -> Unit,
+    onOpenCreateVideo: () -> Unit = {},
     onOpenStoryViewer: (List<StoryItem>, Int) -> Unit,
     onOpenProfile: (String) -> Unit,
     onOpenHashtagSearch: (String) -> Unit,
@@ -133,9 +148,13 @@ fun HomeFeedScreen(
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val chats by viewModel.chats.collectAsStateWithLifecycle()
     val announcements by viewModel.announcements.collectAsStateWithLifecycle()
+    val communities by viewModel.communities.collectAsStateWithLifecycle()
     val feedFilter by viewModel.feedFilter.collectAsStateWithLifecycle()
+    val feedCategory by viewModel.feedCategory.collectAsStateWithLifecycle()
     val likedIds by viewModel.likedPostIds.collectAsStateWithLifecycle()
+    val userPostReactions by viewModel.userPostReactions.collectAsStateWithLifecycle()
     val seenStoryIds by viewModel.seenStoryIds.collectAsStateWithLifecycle()
+    val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
 
     val myProfile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
     val followingUids = remember(following) { following.map { it.targetId }.toSet() }
@@ -148,6 +167,10 @@ fun HomeFeedScreen(
 
     var showFilterDropdown by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var showQuickThoughtDialog by remember { mutableStateOf(false) }
+    var showNoteDialog by remember { mutableStateOf(false) }
+    var activeInlineVideoPostId by remember { mutableStateOf<String?>(null) }
+    var inlineVideoMuted by remember { mutableStateOf(true) }
 
     // Sheet states
     var commentsPost by remember { mutableStateOf<Post?>(null) }
@@ -161,6 +184,50 @@ fun HomeFeedScreen(
             delay(500)
             isRefreshing = false
         }
+    }
+
+    val activeFriendNotes = remember(publicProfiles, blockedOrMutedUids) {
+        publicProfiles.filter {
+            it.userId != viewModel.currentUserId &&
+                it.userId !in blockedOrMutedUids &&
+                it.activeNoteText.isNotBlank()
+        }
+    }
+
+    val suggestedCreators = remember(publicProfiles, followingUids, blockedOrMutedUids) {
+        publicProfiles
+            .filter {
+                it.userId != viewModel.currentUserId &&
+                    it.userId !in followingUids &&
+                    it.userId !in blockedOrMutedUids
+            }
+            .sortedByDescending { it.followersCount }
+    }
+
+    val allFeedPosts = (feedState as? UiState.Success)?.data.orEmpty()
+    val trendingTags = remember(allFeedPosts) {
+        allFeedPosts
+            .flatMap { it.hashtags }
+            .map { it.trim().removePrefix("#").lowercase() }
+            .filter { it.isNotBlank() }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(8)
+            .map { it.key to it.value }
+    }
+    val spotlightCommunity = remember(communities) {
+        communities.sortedByDescending { it.membersCount + it.goingCount }.firstOrNull()
+    }
+    val reelShelfPosts = remember(allFeedPosts, blockedOrMutedUids) {
+        allFeedPosts
+            .filterNot { it.authorId in blockedOrMutedUids }
+            .filter { post ->
+                post.postType == "REEL" || post.postType == "VIDEO" || post.mediaUrls.any {
+                    it.startsWith("lumora-video://") || it.contains("/api/videos/") || it.endsWith(".mp4", ignoreCase = true)
+                }
+            }
     }
 
     // Group active stories by author
@@ -373,6 +440,54 @@ fun HomeFeedScreen(
                     HorizontalDivider(thickness = 0.6.dp, color = ext.hairlineBorder)
                 }
 
+                // Quick Pulse Composer Card
+                item(key = "quick_pulse_composer") {
+                    QuickPulseComposerCard(
+                        myProfile = myProfile,
+                        onOpenQuickThought = { showQuickThoughtDialog = true },
+                        onOpenPhotoPost = onOpenCreatePost,
+                        onOpenVideoReel = onOpenCreateVideo,
+                        onOpenNoteDialog = { showNoteDialog = true },
+                    )
+                }
+
+                // 24-Hour Status Notes Strip
+                item(key = "feed_notes_strip") {
+                    FeedNotesStrip(
+                        myProfile = myProfile,
+                        activeFriendNotes = activeFriendNotes,
+                        onEditMyNote = { showNoteDialog = true },
+                        onTapFriendNote = { friend ->
+                            viewModel.openOrCreateChat(listOf(friend)) { chatId -> onOpenChat(chatId) }
+                        },
+                    )
+                }
+
+                // Feed Category Filter Chips (All, Videos, Photos, Quotes)
+                item(key = "feed_category_chips") {
+                    FeedCategoryChipsRow(
+                        selectedCategory = feedCategory,
+                        onSelectCategory = { viewModel.setFeedCategory(it) },
+                    )
+                }
+
+                // Live Trending Topics & Community Spotlight
+                if (trendingTags.isNotEmpty() || spotlightCommunity != null) {
+                    item(key = "trending_spotlight") {
+                        TrendingAndSpotlightCard(
+                            trendingTags = trendingTags,
+                            spotlightCommunity = spotlightCommunity,
+                            onTagClick = onOpenHashtagSearch,
+                            onRsvpCommunity = { item ->
+                                val field = if (item.itemType == "EVENT") "goingCount" else "membersCount"
+                                val label = if (item.itemType == "EVENT") "RSVP confirmed for ${item.name}!" else "Joined ${item.name}!"
+                                viewModel.rsvpOrJoinCommunity(item.id, field, label)
+                            },
+                            onOpenHub = onOpenChannelsHub,
+                        )
+                    }
+                }
+
                 // Active Filter indicator chip if not For You
                 if (feedFilter != FeedFilter.FOR_YOU) {
                     item(key = "filter_banner") {
@@ -449,6 +564,26 @@ fun HomeFeedScreen(
                                     FeedFilter.FAVORITES -> post.authorId in favoriteUids
                                 }
                             }
+                            .filter { post ->
+                                val isVideo = post.postType == "REEL" || post.postType == "VIDEO" || post.mediaUrls.any {
+                                    it.startsWith("lumora-video://") || it.contains("/api/videos/") || it.endsWith(".mp4", ignoreCase = true)
+                                }
+                                when (feedCategory) {
+                                    FeedCategory.ALL -> true
+                                    FeedCategory.VIDEOS -> isVideo
+                                    FeedCategory.PHOTOS -> !isVideo && (post.postType == "PHOTO" || post.postType == "CAROUSEL" || post.mediaUrls.isNotEmpty())
+                                    FeedCategory.QUOTES -> post.postType == "QUOTE" || post.quotedAuthorUsername.isNotBlank() || post.mediaUrls.isEmpty()
+                                }
+                            }
+
+                        val defaultInlineVideoId = filteredPosts.firstOrNull { post ->
+                            post.postType == "REEL" || post.postType == "VIDEO" || post.mediaUrls.any {
+                                it.startsWith("lumora-video://") || it.contains("/api/videos/") || it.endsWith(".mp4", ignoreCase = true)
+                            }
+                        }?.id
+                        val effectiveInlineVideoId = activeInlineVideoPostId?.takeIf { id ->
+                            filteredPosts.any { it.id == id }
+                        } ?: defaultInlineVideoId
 
                         if (filteredPosts.isEmpty()) {
                             item(key = "empty_feed") {
@@ -459,18 +594,37 @@ fun HomeFeedScreen(
                                     onExploreChannels = onOpenChannelsHub,
                                 )
                             }
+                            if (suggestedCreators.isNotEmpty()) {
+                                item(key = "empty_suggested_creators") {
+                                    SuggestedCreatorsFeedCarousel(
+                                        creators = suggestedCreators,
+                                        followingUids = followingUids,
+                                        isKnownAdmin = { viewModel.isKnownAdmin(it) },
+                                        onOpenProfile = onOpenProfile,
+                                        onToggleFollow = { viewModel.toggleFollow(it) },
+                                    )
+                                }
+                            }
                         } else {
-                            items(filteredPosts, key = { it.id }) { post ->
+                            itemsIndexed(filteredPosts, key = { _, post -> post.id }) { index, post ->
                                 val authorProfile = publicProfiles.firstOrNull { it.userId == post.authorId }
                                 val isFollowingAuthor = post.authorId in followingUids
+                                val chosenEmoji = userPostReactions[post.id] ?: if (post.id in likedIds) "❤️" else null
+
                                 PostCard(
                                     post = post,
                                     isOwnPost = post.authorId == viewModel.currentUserId,
                                     isAdminAuthor = viewModel.isKnownAdmin(post.authorId),
-                                    isLiked = post.id in likedIds,
+                                    isLiked = chosenEmoji != null,
+                                    selectedReactionEmoji = chosenEmoji,
                                     isSaved = post.id in savedPostIds,
                                     isFollowingAuthor = isFollowingAuthor,
                                     hasActiveStory = allActiveStories.any { it.authorId == post.authorId },
+                                    isInlineVideoActive = post.id == effectiveInlineVideoId,
+                                    isInlineVideoMuted = inlineVideoMuted,
+                                    onToggleInlineVideoMute = { inlineVideoMuted = !inlineVideoMuted },
+                                    onRequestInlineVideoPlay = { activeInlineVideoPostId = post.id },
+                                    resolveVideoUri = { url -> viewModel.resolveVideoUri(url) },
                                     onAvatarClick = { onOpenProfile(post.authorId) },
                                     onFollowClick = {
                                         val target = authorProfile ?: PublicProfile(
@@ -483,7 +637,8 @@ fun HomeFeedScreen(
                                         viewModel.toggleFollow(target)
                                     },
                                     onLikeClick = { viewModel.toggleLike(post) },
-                                    onDoubleTapLike = { if (post.id !in likedIds) viewModel.toggleLike(post) },
+                                    onReact = { emoji -> viewModel.reactToPost(post, emoji) },
+                                    onDoubleTapLike = { if (chosenEmoji == null) viewModel.reactToPost(post, "❤️") },
                                     onCommentClick = {
                                         viewModel.openPostComments(post.id)
                                         commentsPost = post
@@ -504,12 +659,78 @@ fun HomeFeedScreen(
                                     },
                                     onOpenVideoMotion = onOpenReels,
                                 )
+
+                                // Interleaved Motion Reels Shelf after post #2
+                                val reelsInsertIdx = minOf(1, filteredPosts.lastIndex)
+                                if (index == reelsInsertIdx && feedCategory == FeedCategory.ALL && reelShelfPosts.isNotEmpty()) {
+                                    MotionReelsFeedShelf(
+                                        reelPosts = reelShelfPosts,
+                                        onOpenReels = onOpenReels,
+                                        onOpenProfile = onOpenProfile,
+                                    )
+                                }
+
+                                // Interleaved Suggested Creators Carousel after post #4 (or last post if shorter)
+                                val creatorsInsertIdx = minOf(3, filteredPosts.lastIndex)
+                                if (index == creatorsInsertIdx && suggestedCreators.isNotEmpty()) {
+                                    SuggestedCreatorsFeedCarousel(
+                                        creators = suggestedCreators,
+                                        followingUids = followingUids,
+                                        isKnownAdmin = { viewModel.isKnownAdmin(it) },
+                                        onOpenProfile = onOpenProfile,
+                                        onToggleFollow = { viewModel.toggleFollow(it) },
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showQuickThoughtDialog) {
+        QuickThoughtPostDialog(
+            isBusy = isBusy,
+            onDismiss = { showQuickThoughtDialog = false },
+            onPublishThought = { caption, location ->
+                viewModel.publishPost(
+                    postType = "QUOTE",
+                    mediaUrls = emptyList(),
+                    caption = caption,
+                    location = location,
+                    musicTitle = "",
+                    musicArtist = "",
+                    filterName = "Normal",
+                    aspectRatio = "1:1",
+                    altText = "",
+                    taggedUsers = emptyList(),
+                    collaboratorUsername = "",
+                    visibility = "PUBLIC",
+                    hideLikeCount = false,
+                    commentsDisabled = false,
+                    paidPartnership = false,
+                    onPublished = { showQuickThoughtDialog = false },
+                )
+            },
+        )
+    }
+
+    if (showNoteDialog) {
+        StatusNoteComposerDialog(
+            initialText = myProfile.activeNoteText,
+            initialMusic = myProfile.activeNoteMusic,
+            initialAudience = myProfile.activeNoteAudience,
+            onDismiss = { showNoteDialog = false },
+            onShareNote = { text, music, audience ->
+                viewModel.updateActiveNote(text, music, audience)
+                showNoteDialog = false
+            },
+            onClearNote = {
+                viewModel.updateActiveNote("", "", "FOLLOWERS")
+                showNoteDialog = false
+            },
+        )
     }
 
     // Bottom Sheets
@@ -759,12 +980,19 @@ fun PostCard(
     isOwnPost: Boolean,
     isAdminAuthor: Boolean = false,
     isLiked: Boolean,
+    selectedReactionEmoji: String? = if (isLiked) "❤️" else null,
     isSaved: Boolean,
     isFollowingAuthor: Boolean,
     hasActiveStory: Boolean,
+    isInlineVideoActive: Boolean = false,
+    isInlineVideoMuted: Boolean = true,
+    onToggleInlineVideoMute: () -> Unit = {},
+    onRequestInlineVideoPlay: () -> Unit = {},
+    resolveVideoUri: (suspend (String) -> Uri?)? = null,
     onAvatarClick: () -> Unit,
     onFollowClick: () -> Unit,
     onLikeClick: () -> Unit,
+    onReact: ((String) -> Unit)? = null,
     onDoubleTapLike: () -> Unit,
     onCommentClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -779,15 +1007,19 @@ fun PostCard(
     val ext = LocalLumoraColors.current
     var captionExpanded by remember(post.id) { mutableStateOf(false) }
     var showTranslation by remember(post.id) { mutableStateOf(false) }
+    var showReactionDock by remember(post.id) { mutableStateOf(false) }
     val heartScale by animateFloatAsState(
         targetValue = if (isLiked) 1.18f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "heart_scale",
     )
-    val isMotionVideoPost = remember(post.postType, post.mediaUrls) {
-        post.postType == "REEL" || post.mediaUrls.any {
+    val videoMediaUrl = remember(post.mediaUrls) {
+        post.mediaUrls.firstOrNull {
             it.startsWith("lumora-video://") || it.contains("/api/videos/") || it.endsWith(".mp4", ignoreCase = true)
         }
+    }
+    val isMotionVideoPost = remember(post.postType, videoMediaUrl) {
+        post.postType == "REEL" || post.postType == "VIDEO" || videoMediaUrl != null
     }
 
     // Original Floating Editorial Glass Card
@@ -903,38 +1135,57 @@ fun PostCard(
                 }
             }
 
-            // Rounded Editorial Media Frame
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-                    .clip(RoundedCornerShape(20.dp)),
-            ) {
-                MediaCarousel(
-                    mediaUrls = post.mediaUrls,
-                    filterName = post.filterName,
-                    taggedUsers = post.taggedUsers,
-                    aspectRatio = post.aspectRatio,
-                    onDoubleTapLike = onDoubleTapLike,
-                    onTagClick = onMentionClick,
-                )
-                if (isMotionVideoPost) {
-                    Surface(
-                        color = Color(0xCC060918),
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(12.dp)
-                            .border(1.dp, AuroraCyan.copy(alpha = 0.65f), RoundedCornerShape(999.dp))
-                            .clickable { onOpenVideoMotion() },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            // Rounded Editorial Media Frame (Inline Video Preview or Photo Carousel)
+            if (isMotionVideoPost && videoMediaUrl != null && resolveVideoUri != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .clip(RoundedCornerShape(20.dp)),
+                ) {
+                    InlineFeedVideoPlayer(
+                        mediaUrl = videoMediaUrl,
+                        isActive = isInlineVideoActive,
+                        isMuted = isInlineVideoMuted,
+                        onToggleMute = onToggleInlineVideoMute,
+                        onRequestActive = onRequestInlineVideoPlay,
+                        onOpenFullscreenMotion = onOpenVideoMotion,
+                        resolveVideoUri = resolveVideoUri,
+                    )
+                }
+            } else if (post.mediaUrls.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .clip(RoundedCornerShape(20.dp)),
+                ) {
+                    MediaCarousel(
+                        mediaUrls = post.mediaUrls,
+                        filterName = post.filterName,
+                        taggedUsers = post.taggedUsers,
+                        aspectRatio = post.aspectRatio,
+                        onDoubleTapLike = onDoubleTapLike,
+                        onTagClick = onMentionClick,
+                    )
+                    if (isMotionVideoPost) {
+                        Surface(
+                            color = Color(0xCC060918),
+                            shape = RoundedCornerShape(999.dp),
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(12.dp)
+                                .border(1.dp, AuroraCyan.copy(alpha = 0.65f), RoundedCornerShape(999.dp))
+                                .clickable { onOpenVideoMotion() },
                         ) {
-                            Icon(Icons.Rounded.PlayCircleFilled, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(16.dp))
-                            Text("Watch Motion", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Icon(Icons.Rounded.PlayCircleFilled, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(16.dp))
+                                Text("Watch Motion", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
@@ -991,6 +1242,16 @@ fun PostCard(
                 }
             }
 
+            // Floating Multi-Emoji Reaction Dock (revealed on long-press of Like/Reaction pill)
+            MultiEmojiReactionDock(
+                visible = showReactionDock,
+                selectedEmoji = selectedReactionEmoji,
+                onSelectEmoji = { emoji ->
+                    if (onReact != null) onReact(emoji) else onLikeClick()
+                    showReactionDock = false
+                },
+            )
+
             // Original Rounded Pill Engagement Dock
             Row(
                 modifier = Modifier
@@ -999,29 +1260,59 @@ fun PostCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                val activeEmoji = selectedReactionEmoji
+                val pillTint = when {
+                    activeEmoji == null -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                    activeEmoji == "❤️" -> LumoraHeartRed.copy(alpha = 0.16f)
+                    else -> AuroraIndigo.copy(alpha = 0.22f)
+                }
+                val textTint = when {
+                    activeEmoji == null -> MaterialTheme.colorScheme.onBackground
+                    activeEmoji == "❤️" -> LumoraHeartRed
+                    else -> AuroraCyan
+                }
                 Surface(
-                    color = if (isLiked) LumoraHeartRed.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                    color = pillTint,
                     shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
                         .testTag("like_button_${post.id}")
-                        .clickable(onClick = onLikeClick),
+                        .combinedClickable(
+                            onClick = {
+                                if (showReactionDock) {
+                                    showReactionDock = false
+                                } else if (onReact != null) {
+                                    onReact(activeEmoji ?: "❤️")
+                                } else {
+                                    onLikeClick()
+                                }
+                            },
+                            onLongClick = { showReactionDock = !showReactionDock },
+                        ),
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
-                        Icon(
-                            imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = "Like",
-                            tint = if (isLiked) LumoraHeartRed else MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.size(20.dp).scale(heartScale),
-                        )
+                        if (activeEmoji != null && activeEmoji != "❤️") {
+                            Text(
+                                text = activeEmoji,
+                                fontSize = 17.sp,
+                                modifier = Modifier.scale(heartScale),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = "React or long-press for emojis",
+                                tint = if (isLiked) LumoraHeartRed else MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(20.dp).scale(heartScale),
+                            )
+                        }
                         if (!post.hideLikeCount && post.likesCount > 0L) {
                             Spacer(Modifier.width(5.dp))
                             Text(
                                 text = formatCompactCount(post.likesCount),
                                 style = TabularCounterStyle.copy(fontSize = 12.sp),
-                                color = if (isLiked) LumoraHeartRed else MaterialTheme.colorScheme.onBackground,
+                                color = textTint,
                             )
                         }
                     }

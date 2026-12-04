@@ -51,9 +51,9 @@ service cloud.firestore {
         ('email' in request.auth.token &&
          'email_verified' in request.auth.token &&
          request.auth.token.email_verified == true &&
-         (request.auth.token.email == 'prachurjosorkarporosh@gmail.com' ||
-          request.auth.token.email == 'sorkarporosh6@gmail.com' ||
-          exists(/databases/$(database)/documents/adminsByEmail/$(request.auth.token.email))))
+         (request.auth.token.email.lower() == 'prachurjosorkarporosh@gmail.com' ||
+          request.auth.token.email.lower() == 'sorkarporosh6@gmail.com' ||
+          exists(/databases/$(database)/documents/adminsByEmail/$(request.auth.token.email.lower()))))
       );
     }
 
@@ -87,7 +87,7 @@ service cloud.firestore {
         data.postsCount is int && data.postsCount >= 0 &&
         isOptionalString(data, 'activeNoteText', 60) &&
         isOptionalString(data, 'activeNoteMusic', 80) &&
-        (!('activeNoteAudience' in data) || data.activeNoteAudience == null || data.activeNoteAudience in ['FOLLOWERS', 'CLOSE_FRIENDS']) &&
+        (!('activeNoteAudience' in data) || data.activeNoteAudience == null || data.activeNoteAudience in ['', 'FOLLOWERS', 'CLOSE_FRIENDS']) &&
         (!('onlineStatus' in data) || data.onlineStatus is bool) &&
         (!('lastActiveAt' in data) || data.lastActiveAt == null || isValidTimestamp(data.lastActiveAt)) &&
         isValidTimestamp(data.createdAt) &&
@@ -163,6 +163,7 @@ service cloud.firestore {
         isStringBounded(data.username, 2, 32) &&
         isOptionalString(data, 'displayName', 64) &&
         isOptionalString(data, 'avatarData', 300000) &&
+        isOptionalString(data, 'reactionEmoji', 16) &&
         isValidTimestamp(data.createdAt);
     }
 
@@ -237,6 +238,10 @@ service cloud.firestore {
         data.folder in ['PRIMARY', 'GENERAL', 'REQUESTS'] &&
         isOptionalString(data, 'themeName', 32) &&
         data.vanishMode is bool &&
+        isOptionalString(data, 'quickEmoji', 16) &&
+        (!('nicknames' in data) || (data.nicknames is map && data.nicknames.size() <= 20)) &&
+        (!('seenByUids' in data) || isStringList(data.seenByUids, 20)) &&
+        isOptionalString(data, 'lastMessageId', 128) &&
         (!('pinnedByUids' in data) || isStringList(data.pinnedByUids, 20)) &&
         (!('mutedByUids' in data) || isStringList(data.mutedByUids, 20)) &&
         isOptionalString(data, 'lastMessageText', 400) &&
@@ -262,6 +267,7 @@ service cloud.firestore {
         isOptionalString(data, 'reactionEmoji', 16) &&
         data.edited is bool &&
         data.unsent is bool &&
+        (!('forwarded' in data) || data.forwarded is bool) &&
         data.vanish is bool &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
@@ -390,7 +396,7 @@ service cloud.firestore {
         'email' in request.auth.token &&
         'email_verified' in request.auth.token &&
         request.auth.token.email_verified == true &&
-        request.auth.token.email == adminEmail
+        request.auth.token.email.lower() == adminEmail
       );
       allow list: if isAdmin();
       allow create: if isAdmin() && isStringBounded(adminEmail, 3, 160) &&
@@ -435,8 +441,10 @@ service cloud.firestore {
           (
             // Follower count update when another user follows/unfollows
             incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']) &&
+            incoming().followersCount is int && incoming().followersCount >= 0 &&
             (incoming().followersCount == existing().followersCount + 1 ||
-             incoming().followersCount == existing().followersCount - 1)
+             incoming().followersCount == existing().followersCount - 1 ||
+             (existing().followersCount == 0 && incoming().followersCount == 0))
           )
         );
 
@@ -554,10 +562,13 @@ service cloud.firestore {
         allow list: if isSignedIn() && resource.data.postId == postId;
         allow create: if isOwner(likeUserId) && isValidId(postId) && isValidId(likeUserId) &&
           incoming().keys().hasAll(['postId', 'userId', 'username', 'createdAt']) &&
-          incoming().keys().hasOnly(['postId', 'userId', 'username', 'displayName', 'avatarData', 'createdAt']) &&
+          incoming().keys().hasOnly(['postId', 'userId', 'username', 'displayName', 'avatarData', 'reactionEmoji', 'createdAt']) &&
           isValidPostLike(incoming(), postId, likeUserId) &&
           exists(/databases/$(database)/documents/posts/$(postId));
-        allow update: if false;
+        allow update: if isOwner(likeUserId) && isValidId(postId) && isValidId(likeUserId) &&
+          incoming().keys().hasAll(['postId', 'userId', 'username', 'createdAt']) &&
+          incoming().keys().hasOnly(['postId', 'userId', 'username', 'displayName', 'avatarData', 'reactionEmoji', 'createdAt']) &&
+          isValidPostLike(incoming(), postId, likeUserId);
         allow delete: if isOwner(likeUserId) && isValidId(postId) && isValidId(likeUserId);
       }
 
@@ -641,7 +652,7 @@ service cloud.firestore {
 
     match /follows/{followId} {
       allow get: if isSignedIn() && isValidId(followId) &&
-        (resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid);
+        (resource == null || resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid);
       allow list: if isSignedIn() &&
         (resource.data.followerId == request.auth.uid || resource.data.targetId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(followId) &&
@@ -661,19 +672,27 @@ service cloud.firestore {
     }
 
     match /chats/{chatId} {
-      allow get: if isSignedIn() && isValidId(chatId) && (request.auth.uid in resource.data.memberUids);
+      allow get: if isSignedIn() && isValidId(chatId) &&
+        (resource == null || request.auth.uid in resource.data.memberUids);
       allow list: if isSignedIn() && (request.auth.uid in resource.data.memberUids);
       allow create: if isSignedIn() && isValidId(chatId) &&
         (request.auth.uid in incoming().memberUids) &&
         incoming().keys().hasAll(['memberUids', 'title', 'groupChat', 'folder', 'vanishMode', 'activeCallType', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['memberUids', 'memberNames', 'title', 'groupChat', 'folder', 'themeName', 'vanishMode', 'pinnedByUids', 'mutedByUids', 'lastMessageText', 'lastMessageSenderId', 'typingUids', 'activeCallType', 'activeCallHostId', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'memberUids', 'memberNames', 'title', 'groupChat', 'folder', 'themeName',
+          'quickEmoji', 'nicknames', 'seenByUids', 'lastMessageId',
+          'vanishMode', 'pinnedByUids', 'mutedByUids', 'lastMessageText',
+          'lastMessageSenderId', 'typingUids', 'activeCallType', 'activeCallHostId',
+          'createdAt', 'updatedAt'
+        ]) &&
         isValidChat(incoming());
       allow update: if isSignedIn() && isValidId(chatId) &&
         isValidChat(incoming()) &&
         (request.auth.uid in existing().memberUids) &&
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'folder', 'themeName', 'vanishMode', 'pinnedByUids', 'mutedByUids',
+          'title', 'folder', 'themeName', 'quickEmoji', 'nicknames', 'seenByUids',
+          'lastMessageId', 'vanishMode', 'pinnedByUids', 'mutedByUids',
           'lastMessageText', 'lastMessageSenderId', 'typingUids', 'activeCallType',
           'activeCallHostId', 'updatedAt'
         ]);
@@ -687,7 +706,11 @@ service cloud.firestore {
           incoming().senderId == request.auth.uid &&
           (request.auth.uid in incoming().memberUids) &&
           incoming().keys().hasAll(['chatId', 'memberUids', 'senderId', 'senderUsername', 'text', 'messageType', 'edited', 'unsent', 'vanish', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['chatId', 'memberUids', 'senderId', 'senderUsername', 'text', 'messageType', 'mediaData', 'voiceDurationSec', 'sharedPostId', 'replyToPreview', 'reactionEmoji', 'edited', 'unsent', 'vanish', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'chatId', 'memberUids', 'senderId', 'senderUsername', 'text', 'messageType',
+            'mediaData', 'voiceDurationSec', 'sharedPostId', 'replyToPreview',
+            'reactionEmoji', 'edited', 'unsent', 'forwarded', 'vanish', 'createdAt', 'updatedAt'
+          ]) &&
           isValidChatMessage(incoming(), chatId) &&
           exists(/databases/$(database)/documents/chats/$(chatId));
         allow update: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&

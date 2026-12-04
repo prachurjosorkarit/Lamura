@@ -18,6 +18,13 @@ enum class FeedFilter(val label: String) {
     FAVORITES("Favorites"),
 }
 
+enum class FeedCategory(val label: String) {
+    ALL("All"),
+    VIDEOS("Videos"),
+    PHOTOS("Photos"),
+    QUOTES("Quotes"),
+}
+
 enum class AccountType(val label: String) {
     PERSONAL("Personal"),
     CREATOR("Creator"),
@@ -143,6 +150,7 @@ data class PostLike(
     val username: String = "",
     val displayName: String = "",
     val avatarData: String = "",
+    val reactionEmoji: String = "❤️",
     @ServerTimestamp val createdAt: Timestamp? = null,
 )
 
@@ -229,7 +237,11 @@ data class ChatThread(
     val title: String = "",
     val groupChat: Boolean = false,
     val folder: String = "PRIMARY",
-    val themeName: String = "Aurora",
+    val themeName: String = "Messenger",
+    val quickEmoji: String = "👍",
+    val nicknames: Map<String, String> = emptyMap(),
+    val seenByUids: List<String> = emptyList(),
+    val lastMessageId: String = "",
     val vanishMode: Boolean = false,
     val pinnedByUids: List<String> = emptyList(),
     val mutedByUids: List<String> = emptyList(),
@@ -259,6 +271,7 @@ data class ChatMessage(
     val reactionEmoji: String = "",
     val edited: Boolean = false,
     val unsent: Boolean = false,
+    val forwarded: Boolean = false,
     val vanish: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,

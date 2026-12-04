@@ -15,6 +15,7 @@ import com.example.data.model.ChatThread
 import com.example.data.model.CommentItem
 import com.example.data.model.CommunityEvent
 import com.example.data.model.DraftItem
+import com.example.data.model.FeedCategory
 import com.example.data.model.FeedFilter
 import com.example.data.model.FollowRecord
 import com.example.data.model.HighlightItem
@@ -240,8 +241,14 @@ class LumoraViewModel(
     private val _feedFilter = MutableStateFlow(FeedFilter.FOR_YOU)
     val feedFilter: StateFlow<FeedFilter> = _feedFilter.asStateFlow()
 
+    private val _feedCategory = MutableStateFlow(FeedCategory.ALL)
+    val feedCategory: StateFlow<FeedCategory> = _feedCategory.asStateFlow()
+
     private val _likedPostIds = MutableStateFlow<Set<String>>(emptySet())
     val likedPostIds: StateFlow<Set<String>> = _likedPostIds.asStateFlow()
+
+    private val _userPostReactions = MutableStateFlow<Map<String, String>>(emptyMap())
+    val userPostReactions: StateFlow<Map<String, String>> = _userPostReactions.asStateFlow()
 
     private val _seenStoryIds = MutableStateFlow<Set<String>>(emptySet())
     val seenStoryIds: StateFlow<Set<String>> = _seenStoryIds.asStateFlow()
@@ -265,6 +272,10 @@ class LumoraViewModel(
 
     fun setFeedFilter(filter: FeedFilter) {
         _feedFilter.value = filter
+    }
+
+    fun setFeedCategory(category: FeedCategory) {
+        _feedCategory.value = category
     }
 
     fun openPostComments(postId: String?) {
@@ -306,11 +317,13 @@ class LumoraViewModel(
         val loaded = (ownProfileState.value as? UiState.Success)?.data
         if (loaded != null) return loaded
         val user = Firebase.auth.currentUser
+        val sanitized = user?.displayName?.lowercase()?.replace(Regex("[^a-z0-9_]"), "")?.take(20).orEmpty()
+        val safeHandle = if (sanitized.length >= 2) sanitized else "lumora_${currentUserId.take(6)}"
         return PublicProfile(
             id = currentUserId,
             userId = currentUserId,
-            username = user?.displayName?.lowercase()?.replace(Regex("[^a-z0-9_]"), "")?.take(20).orEmpty().ifBlank { "lumora_${currentUserId.take(6)}" },
-            displayName = user?.displayName ?: "Lumora Creator",
+            username = safeHandle,
+            displayName = user?.displayName?.ifBlank { safeHandle } ?: "Lumora Creator",
             avatarData = user?.photoUrl?.toString().orEmpty(),
         )
     }
@@ -451,14 +464,43 @@ class LumoraViewModel(
     }
 
     fun toggleLike(post: Post) {
-        val currentlyLiked = _likedPostIds.value.contains(post.id)
-        _likedPostIds.value = if (currentlyLiked) _likedPostIds.value - post.id else _likedPostIds.value + post.id
+        val currentEmoji = _userPostReactions.value[post.id]
+            ?: if (_likedPostIds.value.contains(post.id)) "❤️" else null
+        reactToPost(post, currentEmoji ?: "❤️")
+    }
+
+    fun reactToPost(post: Post, emoji: String) {
+        val previousEmoji = _userPostReactions.value[post.id]
+            ?: if (_likedPostIds.value.contains(post.id)) "❤️" else null
+        val removing = previousEmoji == emoji
+        val nextMap = if (removing) {
+            _userPostReactions.value - post.id
+        } else {
+            _userPostReactions.value + (post.id to emoji)
+        }
+        _userPostReactions.value = nextMap
+        _likedPostIds.value = nextMap.keys
         viewModelScope.launch {
-            repo.toggleLikePost(post, currentProfileOrFallback(), currentlyLiked)
+            repo.reactToPost(post, currentProfileOrFallback(), emoji, previousEmoji)
+                .onSuccess { finalEmoji ->
+                    val synced = if (finalEmoji == null) {
+                        _userPostReactions.value - post.id
+                    } else {
+                        _userPostReactions.value + (post.id to finalEmoji)
+                    }
+                    _userPostReactions.value = synced
+                    _likedPostIds.value = synced.keys
+                }
                 .onFailure {
                     // Revert optimistic state
-                    _likedPostIds.value = if (currentlyLiked) _likedPostIds.value + post.id else _likedPostIds.value - post.id
-                    showToast(it.localizedMessage ?: "Could not update like")
+                    val reverted = if (previousEmoji == null) {
+                        _userPostReactions.value - post.id
+                    } else {
+                        _userPostReactions.value + (post.id to previousEmoji)
+                    }
+                    _userPostReactions.value = reverted
+                    _likedPostIds.value = reverted.keys
+                    showToast(it.localizedMessage ?: "Could not update reaction")
                 }
         }
     }
@@ -705,6 +747,7 @@ class LumoraViewModel(
         voiceDurationSec: Long = 0L,
         sharedPostId: String = "",
         replyToPreview: String = "",
+        forwarded: Boolean = false,
     ) {
         viewModelScope.launch {
             communityRepo.sendMessage(
@@ -716,7 +759,76 @@ class LumoraViewModel(
                 voiceDurationSec = voiceDurationSec,
                 sharedPostId = sharedPostId,
                 replyToPreview = replyToPreview,
+                forwarded = forwarded,
             ).onFailure { showToast(it.localizedMessage ?: "Message failed") }
+        }
+    }
+
+    fun markChatSeen(chat: ChatThread) {
+        if (currentUserId in chat.seenByUids) return
+        viewModelScope.launch {
+            communityRepo.markChatSeen(chat.id)
+        }
+    }
+
+    fun updateChatQuickEmoji(chatId: String, emoji: String) {
+        viewModelScope.launch {
+            communityRepo.updateChatQuickEmoji(chatId, emoji)
+                .onSuccess { showToast("Quick reaction set to $emoji") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not update quick emoji") }
+        }
+    }
+
+    fun updateChatNickname(chat: ChatThread, targetUid: String, nickname: String) {
+        viewModelScope.launch {
+            communityRepo.updateChatNickname(chat.id, targetUid, nickname, chat.nicknames)
+                .onSuccess {
+                    showToast(if (nickname.isBlank()) "Nickname cleared" else "Nickname set to $nickname")
+                }
+                .onFailure { showToast(it.localizedMessage ?: "Could not update nickname") }
+        }
+    }
+
+    fun forwardMessageToChat(msg: ChatMessage, targetChat: ChatThread) {
+        viewModelScope.launch {
+            val safeType = if (msg.messageType == "VIEW_ONCE") "IMAGE" else msg.messageType
+            communityRepo.sendMessage(
+                chat = targetChat,
+                sender = currentProfileOrFallback(),
+                text = msg.text,
+                messageType = safeType,
+                mediaData = msg.mediaData,
+                voiceDurationSec = msg.voiceDurationSec,
+                sharedPostId = msg.sharedPostId,
+                forwarded = true,
+            ).onSuccess { showToast("Forwarded to ${targetChat.title.ifBlank { "chat" }}") }
+                .onFailure { showToast(it.localizedMessage ?: "Forward failed") }
+        }
+    }
+
+    fun forwardMessageToUser(msg: ChatMessage, targetProfile: PublicProfile) {
+        viewModelScope.launch {
+            communityRepo.createOrOpenChat(currentProfileOrFallback(), listOf(targetProfile))
+                .onSuccess { chatId ->
+                    val chat = chats.value.firstOrNull { it.id == chatId } ?: ChatThread(
+                        id = chatId,
+                        memberUids = listOf(currentUserId, targetProfile.userId).distinct(),
+                        title = targetProfile.username,
+                    )
+                    val safeType = if (msg.messageType == "VIEW_ONCE") "IMAGE" else msg.messageType
+                    communityRepo.sendMessage(
+                        chat = chat,
+                        sender = currentProfileOrFallback(),
+                        text = msg.text,
+                        messageType = safeType,
+                        mediaData = msg.mediaData,
+                        voiceDurationSec = msg.voiceDurationSec,
+                        sharedPostId = msg.sharedPostId,
+                        forwarded = true,
+                    ).onSuccess { showToast("Forwarded to @${targetProfile.username}") }
+                        .onFailure { showToast(it.localizedMessage ?: "Forward failed") }
+                }
+                .onFailure { showToast(it.localizedMessage ?: "Could not open chat") }
         }
     }
 
@@ -748,8 +860,45 @@ class LumoraViewModel(
         }
     }
 
+    fun setChatTyping(chatId: String, isTyping: Boolean) {
+        viewModelScope.launch {
+            communityRepo.setTypingState(chatId, isTyping)
+        }
+    }
+
+    fun togglePinChat(chat: ChatThread) {
+        val pinned = currentUserId in chat.pinnedByUids
+        viewModelScope.launch {
+            communityRepo.togglePinChat(chat.id, pinned)
+                .onSuccess { showToast(if (pinned) "Conversation unpinned" else "Conversation pinned") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not update pin") }
+        }
+    }
+
+    fun toggleMuteChat(chat: ChatThread) {
+        val muted = currentUserId in chat.mutedByUids
+        viewModelScope.launch {
+            communityRepo.toggleMuteChat(chat.id, muted)
+                .onSuccess { showToast(if (muted) "Conversation unmuted" else "Conversation muted") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not update mute") }
+        }
+    }
+
+    fun moveChatFolder(chatId: String, folder: String) {
+        viewModelScope.launch {
+            communityRepo.moveChatFolder(chatId, folder)
+                .onSuccess { showToast("Moved to ${folder.lowercase().replaceFirstChar { it.uppercase() }}") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not move conversation") }
+        }
+    }
+
     fun reactToMessage(chatId: String, messageId: String, emoji: String) {
         viewModelScope.launch { communityRepo.reactToMessage(chatId, messageId, emoji) }
+    }
+
+    fun toggleReactToMessage(chatId: String, messageId: String, emoji: String, currentEmoji: String) {
+        val next = if (currentEmoji == emoji) "" else emoji
+        viewModelScope.launch { communityRepo.reactToMessage(chatId, messageId, next) }
     }
 
     fun unsendMessage(chatId: String, messageId: String) {
