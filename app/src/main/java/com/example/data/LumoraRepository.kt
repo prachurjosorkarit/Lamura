@@ -140,6 +140,17 @@ class LumoraRepository(
                     "category" to category.trim().take(48),
                     "websiteUrl" to websiteUrl.trim().take(200),
                     "avatarData" to avatarData.take(290000),
+                    "coverPhotoData" to "",
+                    "coverPreset" to "AURORA_GLASS",
+                    "coverBlurLevel" to 0L,
+                    "coverScrimAlpha" to 35L,
+                    "profileTheme" to "Aurora",
+                    "avatarFrame" to "AuroraHalo",
+                    "musicAnthemTitle" to "",
+                    "musicAnthemArtist" to "",
+                    "moodEmoji" to "",
+                    "moodLabel" to "",
+                    "profileViewsCount" to 0L,
                     "accountType" to safeAccountType,
                     "visibility" to visibility,
                     "privateAccount" to privateAccount,
@@ -232,6 +243,117 @@ class LumoraRepository(
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, "profiles/$uid")
             Result.failure(e)
+        }
+    }
+
+    suspend fun updateProfileCoverStudio(
+        coverPhotoData: String,
+        coverPreset: String,
+        coverBlurLevel: Long,
+        coverScrimAlpha: Long,
+        profileTheme: String,
+        avatarFrame: String,
+    ): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            db.collection("profiles").document(uid).update(
+                mapOf(
+                    "coverPhotoData" to coverPhotoData.take(290000),
+                    "coverPreset" to coverPreset.trim().take(40).ifBlank { "AURORA_GLASS" },
+                    "coverBlurLevel" to coverBlurLevel.coerceIn(0L, 20L),
+                    "coverScrimAlpha" to coverScrimAlpha.coerceIn(0L, 80L),
+                    "profileTheme" to profileTheme.trim().take(32).ifBlank { "Aurora" },
+                    "avatarFrame" to avatarFrame.trim().take(32).ifBlank { "AuroraHalo" },
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "profiles/$uid")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateProfileAnthem(title: String, artist: String): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            db.collection("profiles").document(uid).update(
+                mapOf(
+                    "musicAnthemTitle" to title.trim().take(64),
+                    "musicAnthemArtist" to artist.trim().take(64),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "profiles/$uid")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateProfileMood(emoji: String, label: String): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        return try {
+            db.collection("profiles").document(uid).update(
+                mapOf(
+                    "moodEmoji" to emoji.trim().take(16),
+                    "moodLabel" to label.trim().take(32),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "profiles/$uid")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateProfileExtraLinks(links: List<String>): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val sanitized = links
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .map { raw ->
+                val withScheme = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://$raw"
+                withScheme.take(200)
+            }
+            .distinct()
+            .take(5)
+        return try {
+            db.collection("profiles").document(uid).update(
+                mapOf(
+                    "extraLinks" to sanitized,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "profiles/$uid")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun incrementProfileViews(targetUserId: String): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        if (targetUserId.isBlank() || targetUserId == uid) return Result.success(Unit)
+        return try {
+            db.collection("profiles").document(targetUserId).update(
+                mapOf("profileViewsCount" to FieldValue.increment(1L)),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Non-fatal analytics ping; ignore silently for legacy/offline docs
+            Result.success(Unit)
         }
     }
 

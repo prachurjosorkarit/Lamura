@@ -78,6 +78,17 @@ service cloud.firestore {
         isOptionalString(data, 'websiteUrl', 200) &&
         (!('extraLinks' in data) || isStringList(data.extraLinks, 5)) &&
         isOptionalString(data, 'avatarData', 300000) &&
+        isOptionalString(data, 'coverPhotoData', 300000) &&
+        isOptionalString(data, 'coverPreset', 40) &&
+        (!('coverBlurLevel' in data) || (data.coverBlurLevel is int && data.coverBlurLevel >= 0 && data.coverBlurLevel <= 20)) &&
+        (!('coverScrimAlpha' in data) || (data.coverScrimAlpha is int && data.coverScrimAlpha >= 0 && data.coverScrimAlpha <= 80)) &&
+        isOptionalString(data, 'profileTheme', 32) &&
+        isOptionalString(data, 'avatarFrame', 32) &&
+        isOptionalString(data, 'musicAnthemTitle', 64) &&
+        isOptionalString(data, 'musicAnthemArtist', 64) &&
+        isOptionalString(data, 'moodEmoji', 16) &&
+        isOptionalString(data, 'moodLabel', 32) &&
+        (!('profileViewsCount' in data) || (data.profileViewsCount is int && data.profileViewsCount >= 0)) &&
         data.accountType in ['PERSONAL', 'CREATOR', 'BUSINESS'] &&
         data.visibility in ['PUBLIC', 'PRIVATE'] &&
         data.privateAccount is bool &&
@@ -87,7 +98,7 @@ service cloud.firestore {
         data.postsCount is int && data.postsCount >= 0 &&
         isOptionalString(data, 'activeNoteText', 60) &&
         isOptionalString(data, 'activeNoteMusic', 80) &&
-        (!('activeNoteAudience' in data) || data.activeNoteAudience == null || data.activeNoteAudience in ['', 'FOLLOWERS', 'CLOSE_FRIENDS']) &&
+        (!('activeNoteAudience' in data) || data.activeNoteAudience in ['', 'FOLLOWERS', 'CLOSE_FRIENDS']) &&
         (!('onlineStatus' in data) || data.onlineStatus is bool) &&
         (!('lastActiveAt' in data) || data.lastActiveAt == null || isValidTimestamp(data.lastActiveAt)) &&
         isValidTimestamp(data.createdAt) &&
@@ -412,6 +423,52 @@ service cloud.firestore {
       allow delete: if isAdmin() && isStringBounded(adminEmail, 3, 160);
     }
 
+    function canUpdateProfile(userId) {
+      let inc = request.resource.data;
+      let ext = resource.data;
+      let changed = inc.diff(ext).affectedKeys();
+      return isSignedIn() && isValidId(userId) && (
+        (
+          isOwner(userId) &&
+          inc.userId == ext.userId &&
+          inc.createdAt == ext.createdAt &&
+          inc.verified == ext.verified &&
+          changed.hasOnly([
+            'username', 'displayName', 'pronouns', 'bio', 'category', 'websiteUrl', 'extraLinks',
+            'avatarData', 'coverPhotoData', 'coverPreset', 'coverBlurLevel', 'coverScrimAlpha',
+            'profileTheme', 'avatarFrame', 'musicAnthemTitle', 'musicAnthemArtist', 'moodEmoji', 'moodLabel',
+            'accountType', 'visibility', 'privateAccount', 'postsCount', 'followingCount',
+            'followersCount', 'activeNoteText', 'activeNoteMusic', 'activeNoteAudience',
+            'onlineStatus', 'lastActiveAt', 'updatedAt'
+          ]) &&
+          isValidPublicProfile(inc)
+        ) ||
+        (
+          !isOwner(userId) &&
+          changed.hasOnly(['profileViewsCount']) &&
+          inc.profileViewsCount is int &&
+          (
+            (!('profileViewsCount' in ext) && inc.profileViewsCount == 1) ||
+            (('profileViewsCount' in ext) && inc.profileViewsCount == ext.profileViewsCount + 1)
+          )
+        ) ||
+        (
+          changed.hasOnly(['followersCount', 'updatedAt']) &&
+          inc.followersCount is int && inc.followersCount >= 0 &&
+          isValidTimestamp(inc.updatedAt) &&
+          (inc.followersCount == ext.followersCount + 1 ||
+           inc.followersCount == ext.followersCount - 1 ||
+           (ext.followersCount == 0 && inc.followersCount == 0))
+        ) ||
+        (
+          isAdmin() &&
+          inc.userId == ext.userId &&
+          inc.createdAt == ext.createdAt &&
+          isValidPublicProfile(inc)
+        )
+      );
+    }
+
     match /profiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId);
       allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.userId == request.auth.uid);
@@ -420,33 +477,17 @@ service cloud.firestore {
         incoming().userId == request.auth.uid &&
         incoming().verified == false &&
         incoming().keys().hasAll(['userId', 'username', 'displayName', 'accountType', 'visibility', 'privateAccount', 'verified', 'followersCount', 'followingCount', 'postsCount', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['userId', 'username', 'displayName', 'pronouns', 'bio', 'category', 'websiteUrl', 'extraLinks', 'avatarData', 'accountType', 'visibility', 'privateAccount', 'verified', 'followersCount', 'followingCount', 'postsCount', 'activeNoteText', 'activeNoteMusic', 'activeNoteAudience', 'onlineStatus', 'lastActiveAt', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'userId', 'username', 'displayName', 'pronouns', 'bio', 'category', 'websiteUrl', 'extraLinks',
+          'avatarData', 'coverPhotoData', 'coverPreset', 'coverBlurLevel', 'coverScrimAlpha',
+          'profileTheme', 'avatarFrame', 'musicAnthemTitle', 'musicAnthemArtist', 'moodEmoji', 'moodLabel',
+          'profileViewsCount', 'accountType', 'visibility', 'privateAccount', 'verified',
+          'followersCount', 'followingCount', 'postsCount', 'activeNoteText', 'activeNoteMusic',
+          'activeNoteAudience', 'onlineStatus', 'lastActiveAt', 'createdAt', 'updatedAt'
+        ]) &&
         isValidPublicProfile(incoming());
 
-      allow update: if isSignedIn() && isValidId(userId) &&
-        isValidPublicProfile(incoming()) &&
-        incoming().userId == existing().userId &&
-        incoming().createdAt == existing().createdAt && (
-          isAdmin() ||
-          (
-            isOwner(userId) &&
-            incoming().verified == existing().verified &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'username', 'displayName', 'pronouns', 'bio', 'category', 'websiteUrl', 'extraLinks',
-              'avatarData', 'accountType', 'visibility', 'privateAccount', 'postsCount', 'followingCount',
-              'followersCount', 'activeNoteText', 'activeNoteMusic', 'activeNoteAudience',
-              'onlineStatus', 'lastActiveAt', 'updatedAt'
-            ])
-          ) ||
-          (
-            // Follower count update when another user follows/unfollows
-            incoming().diff(existing()).affectedKeys().hasOnly(['followersCount', 'updatedAt']) &&
-            incoming().followersCount is int && incoming().followersCount >= 0 &&
-            (incoming().followersCount == existing().followersCount + 1 ||
-             incoming().followersCount == existing().followersCount - 1 ||
-             (existing().followersCount == 0 && incoming().followersCount == 0))
-          )
-        );
+      allow update: if canUpdateProfile(userId);
 
       allow delete: if isOwner(userId) && isValidId(userId);
     }

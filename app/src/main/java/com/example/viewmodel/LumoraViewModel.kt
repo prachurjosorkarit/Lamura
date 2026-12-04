@@ -262,6 +262,8 @@ class LumoraViewModel(
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
+    private val visitedProfileIds = mutableSetOf<String>()
+
     fun clearToast() {
         _toastMessage.value = null
     }
@@ -374,6 +376,92 @@ class LumoraViewModel(
                 .onSuccess { showToast(if (text.isBlank()) "Note cleared" else "24h Note shared") }
                 .onFailure { showToast(it.localizedMessage ?: "Could not update note") }
         }
+    }
+
+    fun saveCoverStudio(
+        coverPhotoData: String,
+        coverPreset: String,
+        coverBlurLevel: Long,
+        coverScrimAlpha: Long,
+        profileTheme: String,
+        avatarFrame: String,
+        onComplete: () -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val res = repo.updateProfileCoverStudio(
+                coverPhotoData = coverPhotoData,
+                coverPreset = coverPreset,
+                coverBlurLevel = coverBlurLevel,
+                coverScrimAlpha = coverScrimAlpha,
+                profileTheme = profileTheme,
+                avatarFrame = avatarFrame,
+            )
+            _isBusy.value = false
+            res.onSuccess {
+                showToast("Profile cover & theme updated")
+                onComplete()
+            }.onFailure {
+                showToast(it.localizedMessage ?: "Could not save cover look")
+            }
+        }
+    }
+
+    fun saveProfileAnthem(title: String, artist: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repo.updateProfileAnthem(title, artist)
+                .onSuccess {
+                    showToast(if (title.isBlank()) "Profile anthem cleared" else "Profile anthem updated")
+                    onComplete()
+                }
+                .onFailure { showToast(it.localizedMessage ?: "Could not update anthem") }
+        }
+    }
+
+    fun saveProfileMood(emoji: String, label: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repo.updateProfileMood(emoji, label)
+                .onSuccess {
+                    showToast(if (label.isBlank() && emoji.isBlank()) "Mood cleared" else "Live mood updated")
+                    onComplete()
+                }
+                .onFailure { showToast(it.localizedMessage ?: "Could not update mood") }
+        }
+    }
+
+    fun saveProfileExtraLinks(links: List<String>, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repo.updateProfileExtraLinks(links)
+                .onSuccess {
+                    showToast("Bio links updated")
+                    onComplete()
+                }
+                .onFailure { showToast(it.localizedMessage ?: "Could not save links") }
+        }
+    }
+
+    fun recordProfileView(targetUserId: String) {
+        if (targetUserId.isBlank() || targetUserId == currentUserId) return
+        if (!visitedProfileIds.add(targetUserId)) return
+        viewModelScope.launch {
+            repo.incrementProfileViews(targetUserId)
+        }
+    }
+
+    fun togglePinPost(post: Post) {
+        val nextPinned = !post.pinned
+        if (nextPinned) {
+            val currentPinnedCount = ownPosts.value.count { it.pinned && it.id != post.id }
+            if (currentPinnedCount >= 3) {
+                showToast("You can pin up to 3 posts in your showcase")
+                return
+            }
+        }
+        updatePostOwnerFields(
+            postId = post.id,
+            fields = mapOf("pinned" to nextPinned),
+            message = if (nextPinned) "Pinned to profile showcase" else "Unpinned from profile",
+        )
     }
 
     fun updateSettings(fields: Map<String, Any>, feedback: String? = null) {

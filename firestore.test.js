@@ -922,3 +922,115 @@ test("Messenger upgrade: quickEmoji, nicknames, seenByUids, lastMessageId, forwa
     })
   );
 });
+
+test("Profile Cover Studio: owner updates, bounds validation, and visitor +1 profileViewsCount", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const ts = nowPast(5000);
+
+  // Create Alice's base profile (legacy shape without profileViewsCount)
+  await assertSucceeds(
+    alice.collection("profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      username: "alice_studio",
+      displayName: "Alice Studio",
+      pronouns: "",
+      bio: "Liquid glass designer",
+      category: "Creator",
+      websiteUrl: "https://lumora.social",
+      avatarData: "",
+      accountType: "CREATOR",
+      visibility: "PUBLIC",
+      privateAccount: false,
+      verified: false,
+      followersCount: 0,
+      followingCount: 0,
+      postsCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // Visitor Bob increments profileViewsCount from missing -> 1 without touching updatedAt
+  await assertSucceeds(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      profileViewsCount: 1,
+    })
+  );
+
+  // Visitor Bob increments profileViewsCount from 1 -> 2
+  await assertSucceeds(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      profileViewsCount: 2,
+    })
+  );
+
+  // Visitor Bob CANNOT jump profileViewsCount by +50 or tamper with bio/cover
+  await assertFails(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      profileViewsCount: 52,
+    })
+  );
+  await assertFails(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      profileViewsCount: 3,
+      bio: "Hacked bio",
+    })
+  );
+
+  // Owner Alice updates Cover Studio, Anthem, Mood, and Extra Links
+  await assertSucceeds(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      coverPhotoData: "data:image/jpeg;base64,/9j/4AAQSkZJRg==",
+      coverPreset: "COSMIC_NEBULA",
+      coverBlurLevel: 12,
+      coverScrimAlpha: 45,
+      profileTheme: "Sunset",
+      avatarFrame: "LiquidPrism",
+      musicAnthemTitle: "Midnight Aurora",
+      musicAnthemArtist: "Lumora Studio",
+      moodEmoji: "✨",
+      moodLabel: "Creating",
+      extraLinks: ["https://github.com/lumora", "https://youtube.com/@lumora"],
+      updatedAt: nowPast(2000),
+    })
+  );
+
+  // Owner Alice clears Anthem & Mood cleanly
+  await assertSucceeds(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      musicAnthemTitle: "",
+      musicAnthemArtist: "",
+      moodEmoji: "",
+      moodLabel: "",
+      updatedAt: nowPast(1000),
+    })
+  );
+
+  // Reject out-of-bounds blur (>20), scrim (>80), >5 extraLinks, and self-verified
+  await assertFails(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      coverBlurLevel: 25,
+      updatedAt: nowPast(500),
+    })
+  );
+  await assertFails(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      coverScrimAlpha: 95,
+      updatedAt: nowPast(500),
+    })
+  );
+  await assertFails(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      extraLinks: ["a", "b", "c", "d", "e", "f"],
+      updatedAt: nowPast(500),
+    })
+  );
+  await assertFails(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      verified: true,
+      updatedAt: nowPast(500),
+    })
+  );
+});
+
