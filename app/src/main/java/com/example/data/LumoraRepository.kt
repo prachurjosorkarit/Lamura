@@ -122,7 +122,7 @@ class LumoraRepository(
     ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val cleanUsername = username.trim().lowercase().replace(Regex("[^a-z0-9_.]"), "").take(30)
-        val finalUsername = if (cleanUsername.length >= 2) cleanUsername else "lumora_${uid.take(6).lowercase()}"
+        val finalUsername = if (cleanUsername.length >= 2) cleanUsername else "banglatok_${uid.take(6).lowercase()}"
         val finalDisplay = displayName.trim().ifBlank { finalUsername }.take(64)
         val safeAccountType = if (accountType in listOf("PERSONAL", "CREATOR", "BUSINESS")) accountType else "PERSONAL"
         val visibility = if (privateAccount) "PRIVATE" else "PUBLIC"
@@ -211,6 +211,9 @@ class LumoraRepository(
                         "notifyFollows" to true,
                         "notifyMessages" to true,
                         "notifyLive" to true,
+                        "commentControlDefault" to "EVERYONE",
+                        "allowDownloadDefault" to true,
+                        "loginHistory" to emptyList<String>(),
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
@@ -390,6 +393,9 @@ class LumoraRepository(
                     "notifyFollows" to true,
                     "notifyMessages" to true,
                     "notifyLive" to true,
+                    "commentControlDefault" to "EVERYONE",
+                    "allowDownloadDefault" to true,
+                    "loginHistory" to emptyList<String>(),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 )
@@ -438,6 +444,32 @@ class LumoraRepository(
         )
     }
 
+    fun observeAllPostsForAdmin(uid: String): Flow<List<Post>> = flow {
+        require(uid.isNotBlank())
+        emitAll(
+            db.collection("posts")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(Post::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+                .logAndRethrow(OperationType.LIST, "posts", uid),
+        )
+    }
+
+    fun observeAllStoriesForAdmin(uid: String): Flow<List<StoryItem>> = flow {
+        require(uid.isNotBlank())
+        emitAll(
+            db.collection("stories")
+                .snapshots()
+                .map { snap ->
+                    snap.toObjects(StoryItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedByDescending { it.createdAt ?: Timestamp(0, 0) }
+                }
+                .logAndRethrow(OperationType.LIST, "stories", uid),
+        )
+    }
+
     suspend fun createPost(
         author: PublicProfile,
         postType: String,
@@ -456,15 +488,33 @@ class LumoraRepository(
         commentsDisabled: Boolean,
         paidPartnership: Boolean,
         quotedPost: Post? = null,
+        pollQuestion: String = "",
+        pollOptions: List<String> = emptyList(),
+        repostOfPost: Post? = null,
+        category: String = "Entertainment",
+        videoCoverData: String = "",
+        trimStartMs: Long = 0L,
+        trimEndMs: Long = 0L,
+        soundEffectName: String = "",
+        videoEffectName: String = "None",
+        greenScreenStyle: String = "",
+        allowDownload: Boolean = true,
+        allowDuet: Boolean = true,
+        allowStitch: Boolean = true,
+        duetOfPost: Post? = null,
+        stitchOfPost: Post? = null,
+        commentControl: String = "EVERYONE",
     ): Result<String> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val safeType = if (postType in listOf("PHOTO", "CAROUSEL", "VIDEO", "REEL", "QUOTE")) postType else "PHOTO"
+        val safeType = if (postType in listOf("PHOTO", "CAROUSEL", "VIDEO", "REEL", "QUOTE", "POLL", "REPOST")) postType else "VIDEO"
         val safeVis = if (visibility in listOf("PUBLIC", "FOLLOWERS", "CLOSE_FRIENDS", "ARCHIVED", "PRIVATE")) visibility else "PUBLIC"
+        val safeCommentCtrl = if (commentControl in listOf("EVERYONE", "FRIENDS", "NO_ONE")) commentControl else "EVERYONE"
         val extractedTags = Regex("#([A-Za-z0-9_]+)").findAll(caption)
             .map { it.groupValues[1].lowercase() }
             .distinct()
             .take(15)
             .toList()
+        val cleanPollOptions = pollOptions.map { it.trim().take(80) }.filter { it.isNotBlank() }.take(4)
         return try {
             val docRef = db.collection("posts").document()
             val payload = mutableMapOf<String, Any>(
@@ -487,9 +537,23 @@ class LumoraRepository(
                 "hashtags" to extractedTags,
                 "visibility" to safeVis,
                 "hideLikeCount" to hideLikeCount,
-                "commentsDisabled" to commentsDisabled,
+                "commentsDisabled" to (commentsDisabled || safeCommentCtrl == "NO_ONE"),
                 "pinned" to false,
                 "paidPartnership" to paidPartnership,
+                "repostsCount" to 0L,
+                "featuredSpotlight" to false,
+                "trendingPinned" to false,
+                "category" to category.trim().ifBlank { "Entertainment" }.take(40),
+                "videoCoverData" to videoCoverData.take(290000),
+                "trimStartMs" to trimStartMs.coerceAtLeast(0L),
+                "trimEndMs" to trimEndMs.coerceAtLeast(0L),
+                "soundEffectName" to soundEffectName.trim().take(60),
+                "videoEffectName" to videoEffectName.trim().ifBlank { "None" }.take(40),
+                "greenScreenStyle" to greenScreenStyle.trim().take(40),
+                "allowDownload" to allowDownload,
+                "allowDuet" to allowDuet,
+                "allowStitch" to allowStitch,
+                "commentControl" to safeCommentCtrl,
                 "likesCount" to 0L,
                 "commentsCount" to 0L,
                 "sharesCount" to 0L,
@@ -502,6 +566,24 @@ class LumoraRepository(
                 payload["quotedPostId"] = quotedPost.id.take(128)
                 payload["quotedAuthorUsername"] = quotedPost.authorUsername.take(32)
                 payload["quotedCaption"] = quotedPost.caption.take(400)
+            }
+            if (repostOfPost != null) {
+                payload["repostOfPostId"] = repostOfPost.id.take(128)
+                payload["repostAuthorUsername"] = repostOfPost.authorUsername.take(32)
+            }
+            if (duetOfPost != null) {
+                payload["duetOfPostId"] = duetOfPost.id.take(128)
+                payload["duetAuthorUsername"] = duetOfPost.authorUsername.take(32)
+            }
+            if (stitchOfPost != null) {
+                payload["stitchOfPostId"] = stitchOfPost.id.take(128)
+                payload["stitchAuthorUsername"] = stitchOfPost.authorUsername.take(32)
+            }
+            if (cleanPollOptions.size >= 2) {
+                payload["pollQuestion"] = pollQuestion.trim().ifBlank { caption.trim().take(120) }.take(240)
+                payload["pollOptions"] = cleanPollOptions
+                payload["pollVoteCounts"] = cleanPollOptions.map { 0L }
+                payload["pollVoterIds"] = emptyList<String>()
             }
             docRef.set(payload).await()
             runCatching {
@@ -520,6 +602,168 @@ class LumoraRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, "posts")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun repostPost(
+        originalPost: Post,
+        actor: PublicProfile,
+        quoteNote: String = "",
+    ): Result<String> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val isQuote = quoteNote.isNotBlank()
+        val res = createPost(
+            author = actor,
+            postType = if (isQuote) "QUOTE" else "REPOST",
+            mediaUrls = originalPost.mediaUrls,
+            caption = if (isQuote) quoteNote.trim() else originalPost.caption,
+            location = originalPost.location,
+            musicTitle = originalPost.musicTitle,
+            musicArtist = originalPost.musicArtist,
+            filterName = originalPost.filterName,
+            aspectRatio = originalPost.aspectRatio,
+            altText = originalPost.altText,
+            taggedUsers = emptyList(),
+            collaboratorUsername = "",
+            visibility = "PUBLIC",
+            hideLikeCount = false,
+            commentsDisabled = false,
+            paidPartnership = false,
+            quotedPost = if (isQuote) originalPost else null,
+            repostOfPost = originalPost,
+        )
+        if (res.isSuccess) {
+            runCatching {
+                db.collection("posts").document(originalPost.id).update(
+                    mapOf(
+                        "repostsCount" to FieldValue.increment(1L),
+                        "sharesCount" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+            }
+            runCatching {
+                db.collection("profiles").document(uid).update(
+                    mapOf(
+                        "repostsCount" to FieldValue.increment(1L),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                ).await()
+            }
+            if (originalPost.authorId != uid) {
+                runCatching {
+                    sendNotification(
+                        recipientId = originalPost.authorId,
+                        actor = actor,
+                        type = "REPOST",
+                        message = if (isQuote) "quote-reposted your video" else "reposted your video",
+                        targetPostId = originalPost.id,
+                    )
+                }
+            }
+        }
+        return res
+    }
+
+    suspend fun incrementPostCounter(postId: String, field: String): Result<Unit> {
+        if (field !in listOf("viewsCount", "sharesCount", "savesCount")) return Result.success(Unit)
+        return try {
+            requireUserId()
+            db.collection("posts").document(postId).update(
+                mapOf(
+                    field to FieldValue.increment(1L),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Result.success(Unit)
+        }
+    }
+
+    suspend fun voteOnPostPoll(post: Post, optionIndex: Int): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        if (optionIndex !in post.pollOptions.indices) {
+            return Result.failure(IllegalArgumentException("Invalid poll option"))
+        }
+        if (uid in post.pollVoterIds) {
+            return Result.failure(IllegalStateException("You already voted on this poll"))
+        }
+        return try {
+            val postRef = db.collection("posts").document(post.id)
+            val snap = postRef.get().await()
+            val latest = snap.toObject(Post::class.java) ?: post
+            if (uid in latest.pollVoterIds) {
+                return Result.failure(IllegalStateException("You already voted on this poll"))
+            }
+            val counts = MutableList(latest.pollOptions.size) { idx ->
+                latest.pollVoteCounts.getOrElse(idx) { 0L }
+            }
+            counts[optionIndex] = counts[optionIndex] + 1L
+            val voters = (latest.pollVoterIds + uid).distinct().take(200)
+            postRef.update(
+                mapOf(
+                    "pollVoteCounts" to counts,
+                    "pollVoterIds" to voters,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "posts/${post.id}")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminBoostProfile(targetUid: String, updates: Map<String, Any>): Result<Unit> {
+        return try {
+            requireUserId()
+            require(targetUid.isNotBlank())
+            val payload = updates.toMutableMap()
+            payload["updatedAt"] = FieldValue.serverTimestamp()
+            db.collection("profiles").document(targetUid).update(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "profiles/$targetUid")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminBoostPost(postId: String, updates: Map<String, Any>): Result<Unit> {
+        return try {
+            requireUserId()
+            require(postId.isNotBlank())
+            val payload = updates.toMutableMap()
+            payload["updatedAt"] = FieldValue.serverTimestamp()
+            db.collection("posts").document(postId).update(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "posts/$postId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun adminBoostStory(storyId: String, updates: Map<String, Any>): Result<Unit> {
+        return try {
+            requireUserId()
+            require(storyId.isNotBlank())
+            val payload = updates.toMutableMap()
+            payload["updatedAt"] = FieldValue.serverTimestamp()
+            db.collection("stories").document(storyId).update(payload).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "stories/$storyId")
             Result.failure(e)
         }
     }

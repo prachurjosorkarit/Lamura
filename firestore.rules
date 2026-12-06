@@ -72,35 +72,22 @@ service cloud.firestore {
       return isValidId(data.userId) &&
         isStringBounded(data.username, 2, 32) &&
         isStringBounded(data.displayName, 1, 64) &&
-        isOptionalString(data, 'pronouns', 32) &&
-        isOptionalString(data, 'bio', 220) &&
-        isOptionalString(data, 'category', 48) &&
-        isOptionalString(data, 'websiteUrl', 200) &&
+        data.get('bio', '').size() <= 220 &&
+        data.get('websiteUrl', '').size() <= 200 &&
         (!('extraLinks' in data) || isStringList(data.extraLinks, 5)) &&
-        isOptionalString(data, 'avatarData', 300000) &&
-        isOptionalString(data, 'coverPhotoData', 300000) &&
-        isOptionalString(data, 'coverPreset', 40) &&
         (!('coverBlurLevel' in data) || (data.coverBlurLevel is int && data.coverBlurLevel >= 0 && data.coverBlurLevel <= 20)) &&
         (!('coverScrimAlpha' in data) || (data.coverScrimAlpha is int && data.coverScrimAlpha >= 0 && data.coverScrimAlpha <= 80)) &&
-        isOptionalString(data, 'profileTheme', 32) &&
-        isOptionalString(data, 'avatarFrame', 32) &&
-        isOptionalString(data, 'musicAnthemTitle', 64) &&
-        isOptionalString(data, 'musicAnthemArtist', 64) &&
-        isOptionalString(data, 'moodEmoji', 16) &&
-        isOptionalString(data, 'moodLabel', 32) &&
         (!('profileViewsCount' in data) || (data.profileViewsCount is int && data.profileViewsCount >= 0)) &&
         data.accountType in ['PERSONAL', 'CREATOR', 'BUSINESS'] &&
         data.visibility in ['PUBLIC', 'PRIVATE'] &&
         data.privateAccount is bool &&
         data.verified is bool &&
+        (!('suspended' in data) || data.suspended is bool) &&
         data.followersCount is int && data.followersCount >= 0 &&
         data.followingCount is int && data.followingCount >= 0 &&
         data.postsCount is int && data.postsCount >= 0 &&
-        isOptionalString(data, 'activeNoteText', 60) &&
-        isOptionalString(data, 'activeNoteMusic', 80) &&
+        (!('repostsCount' in data) || (data.repostsCount is int && data.repostsCount >= 0)) &&
         (!('activeNoteAudience' in data) || data.activeNoteAudience in ['', 'FOLLOWERS', 'CLOSE_FRIENDS']) &&
-        (!('onlineStatus' in data) || data.onlineStatus is bool) &&
-        (!('lastActiveAt' in data) || data.lastActiveAt == null || isValidTimestamp(data.lastActiveAt)) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -129,6 +116,9 @@ service cloud.firestore {
         (!('notifyFollows' in data) || data.notifyFollows is bool) &&
         (!('notifyMessages' in data) || data.notifyMessages is bool) &&
         (!('notifyLive' in data) || data.notifyLive is bool) &&
+        (!('commentControlDefault' in data) || data.commentControlDefault in ['EVERYONE', 'FRIENDS', 'NO_ONE']) &&
+        (!('allowDownloadDefault' in data) || data.allowDownloadDefault is bool) &&
+        (!('loginHistory' in data) || isStringList(data.loginHistory, 25)) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -136,29 +126,18 @@ service cloud.firestore {
     function isValidPost(data) {
       return isValidId(data.authorId) &&
         isStringBounded(data.authorUsername, 2, 32) &&
-        isOptionalString(data, 'authorDisplayName', 64) &&
-        isOptionalString(data, 'authorAvatar', 300000) &&
-        (!('authorVerified' in data) || data.authorVerified is bool) &&
-        isOptionalString(data, 'collaboratorUsername', 32) &&
-        data.postType in ['PHOTO', 'CAROUSEL', 'VIDEO', 'REEL', 'QUOTE'] &&
+        data.postType in ['PHOTO', 'CAROUSEL', 'VIDEO', 'REEL', 'QUOTE', 'POLL', 'REPOST'] &&
         isStringList(data.mediaUrls, 10) &&
         isStringBounded(data.caption, 0, 2200) &&
-        isOptionalString(data, 'location', 100) &&
-        isOptionalString(data, 'musicTitle', 100) &&
-        isOptionalString(data, 'musicArtist', 100) &&
-        isOptionalString(data, 'filterName', 32) &&
-        isOptionalString(data, 'aspectRatio', 16) &&
-        isOptionalString(data, 'altText', 300) &&
-        (!('taggedUsers' in data) || isStringList(data.taggedUsers, 15)) &&
-        (!('hashtags' in data) || isStringList(data.hashtags, 20)) &&
         data.visibility in ['PUBLIC', 'FOLLOWERS', 'CLOSE_FRIENDS', 'ARCHIVED', 'PRIVATE'] &&
-        (!('hideLikeCount' in data) || data.hideLikeCount is bool) &&
-        (!('commentsDisabled' in data) || data.commentsDisabled is bool) &&
-        (!('pinned' in data) || data.pinned is bool) &&
-        (!('paidPartnership' in data) || data.paidPartnership is bool) &&
-        isOptionalString(data, 'quotedPostId', 128) &&
-        isOptionalString(data, 'quotedAuthorUsername', 32) &&
-        isOptionalString(data, 'quotedCaption', 400) &&
+        (!('repostsCount' in data) || (data.repostsCount is int && data.repostsCount >= 0)) &&
+        (!('pollOptions' in data) || isStringList(data.pollOptions, 4)) &&
+        (!('pollVoteCounts' in data) || (data.pollVoteCounts is list && data.pollVoteCounts.size() <= 4)) &&
+        (!('pollVoterIds' in data) || isStringList(data.pollVoterIds, 200)) &&
+        (!('featuredSpotlight' in data) || data.featuredSpotlight is bool) &&
+        (!('trendingPinned' in data) || data.trendingPinned is bool) &&
+        (!('allowDownload' in data) || data.allowDownload is bool) &&
+        (!('commentControl' in data) || data.commentControl in ['EVERYONE', 'FRIENDS', 'NO_ONE']) &&
         data.likesCount is int && data.likesCount >= 0 &&
         data.commentsCount is int && data.commentsCount >= 0 &&
         data.sharesCount is int && data.sharesCount >= 0 &&
@@ -260,6 +239,9 @@ service cloud.firestore {
         (!('typingUids' in data) || isStringList(data.typingUids, 20)) &&
         data.activeCallType in ['NONE', 'AUDIO', 'VIDEO'] &&
         isOptionalString(data, 'activeCallHostId', 128) &&
+        (!('activeCallStatus' in data) || data.activeCallStatus in ['IDLE', 'RINGING', 'CONNECTED', 'ENDED']) &&
+        isOptionalString(data, 'activeCallId', 128) &&
+        (!('activeCallStartedAt' in data) || (data.activeCallStartedAt is int && data.activeCallStartedAt >= 0)) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -270,7 +252,7 @@ service cloud.firestore {
         isValidId(data.senderId) &&
         isStringBounded(data.senderUsername, 2, 32) &&
         isStringBounded(data.text, 0, 2000) &&
-        data.messageType in ['TEXT', 'IMAGE', 'VOICE', 'POST_SHARE', 'POLL', 'VIEW_ONCE', 'CALL_EVENT'] &&
+        data.messageType in ['TEXT', 'IMAGE', 'VIDEO', 'VOICE', 'POST_SHARE', 'POLL', 'VIEW_ONCE', 'CALL_EVENT'] &&
         isOptionalString(data, 'mediaData', 650000) &&
         (!('voiceDurationSec' in data) || (data.voiceDurationSec is int && data.voiceDurationSec >= 0 && data.voiceDurationSec <= 300)) &&
         isOptionalString(data, 'sharedPostId', 128) &&
@@ -312,7 +294,7 @@ service cloud.firestore {
         isValidId(data.actorId) &&
         isStringBounded(data.actorUsername, 2, 32) &&
         isOptionalString(data, 'actorAvatar', 300000) &&
-        data.type in ['LIKE', 'COMMENT', 'MENTION', 'TAG', 'STORY_REPLY', 'FOLLOW', 'FOLLOW_REQUEST', 'LIVE'] &&
+        data.type in ['LIKE', 'COMMENT', 'MENTION', 'TAG', 'STORY_REPLY', 'FOLLOW', 'FOLLOW_REQUEST', 'LIVE', 'REPOST', 'MESSAGE'] &&
         isStringBounded(data.message, 1, 300) &&
         isOptionalString(data, 'targetPostId', 128) &&
         data.read is bool &&
@@ -385,6 +367,20 @@ service cloud.firestore {
         isValidTimestamp(data.updatedAt);
     }
 
+    function isValidPlatformConfig(data) {
+      return (!('broadcastBannerEnabled' in data) || data.broadcastBannerEnabled is bool) &&
+        isOptionalString(data, 'broadcastBannerText', 240) &&
+        (!('broadcastBannerLevel' in data) || data.broadcastBannerLevel in ['INFO', 'PROMO', 'ALERT']) &&
+        isOptionalString(data, 'bannerImageUrl', 300000) &&
+        isOptionalString(data, 'bannerActionTag', 64) &&
+        (!('managedCategories' in data) || isStringList(data.managedCategories, 24)) &&
+        isOptionalString(data, 'defaultVideoQuality', 24) &&
+        (!('postingEnabled' in data) || data.postingEnabled is bool) &&
+        (!('signupsEnabled' in data) || data.signupsEnabled is bool) &&
+        isOptionalString(data, 'maintenanceMessage', 240) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
     // ==================== COLLECTIONS ====================
 
     match /admins/{adminUid} {
@@ -427,32 +423,15 @@ service cloud.firestore {
       let inc = request.resource.data;
       let ext = resource.data;
       let changed = inc.diff(ext).affectedKeys();
-      return isSignedIn() && isValidId(userId) && (
-        (
-          isOwner(userId) &&
-          inc.userId == ext.userId &&
-          inc.createdAt == ext.createdAt &&
-          inc.verified == ext.verified &&
-          changed.hasOnly([
-            'username', 'displayName', 'pronouns', 'bio', 'category', 'websiteUrl', 'extraLinks',
-            'avatarData', 'coverPhotoData', 'coverPreset', 'coverBlurLevel', 'coverScrimAlpha',
-            'profileTheme', 'avatarFrame', 'musicAnthemTitle', 'musicAnthemArtist', 'moodEmoji', 'moodLabel',
-            'accountType', 'visibility', 'privateAccount', 'postsCount', 'followingCount',
-            'followersCount', 'activeNoteText', 'activeNoteMusic', 'activeNoteAudience',
-            'onlineStatus', 'lastActiveAt', 'updatedAt'
-          ]) &&
-          isValidPublicProfile(inc)
-        ) ||
+      return isSignedIn() && isValidId(userId) && inc.userId == ext.userId && inc.createdAt == ext.createdAt && (
         (
           !isOwner(userId) &&
           changed.hasOnly(['profileViewsCount']) &&
           inc.profileViewsCount is int &&
-          (
-            (!('profileViewsCount' in ext) && inc.profileViewsCount == 1) ||
-            (('profileViewsCount' in ext) && inc.profileViewsCount == ext.profileViewsCount + 1)
-          )
+          inc.profileViewsCount == ext.get('profileViewsCount', 0) + 1
         ) ||
         (
+          !isOwner(userId) &&
           changed.hasOnly(['followersCount', 'updatedAt']) &&
           inc.followersCount is int && inc.followersCount >= 0 &&
           isValidTimestamp(inc.updatedAt) &&
@@ -461,35 +440,48 @@ service cloud.firestore {
            (ext.followersCount == 0 && inc.followersCount == 0))
         ) ||
         (
-          isAdmin() &&
-          inc.userId == ext.userId &&
-          inc.createdAt == ext.createdAt &&
-          isValidPublicProfile(inc)
+          isValidPublicProfile(inc) && (
+            isAdmin() ||
+            (
+              isOwner(userId) &&
+              inc.verified == ext.verified &&
+              inc.get('suspended', false) == ext.get('suspended', false) &&
+              changed.hasOnly([
+                'username', 'displayName', 'pronouns', 'bio', 'category', 'websiteUrl', 'extraLinks',
+                'avatarData', 'coverPhotoData', 'coverPreset', 'coverBlurLevel', 'coverScrimAlpha',
+                'profileTheme', 'avatarFrame', 'musicAnthemTitle', 'musicAnthemArtist', 'moodEmoji', 'moodLabel',
+                'accountType', 'visibility', 'privateAccount', 'postsCount', 'repostsCount', 'followingCount',
+                'followersCount', 'activeNoteText', 'activeNoteMusic', 'activeNoteAudience',
+                'onlineStatus', 'lastActiveAt', 'updatedAt'
+              ])
+            )
+          )
         )
       );
     }
 
     match /profiles/{userId} {
       allow get: if isSignedIn() && isValidId(userId);
-      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.userId == request.auth.uid);
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || resource.data.userId == request.auth.uid || isAdmin());
 
       allow create: if isOwner(userId) && isValidId(userId) &&
         incoming().userId == request.auth.uid &&
         incoming().verified == false &&
+        incoming().get('suspended', false) == false &&
         incoming().keys().hasAll(['userId', 'username', 'displayName', 'accountType', 'visibility', 'privateAccount', 'verified', 'followersCount', 'followingCount', 'postsCount', 'createdAt', 'updatedAt']) &&
         incoming().keys().hasOnly([
           'userId', 'username', 'displayName', 'pronouns', 'bio', 'category', 'websiteUrl', 'extraLinks',
           'avatarData', 'coverPhotoData', 'coverPreset', 'coverBlurLevel', 'coverScrimAlpha',
           'profileTheme', 'avatarFrame', 'musicAnthemTitle', 'musicAnthemArtist', 'moodEmoji', 'moodLabel',
-          'profileViewsCount', 'accountType', 'visibility', 'privateAccount', 'verified',
-          'followersCount', 'followingCount', 'postsCount', 'activeNoteText', 'activeNoteMusic',
+          'profileViewsCount', 'accountType', 'visibility', 'privateAccount', 'verified', 'suspended', 'suspendedReason',
+          'followersCount', 'followingCount', 'postsCount', 'repostsCount', 'activeNoteText', 'activeNoteMusic',
           'activeNoteAudience', 'onlineStatus', 'lastActiveAt', 'createdAt', 'updatedAt'
         ]) &&
         isValidPublicProfile(incoming());
 
       allow update: if canUpdateProfile(userId);
 
-      allow delete: if isOwner(userId) && isValidId(userId);
+      allow delete: if (isOwner(userId) || isAdmin()) && isValidId(userId);
     }
 
     match /users/{userId} {
@@ -499,7 +491,7 @@ service cloud.firestore {
       allow create: if isOwner(userId) && isValidId(userId) &&
         incoming().userId == request.auth.uid &&
         incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['userId', 'email', 'activityStatusEnabled', 'readReceiptsEnabled', 'hideLikeCountsDefault', 'dataSaverEnabled', 'highQualityUploads', 'captionsEnabled', 'twoFactorEnabled', 'dailyLimitMinutes', 'languageCode', 'hiddenWords', 'closeFriendIds', 'favoriteIds', 'blockedIds', 'restrictedIds', 'mutedIds', 'recentSearches', 'notifyLikes', 'notifyComments', 'notifyFollows', 'notifyMessages', 'notifyLive', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'email', 'activityStatusEnabled', 'readReceiptsEnabled', 'hideLikeCountsDefault', 'dataSaverEnabled', 'highQualityUploads', 'captionsEnabled', 'twoFactorEnabled', 'dailyLimitMinutes', 'languageCode', 'hiddenWords', 'closeFriendIds', 'favoriteIds', 'blockedIds', 'restrictedIds', 'mutedIds', 'recentSearches', 'notifyLikes', 'notifyComments', 'notifyFollows', 'notifyMessages', 'notifyLive', 'commentControlDefault', 'allowDownloadDefault', 'loginHistory', 'createdAt', 'updatedAt']) &&
         isValidPrivateUserSettings(incoming());
 
       allow update: if isOwner(userId) && isValidId(userId) &&
@@ -511,7 +503,8 @@ service cloud.firestore {
           'dataSaverEnabled', 'highQualityUploads', 'captionsEnabled', 'twoFactorEnabled',
           'dailyLimitMinutes', 'languageCode', 'hiddenWords', 'closeFriendIds', 'favoriteIds',
           'blockedIds', 'restrictedIds', 'mutedIds', 'recentSearches',
-          'notifyLikes', 'notifyComments', 'notifyFollows', 'notifyMessages', 'notifyLive', 'updatedAt'
+          'notifyLikes', 'notifyComments', 'notifyFollows', 'notifyMessages', 'notifyLive',
+          'commentControlDefault', 'allowDownloadDefault', 'loginHistory', 'updatedAt'
         ]);
 
       allow delete: if isOwner(userId) && isValidId(userId);
@@ -564,6 +557,36 @@ service cloud.firestore {
       }
     }
 
+    function canUpdatePost(postId) {
+      let inc = request.resource.data;
+      let ext = resource.data;
+      let changed = inc.diff(ext).affectedKeys();
+      return isSignedIn() && isValidId(postId) &&
+        inc.authorId == ext.authorId &&
+        inc.createdAt == ext.createdAt &&
+        isValidPost(inc) && (
+          isAdmin() ||
+          (
+            isOwner(ext.authorId) &&
+            changed.hasOnly([
+              'caption', 'location', 'musicTitle', 'musicArtist', 'altText', 'taggedUsers',
+              'hashtags', 'visibility', 'hideLikeCount', 'commentsDisabled', 'pinned',
+              'paidPartnership', 'category', 'allowDownload', 'allowDuet', 'allowStitch',
+              'commentControl', 'videoCoverData', 'updatedAt'
+            ])
+          ) ||
+          (
+            changed.hasOnly([
+              'likesCount', 'commentsCount', 'sharesCount', 'savesCount', 'viewsCount',
+              'repostsCount', 'pollVoteCounts', 'pollVoterIds', 'updatedAt'
+            ]) &&
+            inc.likesCount <= ext.likesCount + 1 &&
+            inc.get('repostsCount', 0) <= ext.get('repostsCount', 0) + 1 &&
+            inc.viewsCount <= ext.viewsCount + 5
+          )
+        );
+    }
+
     match /posts/{postId} {
       allow get: if isSignedIn() && isValidId(postId) &&
         (resource.data.visibility == 'PUBLIC' || resource.data.authorId == request.auth.uid || isAdmin());
@@ -572,29 +595,26 @@ service cloud.firestore {
 
       allow create: if isSignedIn() && isValidId(postId) &&
         incoming().authorId == request.auth.uid &&
+        incoming().get('trendingPinned', false) == false &&
         incoming().keys().hasAll(['authorId', 'authorUsername', 'postType', 'mediaUrls', 'caption', 'visibility', 'likesCount', 'commentsCount', 'sharesCount', 'savesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
-        incoming().keys().hasOnly(['authorId', 'authorUsername', 'authorDisplayName', 'authorAvatar', 'authorVerified', 'collaboratorUsername', 'postType', 'mediaUrls', 'caption', 'location', 'musicTitle', 'musicArtist', 'filterName', 'aspectRatio', 'altText', 'taggedUsers', 'hashtags', 'visibility', 'hideLikeCount', 'commentsDisabled', 'pinned', 'paidPartnership', 'quotedPostId', 'quotedAuthorUsername', 'quotedCaption', 'likesCount', 'commentsCount', 'sharesCount', 'savesCount', 'viewsCount', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly([
+          'authorId', 'authorUsername', 'authorDisplayName', 'authorAvatar', 'authorVerified',
+          'collaboratorUsername', 'postType', 'mediaUrls', 'caption', 'location', 'musicTitle',
+          'musicArtist', 'filterName', 'aspectRatio', 'altText', 'taggedUsers', 'hashtags',
+          'visibility', 'hideLikeCount', 'commentsDisabled', 'pinned', 'paidPartnership',
+          'quotedPostId', 'quotedAuthorUsername', 'quotedCaption',
+          'repostOfPostId', 'repostAuthorUsername', 'repostsCount',
+          'pollQuestion', 'pollOptions', 'pollVoteCounts', 'pollVoterIds', 'featuredSpotlight',
+          'trendingPinned', 'category', 'videoCoverData', 'trimStartMs', 'trimEndMs',
+          'soundEffectName', 'videoEffectName', 'greenScreenStyle', 'allowDownload',
+          'allowDuet', 'allowStitch', 'duetOfPostId', 'duetAuthorUsername',
+          'stitchOfPostId', 'stitchAuthorUsername', 'commentControl',
+          'likesCount', 'commentsCount', 'sharesCount', 'savesCount', 'viewsCount',
+          'createdAt', 'updatedAt'
+        ]) &&
         isValidPost(incoming());
 
-      allow update: if isSignedIn() && isValidId(postId) &&
-        isValidPost(incoming()) &&
-        incoming().authorId == existing().authorId &&
-        incoming().createdAt == existing().createdAt && (
-          isAdmin() ||
-          (
-            isOwner(existing().authorId) &&
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'caption', 'location', 'musicTitle', 'musicArtist', 'altText', 'taggedUsers',
-              'hashtags', 'visibility', 'hideLikeCount', 'commentsDisabled', 'pinned',
-              'paidPartnership', 'updatedAt'
-            ])
-          ) ||
-          (
-            incoming().diff(existing()).affectedKeys().hasOnly([
-              'likesCount', 'commentsCount', 'sharesCount', 'savesCount', 'viewsCount', 'updatedAt'
-            ])
-          )
-        );
+      allow update: if canUpdatePost(postId);
 
       allow delete: if isSignedIn() && isValidId(postId) && (isOwner(existing().authorId) || isAdmin());
 
@@ -724,6 +744,7 @@ service cloud.firestore {
           'quickEmoji', 'nicknames', 'seenByUids', 'lastMessageId',
           'vanishMode', 'pinnedByUids', 'mutedByUids', 'lastMessageText',
           'lastMessageSenderId', 'typingUids', 'activeCallType', 'activeCallHostId',
+          'activeCallStatus', 'activeCallId', 'activeCallStartedAt',
           'createdAt', 'updatedAt'
         ]) &&
         isValidChat(incoming());
@@ -735,7 +756,8 @@ service cloud.firestore {
           'title', 'folder', 'themeName', 'quickEmoji', 'nicknames', 'seenByUids',
           'lastMessageId', 'vanishMode', 'pinnedByUids', 'mutedByUids',
           'lastMessageText', 'lastMessageSenderId', 'typingUids', 'activeCallType',
-          'activeCallHostId', 'updatedAt'
+          'activeCallHostId', 'activeCallStatus', 'activeCallId', 'activeCallStartedAt',
+          'updatedAt'
         ]);
       allow delete: if isSignedIn() && isValidId(chatId) && (request.auth.uid in existing().memberUids);
 
@@ -882,6 +904,19 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'updatedAt']);
       allow delete: if isSignedIn() && isValidId(announcementId) && isAdmin();
+    }
+
+    match /platform_config/{configId} {
+      allow get: if isSignedIn() && isValidId(configId);
+      allow list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(configId) &&
+        incoming().keys().hasOnly([
+          'broadcastBannerEnabled', 'broadcastBannerText', 'broadcastBannerLevel',
+          'bannerImageUrl', 'bannerActionTag', 'managedCategories', 'defaultVideoQuality',
+          'postingEnabled', 'signupsEnabled', 'maintenanceMessage', 'updatedAt'
+        ]) &&
+        isValidPlatformConfig(incoming());
+      allow delete: if isAdmin() && isValidId(configId);
     }
 
     match /videoAssets/{videoId} {

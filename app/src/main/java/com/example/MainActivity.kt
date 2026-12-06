@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,17 +17,24 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,11 +51,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -66,15 +75,22 @@ import com.example.data.LumoraRepository
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferences
 import com.example.data.authStateFlow
+import com.example.data.model.Post
 import com.example.data.model.StoryItem
 import com.example.data.model.UiState
 import com.example.data.signOutLumora
-import com.example.ui.components.LumoraAuroraLoader
+import com.example.ui.components.BanglaTokBannerLogo
+import com.example.ui.components.IncomingCallBanner
 import com.example.ui.components.LumoraBottomNavBar
+import com.example.ui.components.LumoraDualToneIcon
+import com.example.ui.components.LumoraFullCallOverlay
+import com.example.ui.components.LumoraIconType
 import com.example.ui.components.LumoraLogoMark
+import com.example.ui.components.LumoraPrimaryBrandLogo
 import com.example.ui.components.LumoraTab
-import com.example.ui.components.LumoraWordmark
 import com.example.ui.screens.AdminCenterScreen
+import com.example.ui.screens.BanglaTokHomeScreen
+import com.example.ui.screens.BanglaTokVideoDetailScreen
 import com.example.ui.screens.ChannelsAndCommunitiesScreen
 import com.example.ui.screens.ChatDetailScreen
 import com.example.ui.screens.CreateMode
@@ -82,32 +98,32 @@ import com.example.ui.screens.CreateStudioScreen
 import com.example.ui.screens.CreatorDashboardScreen
 import com.example.ui.screens.DirectMessagesScreen
 import com.example.ui.screens.ExploreScreen
-import com.example.ui.screens.HomeFeedScreen
 import com.example.ui.screens.LumoraAuthScreen
 import com.example.ui.screens.LumoraOnboardingScreen
 import com.example.ui.screens.NotificationsScreen
 import com.example.ui.screens.ProfileScreen
-import com.example.ui.screens.ReelsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StoryViewerScreen
-import com.example.ui.theme.AuroraIndigo
-import com.example.ui.theme.AuroraMagenta
+import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
-import com.example.ui.theme.LumoraBlue
 import com.example.ui.theme.LumoraTheme
+import com.example.ui.theme.TikTokHotPink
 import com.example.viewmodel.LumoraViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private object LumoraRoutes {
     const val HOME = "home"
-    const val EXPLORE = "explore"
+    const val DISCOVER = "discover"
     const val CREATE = "create"
-    const val REELS = "reels"
+    const val INBOX = "inbox"
     const val PROFILE = "profile"
+    const val VIDEO_DETAIL = "video/{postId}"
     const val USER_PROFILE = "profile/{userId}"
-    const val MESSAGES = "messages"
     const val CHAT = "chat/{chatId}"
     const val NOTIFICATIONS = "notifications"
     const val CHANNELS = "channels"
@@ -115,6 +131,7 @@ private object LumoraRoutes {
     const val SETTINGS = "settings"
     const val ADMIN = "admin"
 
+    fun videoDetail(postId: String) = "video/$postId"
     fun userProfile(userId: String) = "profile/$userId"
     fun chat(chatId: String) = "chat/$chatId"
 }
@@ -134,7 +151,7 @@ class MainActivity : ComponentActivity() {
             val themeMode by themePrefs.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.DARK)
 
             LumoraTheme(themeMode = themeMode) {
-                LumoraRootApp(
+                BanglaTokRootApp(
                     themePrefs = themePrefs,
                     pendingDeepLink = deepLinkUriState,
                     onConsumeDeepLink = { deepLinkUriState = null },
@@ -150,7 +167,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LumoraRootApp(
+private fun BanglaTokRootApp(
     themePrefs: ThemePreferences,
     pendingDeepLink: Uri?,
     onConsumeDeepLink: () -> Unit,
@@ -172,8 +189,14 @@ private fun LumoraRootApp(
 
     val uid = authUser!!.uid
     val emailOrName = authUser?.email ?: authUser?.displayName ?: uid.take(8)
+    val loginStamp = remember(uid) {
+        val device = "${Build.MANUFACTURER} ${Build.MODEL}".trim().replaceFirstChar { it.uppercase() }
+        val fmt = SimpleDateFormat("MMM dd, HH:mm", Locale.US).format(Date())
+        "$device · $fmt"
+    }
     LaunchedEffect(uid) {
         themePrefs.recordAccount(emailOrName)
+        themePrefs.recordLoginSession(loginStamp)
     }
 
     key(uid) {
@@ -196,10 +219,29 @@ private fun LumoraRootApp(
         val ownProfileState by viewModel.ownProfileState.collectAsStateWithLifecycle()
         val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
         val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
+        val onboardedUids by themePrefs.onboardedUids.collectAsStateWithLifecycle(initialValue = null)
+
+        // Instant zero-wait launch for returning users + sync login history to Firestore
+        LaunchedEffect(ownProfileState) {
+            if (ownProfileState is UiState.Success && (ownProfileState as UiState.Success).data != null) {
+                themePrefs.markOnboarded(uid)
+                viewModel.recordLoginHistoryEntry(loginStamp)
+            }
+        }
 
         when (val state = ownProfileState) {
             is UiState.Loading -> {
-                LumoraSplashLoading()
+                if (onboardedUids?.contains(uid) == true) {
+                    BanglaTokMainShell(
+                        viewModel = viewModel,
+                        themePrefs = themePrefs,
+                        pendingDeepLink = pendingDeepLink,
+                        onConsumeDeepLink = onConsumeDeepLink,
+                        onSignOut = { signOutLumora(credentialManager, scope) },
+                    )
+                } else {
+                    BanglaTokSplashLoading()
+                }
             }
 
             is UiState.Error -> {
@@ -211,10 +253,10 @@ private fun LumoraRootApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    LumoraLogoMark(size = 64.dp)
+                    LumoraLogoMark(size = 72.dp)
                     Spacer(Modifier.height(16.dp))
                     Text(
-                        text = "Couldn't load your Lumora profile",
+                        text = "Couldn't load your BanglaTok profile",
                         style = MaterialTheme.typography.titleMedium,
                         textAlign = TextAlign.Center,
                     )
@@ -237,19 +279,17 @@ private fun LumoraRootApp(
                                 category = "",
                                 websiteUrl = "",
                                 avatarData = fallback.avatarData,
-                                accountType = "PERSONAL",
+                                accountType = "CREATOR",
                                 privateAccount = false,
                                 isNewProfile = true,
                             )
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                        colors = ButtonDefaults.buttonColors(containerColor = TikTokHotPink),
                     ) {
-                        Text("Create Profile", color = Color.White)
+                        Text("Create BanglaTok Profile", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = {
-                        signOutLumora(credentialManager, scope)
-                    }) {
+                    TextButton(onClick = { signOutLumora(credentialManager, scope) }) {
                         Text("Sign Out")
                     }
                 }
@@ -277,7 +317,7 @@ private fun LumoraRootApp(
                         },
                     )
                 } else {
-                    LumoraMainShell(
+                    BanglaTokMainShell(
                         viewModel = viewModel,
                         themePrefs = themePrefs,
                         pendingDeepLink = pendingDeepLink,
@@ -291,39 +331,43 @@ private fun LumoraRootApp(
 }
 
 @Composable
-private fun LumoraSplashLoading() {
+private fun BanglaTokSplashLoading() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(280.dp)
-                .background(
-                    Brush.radialGradient(
-                        listOf(
-                            AuroraIndigo.copy(alpha = 0.24f),
-                            AuroraMagenta.copy(alpha = 0.14f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
-        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LumoraAuroraLoader(
-                size = 86.dp,
-                label = "Lighting up Lumora...",
-            )
+            LumoraPrimaryBrandLogo(size = 180.dp)
             Spacer(Modifier.height(14.dp))
-            LumoraWordmark(height = 32.dp)
+            BanglaTokBannerLogo(height = 46.dp)
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = "BanglaTok",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = AuroraCyan,
+                letterSpacing = 2.sp,
+            )
+            Text(
+                text = "Short-Video Social",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.5f),
+            )
         }
     }
 }
 
 @Composable
-private fun LumoraMainShell(
+private fun BanglaTokMainShell(
     viewModel: LumoraViewModel,
     themePrefs: ThemePreferences,
     pendingDeepLink: Uri?,
@@ -336,12 +380,66 @@ private fun LumoraMainShell(
     val ownProfileState by viewModel.ownProfileState.collectAsStateWithLifecycle()
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
+    val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
+    val incomingCallChat by viewModel.incomingCallChat.collectAsStateWithLifecycle()
+    val activeCallChatId by viewModel.activeCallChatId.collectAsStateWithLifecycle()
+    val activeCallType by viewModel.activeCallType.collectAsStateWithLifecycle()
+    val chats by viewModel.chats.collectAsStateWithLifecycle()
+    val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
 
     val ownProfile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
-    val hasUnreadNotifs = notifications.any { !it.read }
+    val unreadNotifCount = notifications.count { !it.read }
+    val hasUnreadNotifs = unreadNotifCount > 0
 
-    var pendingExploreQuery by remember { mutableStateOf("") }
-    var pendingCreateMode by remember { mutableStateOf(CreateMode.POST) }
+    // Account Suspension Guard (Admins are never locked out)
+    if (ownProfile.suspended && !isAdmin) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            LumoraDualToneIcon(
+                type = LumoraIconType.ADMIN_SHIELD,
+                contentDescription = "Account Suspended",
+                size = 56.dp,
+                selected = true,
+                activeTint = TikTokHotPink,
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "Account Suspended",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = ownProfile.suspendedReason.ifBlank {
+                    "Your BanglaTok account has been temporarily restricted by an administrator."
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.72f),
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = onSignOut,
+                colors = ButtonDefaults.buttonColors(containerColor = TikTokHotPink),
+                modifier = Modifier.fillMaxWidth(0.7f),
+            ) {
+                Text("Sign Out", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        }
+        return
+    }
+
+    var pendingDiscoverQuery by remember { mutableStateOf("") }
+    var pendingCreateMode by remember { mutableStateOf(CreateMode.VIDEO) }
+    var pendingDuetPost by remember { mutableStateOf<Post?>(null) }
+    var pendingStitchPost by remember { mutableStateOf<Post?>(null) }
     var activeStories by remember { mutableStateOf<List<StoryItem>?>(null) }
     var activeStoryStartIndex by remember { mutableIntStateOf(0) }
 
@@ -359,14 +457,15 @@ private fun LumoraMainShell(
         }
     }
 
-    // Handle deep links like lumora://profile/<id>, https://lumora.social/u/<username>, lumora://reels
+    // Handle deep links
     LaunchedEffect(pendingDeepLink) {
         val uri = pendingDeepLink ?: return@LaunchedEffect
         val segments = uri.pathSegments.orEmpty()
         val host = uri.host.orEmpty()
         when {
-            host == "reels" || segments.firstOrNull() == "reels" -> {
-                navController.navigate(LumoraRoutes.REELS)
+            host == "video" || segments.firstOrNull() == "video" -> {
+                val vid = segments.lastOrNull().orEmpty()
+                if (vid.isNotBlank()) navController.navigate(LumoraRoutes.videoDetail(vid))
             }
             host == "channels" || segments.firstOrNull() == "channels" -> {
                 navController.navigate(LumoraRoutes.CHANNELS)
@@ -374,8 +473,8 @@ private fun LumoraMainShell(
             host == "u" || segments.firstOrNull() == "u" -> {
                 val handle = segments.lastOrNull().orEmpty()
                 if (handle.isNotBlank()) {
-                    pendingExploreQuery = handle
-                    navController.navigate(LumoraRoutes.EXPLORE)
+                    pendingDiscoverQuery = handle
+                    navController.navigate(LumoraRoutes.DISCOVER)
                 }
             }
         }
@@ -387,9 +486,9 @@ private fun LumoraMainShell(
 
     val currentTab = when (currentRoute) {
         LumoraRoutes.HOME -> LumoraTab.HOME
-        LumoraRoutes.EXPLORE -> LumoraTab.EXPLORE
+        LumoraRoutes.DISCOVER -> LumoraTab.DISCOVER
         LumoraRoutes.CREATE -> LumoraTab.CREATE
-        LumoraRoutes.REELS -> LumoraTab.REELS
+        LumoraRoutes.INBOX -> LumoraTab.INBOX
         LumoraRoutes.PROFILE -> LumoraTab.PROFILE
         else -> null
     }
@@ -412,245 +511,332 @@ private fun LumoraMainShell(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Scaffold(
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = {
-                SnackbarHost(
-                    hostState = snackbarHostState,
+    fun startDuet(post: Post) {
+        pendingDuetPost = post
+        pendingStitchPost = null
+        pendingCreateMode = CreateMode.DUET
+        navigateTopTab(LumoraTab.CREATE)
+    }
+
+    fun startStitch(post: Post) {
+        pendingStitchPost = post
+        pendingDuetPost = null
+        pendingCreateMode = CreateMode.STITCH
+        navigateTopTab(LumoraTab.CREATE)
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useLeftNavRail = maxWidth >= 720.dp
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            // Adaptive Expanded Layout: Left NavigationRail for Tablets/Foldables/Desktop
+            if (useLeftNavRail && currentTab != null && activeStories == null) {
+                NavigationRail(
+                    containerColor = Color(0xFF0A0A0D),
+                    contentColor = Color.White,
                     modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(bottom = if (currentTab != null) 82.dp else 12.dp),
-                )
-            },
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = LumoraRoutes.HOME,
-                enterTransition = {
-                    fadeIn(animationSpec = tween(220)) + scaleIn(initialScale = 0.985f, animationSpec = tween(220))
-                },
-                exitTransition = {
-                    fadeOut(animationSpec = tween(170))
-                },
-                popEnterTransition = {
-                    fadeIn(animationSpec = tween(200))
-                },
-                popExitTransition = {
-                    fadeOut(animationSpec = tween(160))
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                composable(LumoraRoutes.HOME) {
-                    HomeFeedScreen(
-                        viewModel = viewModel,
-                        onOpenNotifications = { navController.navigate(LumoraRoutes.NOTIFICATIONS) },
-                        onOpenMessages = { navController.navigate(LumoraRoutes.MESSAGES) },
-                        onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
-                        onOpenCreateStory = {
-                            pendingCreateMode = CreateMode.STORY
-                            navigateTopTab(LumoraTab.CREATE)
-                        },
-                        onOpenCreatePost = {
-                            pendingCreateMode = CreateMode.POST
-                            navigateTopTab(LumoraTab.CREATE)
-                        },
-                        onOpenCreateVideo = {
-                            pendingCreateMode = CreateMode.REEL
-                            navigateTopTab(LumoraTab.CREATE)
-                        },
-                        onOpenStoryViewer = { stories, index ->
-                            activeStories = stories
-                            activeStoryStartIndex = index
-                        },
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                        onOpenHashtagSearch = { tag ->
-                            pendingExploreQuery = "#$tag"
-                            navigateTopTab(LumoraTab.EXPLORE)
-                        },
-                        onOpenChannelsHub = { navController.navigate(LumoraRoutes.CHANNELS) },
-                        onOpenReels = { navigateTopTab(LumoraTab.REELS) },
-                    )
-                }
-
-                composable(LumoraRoutes.EXPLORE) {
-                    ExploreScreen(
-                        viewModel = viewModel,
-                        initialQuery = pendingExploreQuery,
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                        onOpenReels = { navigateTopTab(LumoraTab.REELS) },
-                        onOpenChannelsHub = { navController.navigate(LumoraRoutes.CHANNELS) },
-                    )
-                }
-
-                composable(LumoraRoutes.CREATE) {
-                    CreateStudioScreen(
-                        viewModel = viewModel,
-                        initialMode = pendingCreateMode,
-                        onPublished = {
-                            pendingCreateMode = CreateMode.POST
-                            navigateTopTab(LumoraTab.HOME)
-                        },
-                    )
-                }
-
-                composable(LumoraRoutes.REELS) {
-                    ReelsScreen(
-                        viewModel = viewModel,
-                        onOpenCreateReel = {
-                            pendingCreateMode = CreateMode.REEL
-                            navigateTopTab(LumoraTab.CREATE)
-                        },
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                    )
-                }
-
-                composable(LumoraRoutes.PROFILE) {
-                    ProfileScreen(
-                        viewModel = viewModel,
-                        targetUserId = null,
-                        themePrefs = themePrefs,
-                        onBack = null,
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                        onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
-                        onOpenCreate = {
-                            pendingCreateMode = CreateMode.POST
-                            navigateTopTab(LumoraTab.CREATE)
-                        },
-                        onOpenStories = { stories, idx ->
-                            activeStories = stories
-                            activeStoryStartIndex = idx
-                        },
-                        onOpenSettings = { navController.navigate(LumoraRoutes.SETTINGS) },
-                        onOpenDashboard = { navController.navigate(LumoraRoutes.DASHBOARD) },
-                        onOpenChannels = { navController.navigate(LumoraRoutes.CHANNELS) },
-                        onSwitchAccount = onSignOut,
-                    )
-                }
-
-                composable(
-                    route = LumoraRoutes.USER_PROFILE,
-                    arguments = listOf(navArgument("userId") { type = NavType.StringType }),
-                ) { entry ->
-                    val targetId = entry.arguments?.getString("userId")
-                    ProfileScreen(
-                        viewModel = viewModel,
-                        targetUserId = targetId,
-                        themePrefs = themePrefs,
-                        onBack = { navController.popBackStack() },
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                        onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
-                        onOpenCreate = {
-                            pendingCreateMode = CreateMode.POST
-                            navigateTopTab(LumoraTab.CREATE)
-                        },
-                        onOpenStories = { stories, idx ->
-                            activeStories = stories
-                            activeStoryStartIndex = idx
-                        },
-                        onOpenSettings = { navController.navigate(LumoraRoutes.SETTINGS) },
-                        onOpenDashboard = { navController.navigate(LumoraRoutes.DASHBOARD) },
-                        onOpenChannels = { navController.navigate(LumoraRoutes.CHANNELS) },
-                        onSwitchAccount = onSignOut,
-                    )
-                }
-
-                composable(LumoraRoutes.MESSAGES) {
-                    DirectMessagesScreen(
-                        viewModel = viewModel,
-                        onBack = { navController.popBackStack() },
-                        onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
-                    )
-                }
-
-                composable(
-                    route = LumoraRoutes.CHAT,
-                    arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
-                ) { entry ->
-                    val chatId = entry.arguments?.getString("chatId").orEmpty()
-                    ChatDetailScreen(
-                        chatId = chatId,
-                        viewModel = viewModel,
-                        onBack = {
-                            viewModel.selectChat(null)
-                            navController.popBackStack()
-                        },
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                    )
-                }
-
-                composable(LumoraRoutes.NOTIFICATIONS) {
-                    NotificationsScreen(
-                        viewModel = viewModel,
-                        onBack = { navController.popBackStack() },
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                    )
-                }
-
-                composable(LumoraRoutes.CHANNELS) {
-                    ChannelsAndCommunitiesScreen(
-                        viewModel = viewModel,
-                        onBack = { navController.popBackStack() },
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                    )
-                }
-
-                composable(LumoraRoutes.DASHBOARD) {
-                    CreatorDashboardScreen(
-                        viewModel = viewModel,
-                        onBack = { navController.popBackStack() },
-                        onOpenCreate = {
-                            pendingCreateMode = CreateMode.POST
-                            navigateTopTab(LumoraTab.CREATE)
-                        },
-                    )
-                }
-
-                composable(LumoraRoutes.SETTINGS) {
-                    SettingsScreen(
-                        viewModel = viewModel,
-                        themePrefs = themePrefs,
-                        onBack = { navController.popBackStack() },
-                        onOpenAdmin = { navController.navigate(LumoraRoutes.ADMIN) },
-                        onOpenDashboard = { navController.navigate(LumoraRoutes.DASHBOARD) },
-                        onOpenChannels = { navController.navigate(LumoraRoutes.CHANNELS) },
-                        onSignOut = onSignOut,
-                    )
-                }
-
-                composable(LumoraRoutes.ADMIN) {
-                    AdminCenterScreen(
-                        viewModel = viewModel,
-                        themePrefs = themePrefs,
-                        onBack = { navController.popBackStack() },
-                        onOpenProfile = { uid -> openUserProfile(uid) },
-                    )
+                        .fillMaxHeight()
+                        .statusBarsPadding(),
+                    header = {
+                        LumoraLogoMark(size = 38.dp, modifier = Modifier.padding(vertical = 12.dp))
+                    },
+                ) {
+                    LumoraTab.entries.forEach { tab ->
+                        val selected = currentTab == tab
+                        val iconType = when (tab) {
+                            LumoraTab.HOME -> LumoraIconType.HOME
+                            LumoraTab.DISCOVER -> LumoraIconType.EXPLORE
+                            LumoraTab.CREATE -> LumoraIconType.PLUS
+                            LumoraTab.INBOX -> LumoraIconType.MESSAGES
+                            LumoraTab.PROFILE -> LumoraIconType.PROFILE
+                        }
+                        NavigationRailItem(
+                            selected = selected,
+                            onClick = {
+                                if (tab == LumoraTab.CREATE) {
+                                    pendingDuetPost = null
+                                    pendingStitchPost = null
+                                    pendingCreateMode = CreateMode.VIDEO
+                                }
+                                navigateTopTab(tab)
+                            },
+                            icon = {
+                                LumoraDualToneIcon(
+                                    type = iconType,
+                                    contentDescription = tab.label,
+                                    size = 24.dp,
+                                    selected = selected,
+                                    activeTint = if (tab == LumoraTab.CREATE) TikTokHotPink else AuroraCyan,
+                                    tint = Color.White.copy(alpha = 0.65f),
+                                )
+                            },
+                            label = {
+                                Text(
+                                    text = if (tab == LumoraTab.INBOX && unreadNotifCount > 0) "${tab.label} ($unreadNotifCount)" else tab.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                    }
                 }
             }
-        }
 
-        // Floating iOS 26 Liquid Glass Capsule Tab Bar Overlay
-        AnimatedVisibility(
-            visible = currentTab != null && activeStories == null,
-            enter = fadeIn(tween(220)) + slideInVertically(tween(260)) { it / 2 },
-            exit = fadeOut(tween(160)) + slideOutVertically(tween(180)) { it / 2 },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        ) {
-            if (currentTab != null) {
-                LumoraBottomNavBar(
-                    currentTab = currentTab,
-                    userAvatar = ownProfile.avatarData,
-                    userInitial = ownProfile.displayName.ifBlank { ownProfile.username },
-                    hasUnreadBadge = hasUnreadNotifs,
-                    onSelectTab = { tab ->
-                        if (tab == LumoraTab.CREATE) {
-                            pendingCreateMode = CreateMode.POST
-                        }
-                        navigateTopTab(tab)
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Scaffold(
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                    snackbarHost = {
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .navigationBarsPadding()
+                                .padding(bottom = if (currentTab != null && !useLeftNavRail) 72.dp else 12.dp),
+                        )
                     },
-                )
+                ) { innerPadding ->
+                    NavHost(
+                        navController = navController,
+                        startDestination = LumoraRoutes.HOME,
+                        enterTransition = {
+                            fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.985f, animationSpec = tween(200))
+                        },
+                        exitTransition = { fadeOut(animationSpec = tween(150)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(180)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(140)) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding),
+                    ) {
+                        composable(LumoraRoutes.HOME) {
+                            BanglaTokHomeScreen(
+                                viewModel = viewModel,
+                                themePrefs = themePrefs,
+                                onOpenDiscover = { query ->
+                                    pendingDiscoverQuery = query
+                                    navigateTopTab(LumoraTab.DISCOVER)
+                                },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                                onOpenCreateVideo = {
+                                    pendingDuetPost = null
+                                    pendingStitchPost = null
+                                    pendingCreateMode = CreateMode.VIDEO
+                                    navigateTopTab(LumoraTab.CREATE)
+                                },
+                                onOpenLive = {
+                                    pendingDuetPost = null
+                                    pendingStitchPost = null
+                                    pendingCreateMode = CreateMode.LIVE
+                                    navigateTopTab(LumoraTab.CREATE)
+                                },
+                                onStartDuet = { post -> startDuet(post) },
+                                onStartStitch = { post -> startStitch(post) },
+                                onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
+                            )
+                        }
+
+                        composable(LumoraRoutes.DISCOVER) {
+                            ExploreScreen(
+                                viewModel = viewModel,
+                                initialQuery = pendingDiscoverQuery,
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                                onOpenVideo = { postId -> navController.navigate(LumoraRoutes.videoDetail(postId)) },
+                                onOpenChannelsHub = { navController.navigate(LumoraRoutes.CHANNELS) },
+                            )
+                        }
+
+                        composable(LumoraRoutes.CREATE) {
+                            CreateStudioScreen(
+                                viewModel = viewModel,
+                                initialMode = pendingCreateMode,
+                                duetSourcePost = pendingDuetPost,
+                                stitchSourcePost = pendingStitchPost,
+                                onClearCollab = {
+                                    pendingDuetPost = null
+                                    pendingStitchPost = null
+                                },
+                                onPublished = {
+                                    pendingCreateMode = CreateMode.VIDEO
+                                    navigateTopTab(LumoraTab.HOME)
+                                },
+                            )
+                        }
+
+                        composable(LumoraRoutes.INBOX) {
+                            DirectMessagesScreen(
+                                viewModel = viewModel,
+                                onBack = null,
+                                onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
+                                onOpenNotifications = { navController.navigate(LumoraRoutes.NOTIFICATIONS) },
+                                onOpenCreateStory = {
+                                    pendingCreateMode = CreateMode.STORY
+                                    navigateTopTab(LumoraTab.CREATE)
+                                },
+                                onOpenStoryViewer = { stories, idx ->
+                                    activeStories = stories
+                                    activeStoryStartIndex = idx
+                                },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                            )
+                        }
+
+                        composable(LumoraRoutes.PROFILE) {
+                            ProfileScreen(
+                                viewModel = viewModel,
+                                targetUserId = null,
+                                themePrefs = themePrefs,
+                                onBack = null,
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                                onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
+                                onOpenCreate = {
+                                    pendingCreateMode = CreateMode.VIDEO
+                                    navigateTopTab(LumoraTab.CREATE)
+                                },
+                                onOpenVideo = { postId -> navController.navigate(LumoraRoutes.videoDetail(postId)) },
+                                onOpenStories = { stories, idx ->
+                                    activeStories = stories
+                                    activeStoryStartIndex = idx
+                                },
+                                onOpenSettings = { navController.navigate(LumoraRoutes.SETTINGS) },
+                                onOpenDashboard = { navController.navigate(LumoraRoutes.DASHBOARD) },
+                                onOpenChannels = { navController.navigate(LumoraRoutes.CHANNELS) },
+                                onSwitchAccount = onSignOut,
+                            )
+                        }
+
+                        composable(
+                            route = LumoraRoutes.VIDEO_DETAIL,
+                            arguments = listOf(navArgument("postId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val postId = entry.arguments?.getString("postId").orEmpty()
+                            BanglaTokVideoDetailScreen(
+                                postId = postId,
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                                onOpenVideo = { nextId -> navController.navigate(LumoraRoutes.videoDetail(nextId)) },
+                                onStartDuet = { post -> startDuet(post) },
+                                onStartStitch = { post -> startStitch(post) },
+                            )
+                        }
+
+                        composable(
+                            route = LumoraRoutes.USER_PROFILE,
+                            arguments = listOf(navArgument("userId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val targetId = entry.arguments?.getString("userId")
+                            ProfileScreen(
+                                viewModel = viewModel,
+                                targetUserId = targetId,
+                                themePrefs = themePrefs,
+                                onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                                onOpenChat = { chatId -> navController.navigate(LumoraRoutes.chat(chatId)) },
+                                onOpenCreate = {
+                                    pendingCreateMode = CreateMode.VIDEO
+                                    navigateTopTab(LumoraTab.CREATE)
+                                },
+                                onOpenVideo = { postId -> navController.navigate(LumoraRoutes.videoDetail(postId)) },
+                                onOpenStories = { stories, idx ->
+                                    activeStories = stories
+                                    activeStoryStartIndex = idx
+                                },
+                                onOpenSettings = { navController.navigate(LumoraRoutes.SETTINGS) },
+                                onOpenDashboard = { navController.navigate(LumoraRoutes.DASHBOARD) },
+                                onOpenChannels = { navController.navigate(LumoraRoutes.CHANNELS) },
+                                onSwitchAccount = onSignOut,
+                            )
+                        }
+
+                        composable(
+                            route = LumoraRoutes.CHAT,
+                            arguments = listOf(navArgument("chatId") { type = NavType.StringType }),
+                        ) { entry ->
+                            val chatId = entry.arguments?.getString("chatId").orEmpty()
+                            ChatDetailScreen(
+                                chatId = chatId,
+                                viewModel = viewModel,
+                                onBack = {
+                                    viewModel.selectChat(null)
+                                    navController.popBackStack()
+                                },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                            )
+                        }
+
+                        composable(LumoraRoutes.NOTIFICATIONS) {
+                            NotificationsScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                            )
+                        }
+
+                        composable(LumoraRoutes.CHANNELS) {
+                            ChannelsAndCommunitiesScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                            )
+                        }
+
+                        composable(LumoraRoutes.DASHBOARD) {
+                            CreatorDashboardScreen(
+                                viewModel = viewModel,
+                                onBack = { navController.popBackStack() },
+                                onOpenCreate = {
+                                    pendingCreateMode = CreateMode.VIDEO
+                                    navigateTopTab(LumoraTab.CREATE)
+                                },
+                            )
+                        }
+
+                        composable(LumoraRoutes.SETTINGS) {
+                            SettingsScreen(
+                                viewModel = viewModel,
+                                themePrefs = themePrefs,
+                                onBack = { navController.popBackStack() },
+                                onOpenAdmin = { navController.navigate(LumoraRoutes.ADMIN) },
+                                onOpenDashboard = { navController.navigate(LumoraRoutes.DASHBOARD) },
+                                onOpenChannels = { navController.navigate(LumoraRoutes.CHANNELS) },
+                                onSignOut = onSignOut,
+                            )
+                        }
+
+                        composable(LumoraRoutes.ADMIN) {
+                            AdminCenterScreen(
+                                viewModel = viewModel,
+                                themePrefs = themePrefs,
+                                onBack = { navController.popBackStack() },
+                                onOpenProfile = { uid -> openUserProfile(uid) },
+                            )
+                        }
+                    }
+                }
+
+                // Authentic TikTok-style 5-Tab Bottom Navigation Bar on handheld widths
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !useLeftNavRail && currentTab != null && activeStories == null,
+                    enter = fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 },
+                    exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 2 },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    if (currentTab != null) {
+                        LumoraBottomNavBar(
+                            currentTab = currentTab,
+                            userAvatar = ownProfile.avatarData,
+                            userInitial = ownProfile.displayName.ifBlank { ownProfile.username },
+                            hasUnreadBadge = hasUnreadNotifs,
+                            unreadCount = unreadNotifCount,
+                            onSelectTab = { tab ->
+                                if (tab == LumoraTab.CREATE) {
+                                    pendingDuetPost = null
+                                    pendingStitchPost = null
+                                    pendingCreateMode = CreateMode.VIDEO
+                                }
+                                navigateTopTab(tab)
+                            },
+                        )
+                    }
+                }
             }
         }
 
@@ -661,6 +847,47 @@ private fun LumoraMainShell(
                 initialIndex = activeStoryStartIndex,
                 viewModel = viewModel,
                 onClose = { activeStories = null },
+            )
+        }
+
+        // Global Floating Incoming Call Takeover Banner
+        val profileById = remember(publicProfiles) { publicProfiles.associateBy { it.userId } }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = incomingCallChat != null && activeCallChatId == null,
+            enter = fadeIn(tween(200)) + slideInVertically(tween(260)) { -it },
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(200)) { -it },
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            incomingCallChat?.let { callChat ->
+                val caller = profileById[callChat.activeCallHostId]
+                    ?: callChat.memberUids.firstOrNull { it != viewModel.currentUserId }?.let { profileById[it] }
+                IncomingCallBanner(
+                    chat = callChat,
+                    callerProfile = caller,
+                    onAccept = { viewModel.acceptIncomingCall(callChat) },
+                    onDecline = { viewModel.declineIncomingCall(callChat) },
+                )
+            }
+        }
+
+        // Full-Screen Audio & Video Call Overlay with Real CameraX Preview
+        val activeCallChat = remember(chats, activeCallChatId) {
+            activeCallChatId?.let { id -> chats.firstOrNull { it.id == id } }
+        }
+        if (activeCallChat != null) {
+            val peerId = activeCallChat.memberUids.firstOrNull { it != viewModel.currentUserId }
+            val peerProfile = peerId?.let { profileById[it] }
+            LumoraFullCallOverlay(
+                chat = activeCallChat,
+                callType = activeCallType,
+                currentUserId = viewModel.currentUserId,
+                peerProfile = peerProfile,
+                onSwitchCallType = { nextType ->
+                    viewModel.switchActiveCallType(activeCallChat.id, toVideo = nextType == "VIDEO")
+                },
+                onEndCall = { durationSec ->
+                    viewModel.endActiveCall(activeCallChat, activeCallType, durationSec.toLong())
+                },
             )
         }
     }

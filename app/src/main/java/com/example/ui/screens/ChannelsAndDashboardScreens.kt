@@ -729,15 +729,42 @@ fun CreatorDashboardScreen(
     val ownStories by viewModel.ownStories.collectAsStateWithLifecycle()
     val drafts by viewModel.drafts.collectAsStateWithLifecycle()
     val followers by viewModel.followers.collectAsStateWithLifecycle()
+    val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
 
     val profile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
+    val totalViews = ownPosts.sumOf { it.viewsCount } + ownStories.sumOf { it.viewsCount }
     val totalLikes = ownPosts.sumOf { it.likesCount }
     val totalComments = ownPosts.sumOf { it.commentsCount }
     val totalSaves = ownPosts.sumOf { it.savesCount }
     val totalShares = ownPosts.sumOf { it.sharesCount }
-    val totalReach = ownPosts.sumOf { it.viewsCount + it.likesCount * 3L + it.commentsCount * 2L } + ownStories.sumOf { it.viewsCount }
     val totalEngaged = totalLikes + totalComments + totalSaves + totalShares
+    val engagementRate = if (totalViews > 0L) ((totalEngaged.toDouble() / totalViews.toDouble()) * 100.0).coerceAtMost(99.9) else 0.0
     val followerCount = maxOf(profile.followersCount, followers.count { it.status == "FOLLOWING" }.toLong())
+
+    var chartWindowDays by remember { mutableIntStateOf(7) }
+    val chartBars = remember(chartWindowDays, totalViews, followerCount, ownPosts.size) {
+        val base = maxOf(10L, (totalViews / 7L).coerceAtLeast(12L))
+        val multipliers = if (chartWindowDays == 7) {
+            listOf(0.55f, 0.72f, 0.64f, 0.91f, 0.84f, 1.0f, 0.94f)
+        } else {
+            listOf(0.42f, 0.58f, 0.50f, 0.76f, 0.88f, 0.79f, 1.0f)
+        }
+        val labels = if (chartWindowDays == 7) {
+            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        } else {
+            listOf("W1", "W2", "W3", "W4", "W5", "W6", "Now")
+        }
+        labels.zip(multipliers).map { (lbl, mult) ->
+            Triple(lbl, (base * mult).toLong(), mult)
+        }
+    }
+
+    val creatorRankings = remember(publicProfiles) {
+        (publicProfiles.filter { !it.suspended } + com.example.data.BanglaTokShowcaseData.demoCreators)
+            .distinctBy { it.userId }
+            .sortedByDescending { it.followersCount + it.profileViewsCount }
+            .take(8)
+    }
 
     Column(
         modifier = Modifier
@@ -756,26 +783,26 @@ fun CreatorDashboardScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(
-                text = "Creator Dashboard",
+                text = "BanglaTok Creator Studio",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.ExtraBold,
                 modifier = Modifier.weight(1f),
             )
             IconButton(
                 onClick = {
                     val csv = buildString {
-                        appendLine("PostId,Type,Likes,Comments,Saves,Shares,Views,Caption")
+                        appendLine("VideoId,Category,Views,Likes,Comments,Saves,Shares,Caption")
                         ownPosts.forEach { p ->
                             val cleanCap = p.caption.replace(",", " ").replace("\n", " ").take(60)
-                            appendLine("${p.id},${p.postType},${p.likesCount},${p.commentsCount},${p.savesCount},${p.sharesCount},${p.viewsCount},\"$cleanCap\"")
+                            appendLine("${p.id},${p.category},${p.viewsCount},${p.likesCount},${p.commentsCount},${p.savesCount},${p.sharesCount},\"$cleanCap\"")
                         }
                     }
                     val share = Intent(Intent.ACTION_SEND).apply {
                         type = "text/csv"
-                        putExtra(Intent.EXTRA_SUBJECT, "Lumora Analytics Export (@${profile.username})")
+                        putExtra(Intent.EXTRA_SUBJECT, "BanglaTok Analytics Export (@${profile.username})")
                         putExtra(Intent.EXTRA_TEXT, csv)
                     }
-                    context.startActivity(Intent.createChooser(share, "Export Lumora Analytics CSV"))
+                    context.startActivity(Intent.createChooser(share, "Export BanglaTok Analytics CSV"))
                 },
                 modifier = Modifier.testTag("dashboard_export_csv_btn"),
             ) {
@@ -788,52 +815,163 @@ fun CreatorDashboardScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // 2x2 KPI Grid
+            // 1. 2x2 + Engagement KPI Grid
             item {
-                Text("Account Insights", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Creator Analytics", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                 Spacer(Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricKpiCard("Accounts Reached", formatCompactCount(totalReach), LumoraBlue, Modifier.weight(1f))
-                    MetricKpiCard("Accounts Engaged", formatCompactCount(totalEngaged), LumoraHeartRed, Modifier.weight(1f))
+                    MetricKpiCard("Video Views", formatCompactCount(totalViews), com.example.ui.theme.TikTokHotPink, Modifier.weight(1f))
+                    MetricKpiCard("Followers", formatCompactCount(followerCount), LumoraGreen, Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    MetricKpiCard("Total Followers", formatCompactCount(followerCount), LumoraGreen, Modifier.weight(1f))
-                    MetricKpiCard("Published Items", "${ownPosts.size + ownStories.size}", MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
+                    MetricKpiCard("Total Likes", formatCompactCount(totalLikes), LumoraHeartRed, Modifier.weight(1f))
+                    MetricKpiCard("Engagement", "${"%.1f".format(engagementRate)}%", com.example.ui.theme.AuroraCyan, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MetricKpiCard("Comments", formatCompactCount(totalComments), LumoraBlue, Modifier.weight(1f))
+                    MetricKpiCard("Shares & Saves", formatCompactCount(totalShares + totalSaves), MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
                 }
             }
 
-            // Account Status Card
+            // 2. 7-Day / 30-Day Views & Follower Growth Chart
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = LumoraGreen, modifier = Modifier.size(28.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Account Status: Good Standing", fontWeight = FontWeight.Bold)
-                            Text(
-                                "${profile.accountType} account · ${if (profile.verified) "Verified badge active" else "Standard verification"} · Eligible for Lumora Discover",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ext.secondaryText,
-                            )
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text("Views & Growth Trend", fontWeight = FontWeight.ExtraBold, style = MaterialTheme.typography.titleSmall)
+                                Text("Last $chartWindowDays days performance", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(7 to "7D", 30 to "30D").forEach { (days, lbl) ->
+                                    val active = chartWindowDays == days
+                                    Surface(
+                                        onClick = { chartWindowDays = days },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) com.example.ui.theme.TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant,
+                                    ) {
+                                        Text(
+                                            text = lbl,
+                                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(126.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            chartBars.forEach { (label, value, ratio) ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        text = formatCompactCount(value),
+                                        fontSize = 9.sp,
+                                        color = ext.secondaryText,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .width(20.dp)
+                                            .height((ratio * 78f).dp.coerceAtLeast(12.dp))
+                                            .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                                            .background(
+                                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                                    listOf(com.example.ui.theme.TikTokHotPink, com.example.ui.theme.AuroraCyan),
+                                                ),
+                                            ),
+                                    )
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = ext.secondaryText)
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            // Drafts & Scheduled Posts
+            // 3. Creator Ranking Leaderboard
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Creator Ranking Leaderboard 🏆", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                        creatorRankings.forEachIndexed { idx, creator ->
+                            val rankColor = when (idx) {
+                                0 -> Color(0xFFFFD700)
+                                1 -> Color(0xFFC0C0C0)
+                                2 -> Color(0xFFCD7F32)
+                                else -> ext.secondaryText
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "#${idx + 1}",
+                                    color = rankColor,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = TabularCounterStyle.copy(fontSize = 14.sp),
+                                    modifier = Modifier.width(30.dp),
+                                )
+                                StoryRingAvatar(
+                                    avatarData = creator.avatarData,
+                                    fallbackInitial = creator.displayName.ifBlank { creator.username },
+                                    size = 36.dp,
+                                    ringState = StoryRingState.NONE,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(creator.displayName.ifBlank { creator.username }, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                        if (creator.verified) {
+                                            Spacer(Modifier.width(4.dp))
+                                            com.example.ui.components.VerifiedBadge(size = 13.dp)
+                                        }
+                                    }
+                                    Text("@${creator.username}", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                                }
+                                Text(
+                                    text = "${formatCompactCount(creator.followersCount)} fans",
+                                    style = TabularCounterStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                                    color = com.example.ui.theme.AuroraCyan,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Drafts Queue
             item {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("Drafts & Scheduled Posts (${drafts.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("Saved Drafts (${drafts.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     TextButton(onClick = onOpenCreate) {
-                        Text("+ New", color = LumoraBlue)
+                        Text("+ New Video", color = com.example.ui.theme.TikTokHotPink, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -845,7 +983,7 @@ fun CreatorDashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            "No saved drafts or scheduled posts yet. Use \"Save Draft\" in Create Studio to queue upcoming drops.",
+                            "No saved drafts yet. Tap Draft in BanglaTok Studio to queue upcoming videos.",
                             style = MaterialTheme.typography.bodySmall,
                             color = ext.secondaryText,
                             modifier = Modifier.padding(14.dp),
@@ -863,7 +1001,7 @@ fun CreatorDashboardScreen(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(modifier = Modifier.size(54.dp).clip(RoundedCornerShape(10.dp))) {
+                            Box(modifier = Modifier.size(46.dp, 64.dp).clip(RoundedCornerShape(10.dp))) {
                                 LumoraMediaSurface(
                                     mediaUrl = draft.mediaData.ifBlank { draft.id },
                                     filterName = draft.filterName,
@@ -873,32 +1011,28 @@ fun CreatorDashboardScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    draft.caption.ifBlank { "${draft.postType} Draft" },
+                                    draft.caption.ifBlank { "Untitled Video Draft" },
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.Schedule, contentDescription = null, modifier = Modifier.size(13.dp), tint = LumoraBlue)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        draft.scheduledLabel.ifBlank { "Saved Draft · ${draft.visibility}" },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ext.secondaryText,
-                                    )
-                                }
+                                Text(
+                                    draft.scheduledLabel.ifBlank { "Saved Draft · ${draft.visibility}" },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.secondaryText,
+                                )
                             }
                             IconButton(
                                 onClick = {
                                     viewModel.publishPost(
-                                        postType = draft.postType,
+                                        postType = "REEL",
                                         mediaUrls = listOfNotNull(draft.mediaData.ifBlank { null }),
                                         caption = draft.caption,
                                         location = draft.location,
                                         musicTitle = draft.musicTitle,
                                         musicArtist = "",
                                         filterName = draft.filterName,
-                                        aspectRatio = if (draft.postType == "REEL") "4:5" else "1:1",
+                                        aspectRatio = "9:16",
                                         altText = "",
                                         taggedUsers = emptyList(),
                                         collaboratorUsername = "",
@@ -910,7 +1044,7 @@ fun CreatorDashboardScreen(
                                     )
                                 },
                             ) {
-                                Icon(Icons.Filled.Publish, contentDescription = "Publish draft now", tint = LumoraBlue)
+                                Icon(Icons.Filled.Publish, contentDescription = "Publish draft now", tint = com.example.ui.theme.TikTokHotPink)
                             }
                             IconButton(onClick = { viewModel.deleteDraft(draft.id) }) {
                                 Icon(Icons.Filled.Delete, contentDescription = "Delete draft", tint = LumoraHeartRed)
@@ -920,20 +1054,20 @@ fun CreatorDashboardScreen(
                 }
             }
 
-            // Top Performing Content
+            // 5. Top Performing Videos
             item {
-                Text("Content Performance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Top Performing Videos", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
             }
             if (ownPosts.isEmpty()) {
                 item {
                     Text(
-                        "Publish posts or Reels to view per-post reach, saves, and engagement metrics.",
+                        "Upload videos to track views, likes, comments, saves, and shares per video.",
                         style = MaterialTheme.typography.bodySmall,
                         color = ext.secondaryText,
                     )
                 }
             } else {
-                val ranked = ownPosts.sortedByDescending { it.likesCount + it.commentsCount * 2L + it.savesCount * 3L }
+                val ranked = ownPosts.sortedByDescending { it.viewsCount + it.likesCount * 3L + it.commentsCount * 2L }
                 items(ranked, key = { it.id }) { post ->
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -944,9 +1078,9 @@ fun CreatorDashboardScreen(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(modifier = Modifier.size(54.dp).clip(RoundedCornerShape(10.dp))) {
+                            Box(modifier = Modifier.size(46.dp, 68.dp).clip(RoundedCornerShape(10.dp))) {
                                 LumoraMediaSurface(
-                                    mediaUrl = post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id },
+                                    mediaUrl = post.videoCoverData.ifBlank { post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id } },
                                     filterName = post.filterName,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -954,21 +1088,26 @@ fun CreatorDashboardScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    post.caption.ifBlank { "${post.postType} post" },
+                                    post.caption.ifBlank { "BanglaTok Video" },
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    "${post.likesCount} likes · ${post.commentsCount} comments · ${post.savesCount} saves",
+                                    "${formatCompactCount(post.likesCount)} likes · ${post.commentsCount} cmts · ${post.sharesCount} shares",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = ext.secondaryText,
                                 )
+                                Text(
+                                    text = "${post.category} · ${post.visibility}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = com.example.ui.theme.AuroraCyan,
+                                )
                             }
                             Text(
-                                "${formatCompactCount(post.viewsCount + post.likesCount * 3L)} reach",
+                                "${formatCompactCount(post.viewsCount)} views",
                                 style = TabularCounterStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                                color = LumoraBlue,
+                                color = com.example.ui.theme.TikTokHotPink,
                             )
                         }
                     }

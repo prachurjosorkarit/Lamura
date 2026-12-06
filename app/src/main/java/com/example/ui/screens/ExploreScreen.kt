@@ -1,19 +1,16 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,18 +21,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesomeMotion
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Place
-import androidx.compose.material.icons.rounded.SlowMotionVideo
-import androidx.compose.material.icons.rounded.Tag
-import androidx.compose.material.icons.rounded.TravelExplore
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,17 +49,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.BanglaTokShowcaseData
 import com.example.data.model.Post
+import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.ui.components.AdminBadge
-import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
@@ -68,60 +71,103 @@ import com.example.ui.components.VerifiedBadge
 import com.example.ui.components.formatCompactCount
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
-import com.example.ui.theme.LumoraBlue
+import com.example.ui.theme.TabularCounterStyle
+import com.example.ui.theme.TikTokHotPink
 import com.example.viewmodel.LumoraViewModel
+import kotlinx.coroutines.delay
 
-enum class SearchTab(val label: String) {
-    TOP("Top"),
-    ACCOUNTS("Accounts"),
-    AUDIO("Audio"),
-    TAGS("Tags"),
-    PLACES("Places"),
-    REELS("Reels"),
+enum class DiscoverSearchTab(val label: String) {
+    VIDEOS("Videos"),
+    CREATORS("Creators"),
+    SOUNDS("Sounds"),
+    HASHTAGS("Hashtags"),
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExploreScreen(
     viewModel: LumoraViewModel,
     initialQuery: String = "",
     onOpenProfile: (String) -> Unit,
-    onOpenReels: () -> Unit,
+    onOpenVideo: (String) -> Unit,
     onOpenChannelsHub: () -> Unit,
 ) {
     val ext = LocalLumoraColors.current
     val feedState by viewModel.feedPostsState.collectAsStateWithLifecycle()
     val profiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
     val settings by viewModel.privateSettings.collectAsStateWithLifecycle()
+    val following by viewModel.following.collectAsStateWithLifecycle()
+    val platformConfig by viewModel.platformConfig.collectAsStateWithLifecycle()
+    val savedAudioTitles by viewModel.savedAudioTitles.collectAsStateWithLifecycle()
 
-    val posts = (feedState as? UiState.Success)?.data.orEmpty()
+    val realPosts = (feedState as? UiState.Success)?.data.orEmpty().filter { it.visibility != "ARCHIVED" && it.visibility != "PRIVATE" }
+    val allVideos = remember(realPosts) {
+        val merged = (realPosts + BanglaTokShowcaseData.demoVideos).distinctBy { it.id }
+        merged.sortedWith(
+            compareByDescending<Post> { it.trendingPinned }
+                .thenByDescending { it.viewsCount + it.likesCount * 3 },
+        )
+    }
+    val allCreators = remember(profiles) {
+        (profiles.filter { !it.suspended } + BanglaTokShowcaseData.demoCreators)
+            .distinctBy { it.userId }
+            .sortedByDescending { it.followersCount }
+    }
+    val followingIds = remember(following) { following.map { it.targetId }.toSet() }
     val recentSearches = settings?.recentSearches.orEmpty()
 
-    var query by remember(initialQuery) { mutableStateOf(initialQuery) }
-    var activeTab by remember { mutableStateOf(SearchTab.TOP) }
+    var rawQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
+    var debouncedQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
+    var activeSearchTab by remember { mutableStateOf(DiscoverSearchTab.VIDEOS) }
     var selectedCategory by remember { mutableStateOf("All") }
-    var peekPost by remember { mutableStateOf<Post?>(null) }
 
-    val categories = listOf("All", "Photography", "Design", "Travel", "Music", "Tech", "Art", "Reels")
-    val trendingTags = remember(posts) {
-        val fromPosts = posts.flatMap { it.hashtags }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-        if (fromPosts.isNotEmpty()) fromPosts.take(10) else listOf("lumora", "aurora", "photography", "design", "reels", "creators")
+    // Debounced search (250ms)
+    LaunchedEffect(rawQuery) {
+        delay(250L)
+        debouncedQuery = rawQuery.trim()
     }
 
-    val filteredPosts = remember(posts, query, selectedCategory) {
-        posts.filter { post ->
-            val matchesQuery = query.isBlank() ||
-                post.caption.contains(query, ignoreCase = true) ||
-                post.authorUsername.contains(query, ignoreCase = true) ||
-                post.location.contains(query, ignoreCase = true) ||
-                post.musicTitle.contains(query, ignoreCase = true) ||
-                post.hashtags.any { it.contains(query.removePrefix("#"), ignoreCase = true) }
-            val matchesCat = when (selectedCategory) {
-                "All" -> true
-                "Reels" -> post.postType == "REEL" || post.postType == "VIDEO"
-                else -> post.caption.contains(selectedCategory, ignoreCase = true) ||
-                    post.hashtags.any { it.equals(selectedCategory, ignoreCase = true) }
+    val categories = remember(platformConfig.managedCategories) {
+        listOf("All") + platformConfig.managedCategories.ifEmpty {
+            listOf("Entertainment", "Music", "Comedy", "Dance", "Vlog", "Food", "Tech", "Sports", "Education", "Gaming")
+        }
+    }
+
+    val trendingHashtags = remember(allVideos) {
+        val counts = allVideos.flatMap { it.hashtags }
+            .map { it.lowercase() }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .map { it.key to it.value }
+        if (counts.isNotEmpty()) counts.take(12)
+        else listOf("banglatok" to 42, "dhaka" to 28, "music" to 19, "comedy" to 15, "foodiebd" to 12)
+    }
+
+    val allSounds = remember(allVideos) {
+        val fromPosts = allVideos
+            .filter { it.musicTitle.isNotBlank() }
+            .groupBy { it.musicTitle }
+            .map { (title, list) ->
+                Triple(title, list.first().musicArtist.ifBlank { list.first().authorUsername }, "${list.size} videos")
             }
+        (fromPosts + BanglaTokShowcaseData.trendingSounds).distinctBy { it.first.lowercase() }
+    }
+
+    val filteredVideos = remember(allVideos, debouncedQuery, selectedCategory) {
+        val q = debouncedQuery.removePrefix("#").removePrefix("@")
+        allVideos.filter { post ->
+            val matchesQuery = q.isBlank() ||
+                post.caption.contains(q, ignoreCase = true) ||
+                post.authorUsername.contains(q, ignoreCase = true) ||
+                post.authorDisplayName.contains(q, ignoreCase = true) ||
+                post.musicTitle.contains(q, ignoreCase = true) ||
+                post.category.contains(q, ignoreCase = true) ||
+                post.hashtags.any { it.contains(q, ignoreCase = true) }
+            val matchesCat = selectedCategory == "All" ||
+                post.category.equals(selectedCategory, ignoreCase = true) ||
+                post.hashtags.any { it.equals(selectedCategory, ignoreCase = true) } ||
+                post.caption.contains(selectedCategory, ignoreCase = true)
             matchesQuery && matchesCat
         }
     }
@@ -132,18 +178,22 @@ fun ExploreScreen(
             .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding(),
     ) {
-        // Original Liquid Glass Prism Search Capsule
+        // 1. Top Discover Header & Debounced Search Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LiquidGlassSurface(
-                shape = RoundedCornerShape(24.dp),
+            LumoraLogoMark(size = 32.dp)
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp),
+                    .height(44.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -151,464 +201,694 @@ fun ExploreScreen(
                         .fillMaxSize()
                         .padding(horizontal = 14.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.TravelExplore,
-                        contentDescription = null,
-                        tint = AuroraCyan,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = ext.secondaryText, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
                     Box(modifier = Modifier.weight(1f)) {
-                        if (query.isEmpty()) {
-                            Text("Explore Prism — creators, motion, tags...", style = MaterialTheme.typography.bodyMedium, color = ext.secondaryText)
+                        if (rawQuery.isEmpty()) {
+                            Text(
+                                text = "Search videos, creators, sounds, #tags…",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ext.secondaryText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                         BasicTextField(
-                            value = query,
-                            onValueChange = { query = it },
+                            value = rawQuery,
+                            onValueChange = { rawQuery = it },
                             singleLine = true,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onBackground),
-                            cursorBrush = SolidColor(AuroraCyan),
-                            modifier = Modifier.fillMaxWidth().testTag("explore_search_input"),
+                            cursorBrush = SolidColor(TikTokHotPink),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("explore_search_input"),
                         )
                     }
-                    if (query.isNotBlank()) {
+                    if (rawQuery.isNotBlank()) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = Icons.Filled.Close,
                             contentDescription = "Clear search",
                             tint = ext.secondaryText,
                             modifier = Modifier
                                 .size(18.dp)
-                                .clickable { query = "" },
+                                .clickable { rawQuery = "" },
                         )
                     }
                 }
             }
-            if (query.isNotBlank()) {
-                Spacer(Modifier.width(8.dp))
+            if (rawQuery.isNotBlank()) {
                 Text(
                     text = "Cancel",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = AuroraCyan,
-                    modifier = Modifier.clickable { query = "" }.padding(horizontal = 4.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = TikTokHotPink,
+                    modifier = Modifier
+                        .clickable { rawQuery = "" }
+                        .padding(vertical = 6.dp),
                 )
             }
         }
 
-        // Category & Trending Chips
-        if (query.isBlank()) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(categories) { cat ->
-                    FilterChip(
-                        selected = selectedCategory == cat,
-                        onClick = { selectedCategory = cat },
-                        label = { Text(cat) },
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = false,
-                        onClick = onOpenChannelsHub,
-                        label = { Text("Channels & Events") },
-                    )
-                }
-            }
-
-            if (recentSearches.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Recent", style = MaterialTheme.typography.labelMedium, color = ext.secondaryText, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { viewModel.clearRecentSearches() }) {
-                        Text("Clear all", color = LumoraBlue, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(recentSearches) { recent ->
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.clickable { query = recent },
-                        ) {
-                            Text(recent, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-            }
-
-            // Explore 3-Column Alternating Featured Grid
+        if (debouncedQuery.isBlank()) {
+            // ==================== DISCOVER HOME (PRE-SEARCH) ====================
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 108.dp),
+                contentPadding = PaddingValues(bottom = 104.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // Trending Hashtags row
-                item(key = "trending_tags") {
+                // 1. Promo Banner Carousel (Admin-Controlled Live Banner + Curated BanglaTok Challenge Banner)
+                item(key = "promo_banners") {
+                    val banners = buildList {
+                        if (platformConfig.broadcastBannerEnabled && platformConfig.broadcastBannerText.isNotBlank()) {
+                            add(
+                                Triple(
+                                    platformConfig.broadcastBannerText,
+                                    platformConfig.bannerActionTag.ifBlank { "#BanglaTok" },
+                                    listOf(TikTokHotPink, Color(0xFF0066FF)),
+                                ),
+                            )
+                        }
+                        add(Triple("BanglaTok Creator Challenge 🎬 Win Verified Badge!", "#BanglaTok", listOf(Color(0xFF0066FF), AuroraCyan)))
+                        add(Triple("Trending Acoustic & Lo-Fi Sounds in Dhaka 🎵", "#DhakaMusic", listOf(Color(0xFF7B2CBF), TikTokHotPink)))
+                    }
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(trendingTags) { tag ->
-                            Surface(
-                                color = LumoraBlue.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.clickable {
-                                    query = "#$tag"
-                                    viewModel.recordRecentSearch("#$tag")
-                                },
+                        items(banners) { (title, actionTag, gradient) ->
+                            Box(
+                                modifier = Modifier
+                                    .width(308.dp)
+                                    .height(112.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Brush.linearGradient(gradient))
+                                    .clickable {
+                                        rawQuery = actionTag
+                                        viewModel.recordRecentSearch(actionTag)
+                                    }
+                                    .padding(16.dp),
                             ) {
-                                Text("#$tag", color = LumoraBlue, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                Column(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Filled.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("FEATURED", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                                    }
+                                    Text(
+                                        text = title,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "Explore $actionTag →",
+                                        color = Color.White.copy(alpha = 0.9f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                if (filteredPosts.isEmpty()) {
-                    item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) {
-                            Text("No Explore posts match this filter yet.", color = ext.secondaryText)
-                        }
-                    }
-                } else {
-                    val blocks = filteredPosts.chunked(5)
-                    items(blocks.size) { blockIdx ->
-                        val block = blocks[blockIdx]
-                        if (block.size == 5) {
-                            val tallOnRight = blockIdx % 2 == 0
+                // Recent Searches
+                if (recentSearches.isNotEmpty()) {
+                    item(key = "recent_searches") {
+                        Column {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(IntrinsicSize.Min)
-                                    .padding(horizontal = 10.dp)
-                                    .padding(bottom = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    .padding(horizontal = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (!tallOnRight) {
-                                    ExploreMosaicTile(
-                                        post = block[0],
-                                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                                        onClick = {
-                                            if (block[0].postType == "REEL") onOpenReels() else peekPost = block[0]
-                                        },
-                                        onLongClick = { peekPost = block[0] },
-                                    )
-                                }
-                                Column(
-                                    modifier = Modifier.weight(2f),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    val small = if (tallOnRight) block.take(4) else block.drop(1)
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        ExploreMosaicTile(
-                                            post = small[0],
-                                            modifier = Modifier.weight(1f).aspectRatio(1f),
-                                            onClick = { if (small[0].postType == "REEL") onOpenReels() else peekPost = small[0] },
-                                            onLongClick = { peekPost = small[0] },
-                                        )
-                                        ExploreMosaicTile(
-                                            post = small[1],
-                                            modifier = Modifier.weight(1f).aspectRatio(1f),
-                                            onClick = { if (small[1].postType == "REEL") onOpenReels() else peekPost = small[1] },
-                                            onLongClick = { peekPost = small[1] },
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    ) {
-                                        ExploreMosaicTile(
-                                            post = small[2],
-                                            modifier = Modifier.weight(1f).aspectRatio(1f),
-                                            onClick = { if (small[2].postType == "REEL") onOpenReels() else peekPost = small[2] },
-                                            onLongClick = { peekPost = small[2] },
-                                        )
-                                        ExploreMosaicTile(
-                                            post = small[3],
-                                            modifier = Modifier.weight(1f).aspectRatio(1f),
-                                            onClick = { if (small[3].postType == "REEL") onOpenReels() else peekPost = small[3] },
-                                            onLongClick = { peekPost = small[3] },
-                                        )
-                                    }
-                                }
-                                if (tallOnRight) {
-                                    ExploreMosaicTile(
-                                        post = block[4],
-                                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                                        onClick = {
-                                            if (block[4].postType == "REEL") onOpenReels() else peekPost = block[4]
-                                        },
-                                        onLongClick = { peekPost = block[4] },
-                                    )
+                                Text("Recent Searches", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { viewModel.clearRecentSearches() }) {
+                                    Text("Clear", color = TikTokHotPink, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
-                        } else {
-                            block.chunked(3).forEach { rowPosts ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp)
-                                        .padding(bottom = 6.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    rowPosts.forEach { post ->
-                                        ExploreMosaicTile(
-                                            post = post,
-                                            modifier = Modifier.weight(1f).aspectRatio(1f),
-                                            onClick = { if (post.postType == "REEL") onOpenReels() else peekPost = post },
-                                            onLongClick = { peekPost = post },
-                                        )
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(recentSearches) { item ->
+                                    Surface(
+                                        onClick = { rawQuery = item },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    ) {
+                                        Text(item, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                                     }
-                                    repeat(3 - rowPosts.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // 2. Trending Hashtags Row
+                item(key = "trending_hashtags") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Filled.LocalFireDepartment, contentDescription = null, tint = TikTokHotPink, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Trending Hashtags", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                        }
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(trendingHashtags) { (tag, count) ->
+                                Surface(
+                                    onClick = {
+                                        rawQuery = "#$tag"
+                                        viewModel.recordRecentSearch("#$tag")
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = TikTokHotPink.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, TikTokHotPink.copy(alpha = 0.3f)),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text("#$tag", color = TikTokHotPink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("${count}x", color = ext.secondaryText, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. Popular Creators Row with Follow Buttons
+                item(key = "popular_creators") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Popular Creators", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                text = "Channels →",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = AuroraCyan,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable(onClick = onOpenChannelsHub),
+                            )
+                        }
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            items(allCreators.take(10), key = { it.userId }) { creator ->
+                                val isFollowing = creator.userId in followingIds
+                                val isSelf = creator.userId == viewModel.currentUserId
+                                Surface(
+                                    onClick = { onOpenProfile(creator.userId) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+                                    modifier = Modifier.width(138.dp),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        StoryRingAvatar(
+                                            avatarData = creator.avatarData,
+                                            fallbackInitial = creator.displayName.ifBlank { creator.username },
+                                            size = 54.dp,
+                                            ringState = if (creator.verified) StoryRingState.UNSEEN else StoryRingState.NONE,
+                                            showOnlineDot = creator.onlineStatus,
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = creator.displayName.ifBlank { creator.username },
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            if (creator.verified) {
+                                                Spacer(Modifier.width(3.dp))
+                                                VerifiedBadge(size = 13.dp)
+                                            }
+                                        }
+                                        Text(
+                                            text = "${formatCompactCount(creator.followersCount)} followers",
+                                            style = TabularCounterStyle.copy(fontSize = 11.sp),
+                                            color = ext.secondaryText,
+                                            maxLines = 1,
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                        if (!isSelf) {
+                                            Button(
+                                                onClick = {
+                                                    if (BanglaTokShowcaseData.isDemoId(creator.userId)) {
+                                                        viewModel.showToast("Following @${creator.username}")
+                                                    } else {
+                                                        viewModel.toggleFollow(creator)
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                                colors = ButtonDefaults.buttonColors(
+                                                    containerColor = if (isFollowing) MaterialTheme.colorScheme.surfaceVariant else TikTokHotPink,
+                                                    contentColor = if (isFollowing) MaterialTheme.colorScheme.onSurface else Color.White,
+                                                ),
+                                                shape = RoundedCornerShape(999.dp),
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(32.dp),
+                                            ) {
+                                                Text(
+                                                    text = if (isFollowing) "Following" else "Follow",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 4. Admin-Managed Category Chips
+                item(key = "categories_row") {
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(categories) { cat ->
+                            val active = selectedCategory == cat
+                            Surface(
+                                onClick = { selectedCategory = cat },
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (active) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                border = BorderStroke(1.dp, if (active) TikTokHotPink else Color.Transparent),
+                            ) {
+                                Text(
+                                    text = cat,
+                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 5. Trending 9:16 Video Grid (2 columns, rounded corners, view counts, 🔥 TRENDING badge)
+                item(key = "trending_header") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (selectedCategory == "All") "Trending Videos" else "$selectedCategory Videos",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = "${filteredVideos.size} clips",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.secondaryText,
+                        )
+                    }
+                }
+
+                if (filteredVideos.isEmpty()) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(36.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("No videos in $selectedCategory yet.", color = ext.secondaryText)
+                        }
+                    }
+                } else {
+                    val rows = filteredVideos.chunked(2)
+                    items(rows.size) { rowIndex ->
+                        val rowItems = rows[rowIndex]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            rowItems.forEach { post ->
+                                DiscoverVideoCard916(
+                                    post = post,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onOpenVideo(post.id) },
+                                )
+                            }
+                            if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
             }
         } else {
-            // Active Search Tabs: Top | Accounts | Audio | Tags | Places | Reels
+            // ==================== ACTIVE DEBOUNCED SEARCH RESULTS ====================
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(SearchTab.entries) { tab ->
-                    FilterChip(
-                        selected = activeTab == tab,
+                items(DiscoverSearchTab.entries) { tab ->
+                    val active = activeSearchTab == tab
+                    Surface(
                         onClick = {
-                            activeTab = tab
-                            viewModel.recordRecentSearch(query)
+                            activeSearchTab = tab
+                            viewModel.recordRecentSearch(debouncedQuery)
                         },
-                        label = { Text(tab.label) },
-                    )
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (active) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    ) {
+                        Text(
+                            text = tab.label,
+                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        )
+                    }
                 }
             }
             HorizontalDivider(color = ext.hairlineBorder)
 
+            val qClean = debouncedQuery.removePrefix("#").removePrefix("@")
+
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 108.dp),
+                contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                when (activeTab) {
-                    SearchTab.ACCOUNTS, SearchTab.TOP -> {
-                        val matchedAccounts = profiles.filter {
-                            it.username.contains(query.removePrefix("@"), ignoreCase = true) ||
-                                it.displayName.contains(query, ignoreCase = true)
-                        }
-                        items(matchedAccounts, key = { it.userId }) { profile ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        viewModel.recordRecentSearch(profile.username)
-                                        onOpenProfile(profile.userId)
-                                    },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                StoryRingAvatar(
-                                    avatarData = profile.avatarData,
-                                    fallbackInitial = profile.username,
-                                    size = 46.dp,
-                                    ringState = StoryRingState.NONE,
-                                    showOnlineDot = profile.onlineStatus,
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(profile.username, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        if (profile.verified) {
-                                            Spacer(Modifier.width(4.dp))
-                                            VerifiedBadge(size = 14.dp)
-                                        }
-                                        if (viewModel.isKnownAdmin(profile.userId)) {
-                                            Spacer(Modifier.width(4.dp))
-                                            AdminBadge(size = 15.dp)
-                                        }
+                when (activeSearchTab) {
+                    DiscoverSearchTab.VIDEOS -> {
+                        if (filteredVideos.isEmpty()) {
+                            item { Text("No videos matched \"$debouncedQuery\"", color = ext.secondaryText) }
+                        } else {
+                            val rows = filteredVideos.chunked(2)
+                            items(rows.size) { rowIndex ->
+                                val rowItems = rows[rowIndex]
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    rowItems.forEach { post ->
+                                        DiscoverVideoCard916(
+                                            post = post,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                viewModel.recordRecentSearch(debouncedQuery)
+                                                onOpenVideo(post.id)
+                                            },
+                                        )
                                     }
-                                    Text(
-                                        "${profile.displayName} · ${formatCompactCount(profile.followersCount)} followers",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = ext.secondaryText,
-                                    )
+                                    if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
-                        if (activeTab == SearchTab.TOP) {
-                            items(filteredPosts.take(10), key = { "post_${it.id}" }) { post ->
+                    }
+
+                    DiscoverSearchTab.CREATORS -> {
+                        val matched = allCreators.filter {
+                            it.username.contains(qClean, ignoreCase = true) ||
+                                it.displayName.contains(qClean, ignoreCase = true) ||
+                                it.bio.contains(qClean, ignoreCase = true)
+                        }
+                        if (matched.isEmpty()) {
+                            item { Text("No creators matched \"$debouncedQuery\"", color = ext.secondaryText) }
+                        } else {
+                            items(matched, key = { it.userId }) { profile ->
+                                val isFollowing = profile.userId in followingIds
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().clickable { peekPost = post },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.recordRecentSearch(profile.username)
+                                            onOpenProfile(profile.userId)
+                                        },
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))) {
-                                        LumoraMediaSurface(post.mediaUrls.firstOrNull().orEmpty(), post.filterName, modifier = Modifier.fillMaxSize())
+                                    StoryRingAvatar(
+                                        avatarData = profile.avatarData,
+                                        fallbackInitial = profile.username,
+                                        size = 48.dp,
+                                        ringState = StoryRingState.NONE,
+                                        showOnlineDot = profile.onlineStatus,
+                                    )
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(profile.displayName.ifBlank { profile.username }, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            if (profile.verified) {
+                                                Spacer(Modifier.width(4.dp))
+                                                VerifiedBadge(size = 14.dp)
+                                            }
+                                            if (viewModel.isKnownAdmin(profile.userId)) {
+                                                Spacer(Modifier.width(4.dp))
+                                                AdminBadge(size = 14.dp)
+                                            }
+                                        }
+                                        Text(
+                                            "@${profile.username} · ${formatCompactCount(profile.followersCount)} followers",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ext.secondaryText,
+                                        )
+                                    }
+                                    if (profile.userId != viewModel.currentUserId) {
+                                        Button(
+                                            onClick = {
+                                                if (BanglaTokShowcaseData.isDemoId(profile.userId)) {
+                                                    viewModel.showToast("Following @${profile.username}")
+                                                } else {
+                                                    viewModel.toggleFollow(profile)
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (isFollowing) MaterialTheme.colorScheme.surfaceVariant else TikTokHotPink,
+                                                contentColor = if (isFollowing) MaterialTheme.colorScheme.onSurface else Color.White,
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                                            modifier = Modifier.height(34.dp),
+                                        ) {
+                                            Text(if (isFollowing) "Following" else "Follow", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    DiscoverSearchTab.SOUNDS -> {
+                        val matchedSounds = allSounds.filter { (title, artist, _) ->
+                            title.contains(qClean, ignoreCase = true) || artist.contains(qClean, ignoreCase = true)
+                        }
+                        if (matchedSounds.isEmpty()) {
+                            item { Text("No sounds matched \"$debouncedQuery\"", color = ext.secondaryText) }
+                        } else {
+                            items(matchedSounds) { (title, artist, usage) ->
+                                val saved = title in savedAudioTitles
+                                Surface(
+                                    onClick = { viewModel.toggleSavedAudio(title) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(Brush.linearGradient(listOf(TikTokHotPink, AuroraCyan))),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White)
+                                        }
+                                        Spacer(Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                            Text("$artist · $usage", style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
+                                        }
+                                        Text(
+                                            text = if (saved) "Saved" else "Save",
+                                            color = if (saved) AuroraCyan else TikTokHotPink,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    DiscoverSearchTab.HASHTAGS -> {
+                        val matchedTags = trendingHashtags.filter { it.first.contains(qClean, ignoreCase = true) }
+                        if (matchedTags.isEmpty()) {
+                            item { Text("No hashtags matched \"$debouncedQuery\"", color = ext.secondaryText) }
+                        } else {
+                            items(matchedTags) { (tag, count) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            rawQuery = "#$tag"
+                                            activeSearchTab = DiscoverSearchTab.VIDEOS
+                                        }
+                                        .padding(vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(TikTokHotPink.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(Icons.Filled.Tag, contentDescription = null, tint = TikTokHotPink, modifier = Modifier.size(20.dp))
                                     }
                                     Spacer(Modifier.width(12.dp))
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("@${post.authorUsername}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                        Text(post.caption, style = MaterialTheme.typography.bodySmall, color = ext.secondaryText, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Text("#$tag", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        Text("$count trending videos", style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
                                     }
                                 }
                             }
                         }
                     }
-                    SearchTab.AUDIO -> {
-                        val audioTracks = filteredPosts.filter { it.musicTitle.isNotBlank() }.distinctBy { it.musicTitle }
-                        items(audioTracks) { post ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable { viewModel.toggleSavedAudio(post.musicTitle) },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = AuroraCyan)
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(post.musicTitle, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(post.musicArtist.ifBlank { post.authorUsername }, style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
-                                }
-                                Text("Save", color = LumoraBlue, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                    SearchTab.TAGS -> {
-                        val tags = trendingTags.filter { it.contains(query.removePrefix("#"), ignoreCase = true) }
-                        items(tags) { tag ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable { query = "#$tag" },
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Rounded.Tag, contentDescription = null, tint = AuroraCyan)
-                                Spacer(Modifier.width(12.dp))
-                                Text("#$tag", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                    SearchTab.PLACES -> {
-                        val places = filteredPosts.map { it.location }.filter { it.isNotBlank() }.distinct()
-                        items(places) { place ->
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Icon(Icons.Rounded.Place, contentDescription = null, tint = AuroraCyan)
-                                Spacer(Modifier.width(12.dp))
-                                Text(place, style = MaterialTheme.typography.titleSmall)
-                            }
-                        }
-                    }
-                    SearchTab.REELS -> {
-                        val reels = filteredPosts.filter { it.postType == "REEL" || it.postType == "VIDEO" }
-                        items(reels, key = { it.id }) { reel ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenReels),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(Modifier.size(56.dp, 80.dp).clip(RoundedCornerShape(8.dp))) {
-                                    LumoraMediaSurface(reel.mediaUrls.firstOrNull().orEmpty(), reel.filterName, modifier = Modifier.fillMaxSize())
-                                }
-                                Spacer(Modifier.width(12.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("@${reel.authorUsername}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                    Text(reel.caption, style = MaterialTheme.typography.bodySmall, color = ext.secondaryText, maxLines = 2)
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
     }
-
-    // Quick Peek Preview Dialog
-    peekPost?.let { post ->
-        AlertDialog(
-            onDismissRequest = { peekPost = null },
-            title = { Text("@${post.authorUsername}") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))) {
-                        LumoraMediaSurface(post.mediaUrls.firstOrNull().orEmpty(), post.filterName, modifier = Modifier.fillMaxSize())
-                    }
-                    if (post.caption.isNotBlank()) Text(post.caption, style = MaterialTheme.typography.bodyMedium)
-                    Text("${formatCompactCount(post.likesCount)} likes · ${formatCompactCount(post.commentsCount)} comments", style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.toggleLike(post)
-                    peekPost = null
-                }) { Text("Like") }
-            },
-            dismissButton = {
-                TextButton(onClick = {
-                    onOpenProfile(post.authorId)
-                    peekPost = null
-                }) { Text("View Profile") }
-            },
-        )
-    }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ExploreMosaicTile(
+private fun DiscoverVideoCard916(
     post: Post,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
 ) {
     Box(
         modifier = modifier
+            .aspectRatio(9f / 16f)
             .clip(RoundedCornerShape(16.dp))
-            .border(0.7.dp, LocalLumoraColors.current.hairlineBorder, RoundedCornerShape(16.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
-            ),
+            .background(Color(0xFF10131C))
+            .border(1.dp, Color.White.copy(alpha = 0.1f), RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
     ) {
         LumoraMediaSurface(
-            mediaUrl = post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id },
+            mediaUrl = post.videoCoverData.ifBlank { post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id } },
             filterName = post.filterName,
             modifier = Modifier.fillMaxSize(),
         )
-        if (post.postType == "REEL" || post.postType == "VIDEO") {
-            Box(
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.25f), Color.Transparent, Color.Black.copy(alpha = 0.82f)),
+                    ),
+                ),
+        )
+
+        if (post.trendingPinned) {
+            Surface(
+                color = TikTokHotPink,
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(4.dp),
+                    .align(Alignment.TopStart)
+                    .padding(8.dp),
             ) {
-                Icon(
-                    Icons.Rounded.SlowMotionVideo,
-                    contentDescription = "Motion Video",
-                    tint = AuroraCyan,
-                    modifier = Modifier.size(15.dp),
+                Text(
+                    text = "🔥 TRENDING",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }
-        } else if (post.mediaUrls.size > 1) {
-            Box(
+        } else if (post.category.isNotBlank()) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.58f),
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(4.dp),
+                    .align(Alignment.TopStart)
+                    .padding(8.dp),
             ) {
-                Icon(
-                    Icons.Rounded.AutoAwesomeMotion,
-                    contentDescription = "Carousel",
-                    tint = Color.White,
-                    modifier = Modifier.size(15.dp),
+                Text(
+                    text = post.category,
+                    color = AuroraCyan,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = post.caption.ifBlank { "@${post.authorUsername}" },
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "@${post.authorUsername}",
+                    color = Color.White.copy(alpha = 0.78f),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = formatCompactCount(post.viewsCount),
+                        color = Color.White,
+                        style = TabularCounterStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
             }
         }
     }
 }
-

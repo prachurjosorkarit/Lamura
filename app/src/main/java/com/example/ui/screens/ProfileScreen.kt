@@ -133,6 +133,9 @@ import com.example.ui.components.CreatorBadge
 import com.example.ui.components.CreatorBadgesStrip
 import com.example.ui.components.HolographicProfileQrDialog
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.LumoraDualToneIcon
+import com.example.ui.components.LumoraIconType
+import com.example.ui.components.LumoraJewelVerifiedBadge
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.ManageBioLinksDialog
@@ -168,10 +171,11 @@ import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 private enum class ProfileTab(val label: String) {
-    POSTS("Posts"),
-    REELS("Reels"),
+    VIDEOS("Videos"),
+    REPOSTS("Reposts"),
     SAVED("Saved"),
-    TAGGED("Tagged"),
+    LIKED("Liked"),
+    PRIVATE("Private"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -184,6 +188,7 @@ fun ProfileScreen(
     onOpenProfile: (String) -> Unit,
     onOpenChat: (String) -> Unit,
     onOpenCreate: () -> Unit,
+    onOpenVideo: (String) -> Unit = {},
     onOpenStories: (List<StoryItem>, Int) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenDashboard: () -> Unit,
@@ -222,28 +227,39 @@ fun ProfileScreen(
             (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
         } else {
             publicProfiles.firstOrNull { it.userId == resolvedUid }
+                ?: com.example.data.BanglaTokShowcaseData.demoCreators.firstOrNull { it.userId == resolvedUid }
                 ?: PublicProfile(
                     id = resolvedUid,
                     userId = resolvedUid,
-                    username = "lumora_user",
-                    displayName = "Lumora Member",
+                    username = "banglatok_user",
+                    displayName = "BanglaTok Creator",
                 )
         }
     }
 
     val allPublicPosts = (feedState as? UiState.Success)?.data.orEmpty()
+    val mergedAllPosts = remember(allPublicPosts, ownPosts) {
+        (allPublicPosts + ownPosts + com.example.data.BanglaTokShowcaseData.demoVideos).distinctBy { it.id }
+    }
     val userPosts = remember(isOwner, ownPosts, allPublicPosts, resolvedUid) {
-        val raw = if (isOwner) ownPosts else allPublicPosts.filter { it.authorId == resolvedUid }
+        val raw = if (isOwner) ownPosts.filter { it.visibility != "ARCHIVED" && it.visibility != "PRIVATE" }
+        else (allPublicPosts + com.example.data.BanglaTokShowcaseData.demoVideos)
+            .distinctBy { it.id }
+            .filter { it.authorId == resolvedUid && it.visibility != "ARCHIVED" }
         raw.sortedWith(compareByDescending<Post> { it.pinned }.thenByDescending { it.createdAt?.seconds ?: 0L })
     }
-    val userReels = remember(userPosts) { userPosts.filter { it.postType == "REEL" } }
-    val taggedPosts = remember(allPublicPosts, profile.username) {
-        if (profile.username.isBlank()) emptyList()
-        else allPublicPosts.filter { post ->
-            post.taggedUsers.any { it.equals(profile.username, ignoreCase = true) } ||
-                post.caption.contains("@${profile.username}", ignoreCase = true) ||
-                post.collaboratorUsername.equals(profile.username, ignoreCase = true)
-        }
+    val userPrivatePosts = remember(isOwner, ownPosts) {
+        if (!isOwner) emptyList()
+        else ownPosts.filter { it.visibility == "PRIVATE" || it.visibility == "ARCHIVED" }
+    }
+    val userReposts = remember(userPosts) {
+        userPosts.filter { it.postType == "REPOST" || it.repostOfPostId.isNotBlank() }
+    }
+    val likedPosts = remember(mergedAllPosts, likedPostIds) {
+        mergedAllPosts.filter { it.id in likedPostIds }
+    }
+    val totalLikesReceived = remember(userPosts) {
+        userPosts.sumOf { it.likesCount }
     }
 
     val userStories = remember(isOwner, ownStories, publicStories, resolvedUid) {
@@ -260,13 +276,14 @@ fun ProfileScreen(
     val isRequestedTarget = remember(following, resolvedUid) {
         following.any { it.targetId == resolvedUid && it.status == "REQUESTED" }
     }
+    val isPrivateLockedForVisitor = !isOwner && profile.privateAccount && !isFollowingTarget
     val isCloseFriend = privateSettings?.closeFriendIds?.contains(resolvedUid) == true
     val isFavorite = privateSettings?.favoriteIds?.contains(resolvedUid) == true
     val isMuted = privateSettings?.mutedIds?.contains(resolvedUid) == true
     val isRestricted = privateSettings?.restrictedIds?.contains(resolvedUid) == true
     val isBlocked = privateSettings?.blockedIds?.contains(resolvedUid) == true
 
-    var selectedTab by remember { mutableStateOf(ProfileTab.POSTS) }
+    var selectedTab by remember { mutableStateOf(ProfileTab.VIDEOS) }
     var selectedCollectionIdx by remember { mutableIntStateOf(0) }
     var showEditProfile by remember { mutableStateOf(false) }
     var showShareQr by remember { mutableStateOf(false) }
@@ -319,24 +336,29 @@ fun ProfileScreen(
     val headerOverCover = headerBackdropAlpha < 0.45f
     val headerContentColor = if (headerOverCover) Color.White else MaterialTheme.colorScheme.onBackground
 
-    val availableTabs = if (isOwner) ProfileTab.entries else listOf(ProfileTab.POSTS, ProfileTab.REELS, ProfileTab.TAGGED)
+    val availableTabs = if (isOwner) {
+        ProfileTab.entries
+    } else {
+        listOf(ProfileTab.VIDEOS, ProfileTab.REPOSTS, ProfileTab.LIKED)
+    }
 
     val displayedGridPosts = remember(
         selectedTab,
         userPosts,
-        userReels,
-        taggedPosts,
+        userReposts,
+        likedPosts,
+        userPrivatePosts,
         savedCollections,
         selectedCollectionIdx,
-        allPublicPosts,
-        ownPosts,
+        mergedAllPosts,
     ) {
         when (selectedTab) {
-            ProfileTab.POSTS -> userPosts
-            ProfileTab.REELS -> userReels
-            ProfileTab.TAGGED -> taggedPosts
+            ProfileTab.VIDEOS -> userPosts
+            ProfileTab.REPOSTS -> userReposts
+            ProfileTab.LIKED -> likedPosts
+            ProfileTab.PRIVATE -> userPrivatePosts
             ProfileTab.SAVED -> {
-                val postMap = (allPublicPosts + ownPosts).associateBy { it.id }
+                val postMap = mergedAllPosts.associateBy { it.id }
                 val activeIds = if (savedCollections.isEmpty()) {
                     emptyList()
                 } else {
@@ -444,7 +466,7 @@ fun ProfileScreen(
 
                                 Spacer(Modifier.width(12.dp))
 
-                                // Frosted Glass Stat Tiles
+                                // TikTok-Style Stat Tiles: Following | Followers | Likes
                                 Row(
                                     modifier = Modifier.weight(1f),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -456,9 +478,9 @@ fun ProfileScreen(
                                     ) {
                                         Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                             ProfileStatCounter(
-                                                count = maxOf(profile.postsCount, userPosts.size.toLong()),
-                                                label = "Posts",
-                                                onClick = { selectedTab = ProfileTab.POSTS },
+                                                count = if (isOwner) maxOf(profile.followingCount, following.count { it.status == "FOLLOWING" }.toLong()) else profile.followingCount,
+                                                label = "Following",
+                                                onClick = { showFollowListMode = "FOLLOWING" },
                                             )
                                         }
                                     }
@@ -482,9 +504,9 @@ fun ProfileScreen(
                                     ) {
                                         Box(modifier = Modifier.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
                                             ProfileStatCounter(
-                                                count = if (isOwner) maxOf(profile.followingCount, following.count { it.status == "FOLLOWING" }.toLong()) else profile.followingCount,
-                                                label = "Following",
-                                                onClick = { showFollowListMode = "FOLLOWING" },
+                                                count = totalLikesReceived,
+                                                label = "Likes",
+                                                onClick = { selectedTab = ProfileTab.VIDEOS },
                                             )
                                         }
                                     }
@@ -507,7 +529,7 @@ fun ProfileScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (profile.verified) {
-                                    VerifiedBadge(size = 16.dp)
+                                    LumoraJewelVerifiedBadge(size = 18.dp, shimmer = true)
                                 }
                                 if (isProfileAdmin) {
                                     AdminCrownPill(label = if (isOwner) "ADMIN" else "STAFF")
@@ -899,38 +921,78 @@ fun ProfileScreen(
                 }
             }
 
-            // Profile Grid Tabs with Theme-Tinted Liquid Glass Pill
+            // Profile Grid Tabs with Theme-Tinted Liquid Glass Pill + Reposts Tab
             item {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
                     LiquidGlassSurface(
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
                     ) {
                         Row(modifier = Modifier.fillMaxSize().padding(4.dp)) {
                             availableTabs.forEach { tab ->
                                 val selected = selectedTab == tab
-                                val icon = when (tab) {
-                                    ProfileTab.POSTS -> Icons.Rounded.AutoAwesomeMosaic
-                                    ProfileTab.REELS -> Icons.Rounded.SlowMotionVideo
-                                    ProfileTab.SAVED -> Icons.Rounded.Bookmarks
-                                    ProfileTab.TAGGED -> Icons.Rounded.AlternateEmail
-                                }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxSize()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(15.dp))
                                         .background(if (selected) profileTheme.secondary.copy(alpha = 0.24f) else Color.Transparent)
                                         .testTag("profile_tab_${tab.name.lowercase()}")
                                         .clickable { selectedTab = tab },
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    Icon(
-                                        imageVector = icon,
-                                        contentDescription = tab.label,
-                                        tint = if (selected) profileTheme.primary else ext.secondaryText,
-                                        modifier = Modifier.size(22.dp),
-                                    )
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        when (tab) {
+                                            ProfileTab.VIDEOS -> LumoraDualToneIcon(
+                                                type = LumoraIconType.REELS,
+                                                contentDescription = tab.label,
+                                                size = 20.dp,
+                                                selected = selected,
+                                                activeTint = com.example.ui.theme.TikTokHotPink,
+                                                inactiveTint = ext.secondaryText,
+                                            )
+                                            ProfileTab.REPOSTS -> LumoraDualToneIcon(
+                                                type = LumoraIconType.REPOST,
+                                                contentDescription = tab.label,
+                                                size = 20.dp,
+                                                selected = selected,
+                                                activeTint = com.example.ui.theme.TikTokHotPink,
+                                                inactiveTint = ext.secondaryText,
+                                            )
+                                            ProfileTab.SAVED -> LumoraDualToneIcon(
+                                                type = LumoraIconType.BOOKMARK,
+                                                contentDescription = tab.label,
+                                                size = 20.dp,
+                                                selected = selected,
+                                                activeTint = com.example.ui.theme.TikTokHotPink,
+                                                inactiveTint = ext.secondaryText,
+                                            )
+                                            ProfileTab.LIKED -> Icon(
+                                                imageVector = Icons.Filled.Favorite,
+                                                contentDescription = tab.label,
+                                                tint = if (selected) com.example.ui.theme.TikTokHotPink else ext.secondaryText,
+                                                modifier = Modifier.size(19.dp),
+                                            )
+                                            ProfileTab.PRIVATE -> Icon(
+                                                imageVector = Icons.Filled.Lock,
+                                                contentDescription = tab.label,
+                                                tint = if (selected) com.example.ui.theme.TikTokHotPink else ext.secondaryText,
+                                                modifier = Modifier.size(19.dp),
+                                            )
+                                        }
+                                        Text(
+                                            text = tab.label,
+                                            fontSize = 9.sp,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) com.example.ui.theme.TikTokHotPink else ext.secondaryText,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -978,8 +1040,33 @@ fun ProfileScreen(
                 }
             }
 
-            // Grid Content or Empty State
-            if (displayedGridPosts.isEmpty()) {
+            // Private Account Lock State OR 9:16 Video Grid / Empty State
+            if (isPrivateLockedForVisitor) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 52.dp, horizontal = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = "Private Account",
+                            tint = com.example.ui.theme.TikTokHotPink,
+                            modifier = Modifier.size(44.dp),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text("This account is private", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Follow @${profile.username} to watch their BanglaTok videos, reposts, and liked clips.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryText,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
+            } else if (displayedGridPosts.isEmpty()) {
                 item {
                     Column(
                         modifier = Modifier
@@ -991,33 +1078,34 @@ fun ProfileScreen(
                         Spacer(Modifier.height(12.dp))
                         Text(
                             text = when (selectedTab) {
-                                ProfileTab.POSTS -> "No posts yet"
-                                ProfileTab.REELS -> "No Reels shared yet"
-                                ProfileTab.SAVED -> "No saved posts yet"
-                                ProfileTab.TAGGED -> "No tagged posts yet"
+                                ProfileTab.VIDEOS -> "No videos uploaded yet"
+                                ProfileTab.REPOSTS -> "No reposts yet"
+                                ProfileTab.SAVED -> "No saved favorites yet"
+                                ProfileTab.LIKED -> "No liked videos yet"
+                                ProfileTab.PRIVATE -> "No private videos"
                             },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (isOwner && selectedTab == ProfileTab.POSTS) {
-                                "Share your first photo, carousel, or Reel to light up your Lumora grid."
+                            text = if (isOwner && selectedTab == ProfileTab.VIDEOS) {
+                                "Upload or record your first 9:16 video to shine on BanglaTok."
                             } else {
-                                "When content is shared here, it will appear in this grid."
+                                "Videos in this tab will appear here in 9:16 format."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = ext.secondaryText,
                             textAlign = TextAlign.Center,
                         )
-                        if (isOwner && (selectedTab == ProfileTab.POSTS || selectedTab == ProfileTab.REELS)) {
+                        if (isOwner && selectedTab == ProfileTab.VIDEOS) {
                             Spacer(Modifier.height(14.dp))
                             Button(
                                 onClick = onOpenCreate,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
+                                shape = RoundedCornerShape(999.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.TikTokHotPink),
                             ) {
-                                Text("Create Now", color = Color.White)
+                                Text("Upload Video", color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -1030,52 +1118,66 @@ fun ProfileScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 10.dp)
-                            .padding(bottom = 5.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         rowPosts.forEach { post ->
-                            val ratio = if (selectedTab == ProfileTab.REELS) 9f / 14f else 1f
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .aspectRatio(ratio)
+                                    .aspectRatio(9f / 16f)
                                     .clip(RoundedCornerShape(14.dp))
                                     .border(0.7.dp, ext.hairlineBorder, RoundedCornerShape(14.dp))
-                                    .clickable { focusedPost = post },
+                                    .clickable {
+                                        if (post.id.isNotBlank()) onOpenVideo(post.id)
+                                        else focusedPost = post
+                                    },
                             ) {
                                 LumoraMediaSurface(
-                                    mediaUrl = post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id },
+                                    mediaUrl = post.videoCoverData.ifBlank { post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id } },
                                     filterName = post.filterName,
-                                    contentDescription = post.caption.ifBlank { "Profile post" },
+                                    contentDescription = post.caption.ifBlank { "BanglaTok video" },
                                     modifier = Modifier.fillMaxSize(),
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.68f)),
+                                            ),
+                                        ),
+                                )
                                 if (post.pinned) {
-                                    Icon(
-                                        Icons.Filled.PushPin,
-                                        contentDescription = "Pinned",
-                                        tint = Color.White,
-                                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp),
-                                    )
-                                } else if (post.mediaUrls.size > 1) {
-                                    Icon(
-                                        Icons.Filled.Collections,
-                                        contentDescription = "Carousel",
-                                        tint = Color.White,
-                                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp),
-                                    )
-                                } else if (post.postType == "REEL") {
-                                    Row(
-                                        modifier = Modifier.align(Alignment.BottomStart).padding(6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
+                                    Surface(
+                                        color = com.example.ui.theme.TikTokHotPink,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .align(Alignment.TopStart)
+                                            .padding(6.dp),
                                     ) {
-                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
                                         Text(
-                                            text = formatCompactCount(maxOf(1L, post.viewsCount + post.likesCount)),
+                                            text = "Pinned",
                                             color = Color.White,
-                                            fontSize = 11.sp,
+                                            fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
                                         )
                                     }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Text(
+                                        text = formatCompactCount(maxOf(1L, post.viewsCount + post.likesCount)),
+                                        color = Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
                                 }
                             }
                         }
@@ -1155,18 +1257,37 @@ fun ProfileScreen(
             }
 
             if (isOwner) {
+                val quickThemeScope = rememberCoroutineScope()
                 IconButton(
-                    onClick = onOpenCreate,
+                    onClick = {
+                        quickThemeScope.launch {
+                            themePrefs.setThemeMode(if (ext.isDark) com.example.data.ThemeMode.LIGHT else com.example.data.ThemeMode.DARK)
+                        }
+                    },
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
                         .background(if (headerOverCover) Color.Black.copy(alpha = 0.32f) else Color.Transparent)
-                        .testTag("profile_create_btn"),
+                        .testTag("profile_theme_toggle_btn"),
+                ) {
+                    Text(
+                        text = if (ext.isDark) "☀️" else "🌙",
+                        fontSize = 16.sp,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                IconButton(
+                    onClick = onOpenDashboard,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(if (headerOverCover) Color.Black.copy(alpha = 0.32f) else Color.Transparent)
+                        .testTag("profile_dashboard_btn"),
                 ) {
                     Icon(
-                        Icons.Rounded.AutoAwesome,
-                        contentDescription = "Create spark or post",
-                        tint = if (headerOverCover) Color.White else profileTheme.primary,
+                        Icons.Filled.BarChart,
+                        contentDescription = "Creator Studio",
+                        tint = if (headerOverCover) Color.White else com.example.ui.theme.TikTokHotPink,
                     )
                 }
                 Spacer(Modifier.width(4.dp))
@@ -1178,7 +1299,7 @@ fun ProfileScreen(
                         .background(if (headerOverCover) Color.Black.copy(alpha = 0.32f) else Color.Transparent)
                         .testTag("profile_menu_btn"),
                 ) {
-                    Icon(Icons.Rounded.Tune, contentDescription = "Settings and activity", tint = headerContentColor)
+                    Icon(Icons.Rounded.Tune, contentDescription = "Settings and privacy", tint = headerContentColor)
                 }
             } else {
                 Box {

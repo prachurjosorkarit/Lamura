@@ -21,6 +21,9 @@ class ThemePreferences(private val context: Context) {
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val knownAccountsKey = stringPreferencesKey("known_accounts")
     private val cloudSqlApiUrlKey = stringPreferencesKey("cloud_sql_api_url")
+    private val onboardedUidsKey = stringPreferencesKey("onboarded_uids")
+    private val videoQualityKey = stringPreferencesKey("video_quality")
+    private val loginHistoryKey = stringPreferencesKey("login_history")
 
     val themeMode: Flow<ThemeMode> = context.lumoraPrefs.data.map { prefs ->
         val raw = prefs[themeModeKey] ?: ThemeMode.DARK.name
@@ -32,8 +35,22 @@ class ThemePreferences(private val context: Context) {
         if (raw.isBlank()) emptyList() else raw.split("|").filter { it.isNotBlank() }
     }
 
+    val onboardedUids: Flow<Set<String>> = context.lumoraPrefs.data.map { prefs ->
+        val raw = prefs[onboardedUidsKey].orEmpty()
+        if (raw.isBlank()) emptySet() else raw.split("|").filter { it.isNotBlank() }.toSet()
+    }
+
     val cloudSqlApiUrl: Flow<String> = context.lumoraPrefs.data.map { prefs ->
         prefs[cloudSqlApiUrlKey].orEmpty()
+    }
+
+    val videoQuality: Flow<String> = context.lumoraPrefs.data.map { prefs ->
+        prefs[videoQualityKey]?.ifBlank { "Auto" } ?: "Auto"
+    }
+
+    val loginHistory: Flow<List<String>> = context.lumoraPrefs.data.map { prefs ->
+        val raw = prefs[loginHistoryKey].orEmpty()
+        if (raw.isBlank()) emptyList() else raw.split("|").filter { it.isNotBlank() }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -42,9 +59,40 @@ class ThemePreferences(private val context: Context) {
         }
     }
 
+    suspend fun setVideoQuality(quality: String) {
+        context.lumoraPrefs.edit { prefs ->
+            prefs[videoQualityKey] = quality.trim().ifBlank { "Auto" }
+        }
+    }
+
+    suspend fun recordLoginSession(entry: String) {
+        if (entry.isBlank()) return
+        context.lumoraPrefs.edit { prefs ->
+            val current = prefs[loginHistoryKey].orEmpty()
+                .split("|")
+                .filter { it.isNotBlank() }
+                .toMutableList()
+            current.add(0, entry.trim().take(120))
+            prefs[loginHistoryKey] = current.distinct().take(15).joinToString("|")
+        }
+    }
+
     suspend fun setCloudSqlApiUrl(url: String) {
         context.lumoraPrefs.edit { prefs ->
             prefs[cloudSqlApiUrlKey] = url.trim()
+        }
+    }
+
+    suspend fun markOnboarded(uid: String) {
+        if (uid.isBlank()) return
+        context.lumoraPrefs.edit { prefs ->
+            val current = prefs[onboardedUidsKey].orEmpty()
+                .split("|")
+                .filter { it.isNotBlank() }
+                .toMutableSet()
+            if (current.add(uid)) {
+                prefs[onboardedUidsKey] = current.take(10).joinToString("|")
+            }
         }
     }
 

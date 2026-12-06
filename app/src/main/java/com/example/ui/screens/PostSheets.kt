@@ -91,16 +91,49 @@ fun PostCommentsBottomSheet(
     val ext = LocalLumoraColors.current
     val comments by viewModel.activePostComments.collectAsStateWithLifecycle()
     val settings by viewModel.privateSettings.collectAsStateWithLifecycle()
+    val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
+    val following by viewModel.following.collectAsStateWithLifecycle()
     val hiddenWords = remember(settings) { settings?.hiddenWords.orEmpty().map { it.lowercase() } }
 
     var inputText by remember { mutableStateOf("") }
     var replyingToId by remember { mutableStateOf("") }
     var replyingToUser by remember { mutableStateOf("") }
-    val quickEmojis = listOf("❤️", "🔥", "👏", "😍", "😂", "🙌", "✨", "🚀")
+    var sortByTop by remember { mutableStateOf(true) }
+    val quickEmojis = listOf("❤️", "🔥", "👏", "😍", "😂", "🙌", "✨", "🇧🇩")
 
-    val filteredComments = remember(comments, hiddenWords) {
-        if (hiddenWords.isEmpty()) comments
+    val isAuthor = post.authorId == viewModel.currentUserId
+    val isFriend = remember(following, post.authorId) { following.any { it.targetId == post.authorId } }
+    val commentsLocked = post.commentsDisabled ||
+        post.commentControl == "NO_ONE" ||
+        (post.commentControl == "FRIENDS" && !isAuthor && !isFriend)
+
+    val filteredComments = remember(comments, hiddenWords, sortByTop) {
+        val visible = if (hiddenWords.isEmpty()) comments
         else comments.filterNot { c -> hiddenWords.any { w -> w.isNotBlank() && c.text.lowercase().contains(w) } }
+        if (sortByTop) {
+            visible.sortedWith(
+                compareByDescending<com.example.data.model.CommentItem> { it.pinned }
+                    .thenByDescending { it.likesCount },
+            )
+        } else {
+            visible.sortedWith(
+                compareByDescending<com.example.data.model.CommentItem> { it.pinned }
+                    .thenByDescending { it.createdAt?.seconds ?: 0L },
+            )
+        }
+    }
+
+    // @mention live autocomplete
+    val activeMentionToken = remember(inputText) {
+        val lastToken = inputText.substringAfterLast(' ', "")
+        if (lastToken.startsWith("@") && lastToken.length >= 1) lastToken.removePrefix("@") else null
+    }
+    val mentionSuggestions = remember(activeMentionToken, publicProfiles) {
+        if (activeMentionToken == null) emptyList()
+        else {
+            val allHandles = (publicProfiles.map { it.username } + com.example.data.BanglaTokShowcaseData.demoCreators.map { it.username }).distinct()
+            allHandles.filter { it.contains(activeMentionToken, ignoreCase = true) }.take(6)
+        }
     }
 
     ModalBottomSheet(
@@ -110,15 +143,48 @@ fun PostCommentsBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 320.dp, max = 560.dp)
+                .heightIn(min = 340.dp, max = 580.dp)
                 .padding(horizontal = 16.dp),
         ) {
-            Text(
-                text = "Comments (${filteredComments.size})",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Comments (${filteredComments.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Surface(
+                        onClick = { sortByTop = true },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (sortByTop) com.example.ui.theme.TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Text(
+                            text = "Top",
+                            color = if (sortByTop) Color.White else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                    Surface(
+                        onClick = { sortByTop = false },
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (!sortByTop) com.example.ui.theme.TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Text(
+                            text = "Newest",
+                            color = if (!sortByTop) Color.White else MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
             Spacer(Modifier.height(10.dp))
             HorizontalDivider(color = ext.hairlineBorder)
 
@@ -130,7 +196,7 @@ fun PostCommentsBottomSheet(
                 if (filteredComments.isEmpty()) {
                     item {
                         Text(
-                            text = "No comments yet. Start the conversation!",
+                            text = if (commentsLocked) "Comments are restricted for this video." else "No comments yet. Be the first to reply!",
                             style = MaterialTheme.typography.bodyMedium,
                             color = ext.secondaryText,
                             modifier = Modifier.padding(vertical = 28.dp),
@@ -183,16 +249,18 @@ fun PostCommentsBottomSheet(
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                     modifier = Modifier.padding(top = 4.dp),
                                 ) {
-                                    Text(
-                                        text = "Reply",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ext.secondaryText,
-                                        modifier = Modifier.clickable {
-                                            replyingToId = comment.id
-                                            replyingToUser = comment.authorUsername
-                                        },
-                                    )
-                                    if (post.authorId == viewModel.currentUserId) {
+                                    if (!commentsLocked) {
+                                        Text(
+                                            text = "Reply",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ext.secondaryText,
+                                            modifier = Modifier.clickable {
+                                                replyingToId = comment.id
+                                                replyingToUser = comment.authorUsername
+                                            },
+                                        )
+                                    }
+                                    if (isAuthor) {
                                         Text(
                                             text = if (comment.pinned) "Unpin" else "Pin",
                                             style = MaterialTheme.typography.labelSmall,
@@ -202,7 +270,7 @@ fun PostCommentsBottomSheet(
                                             },
                                         )
                                     }
-                                    if (comment.authorId == viewModel.currentUserId || post.authorId == viewModel.currentUserId) {
+                                    if (comment.authorId == viewModel.currentUserId || isAuthor) {
                                         Text(
                                             text = "Delete",
                                             style = MaterialTheme.typography.labelSmall,
@@ -248,65 +316,101 @@ fun PostCommentsBottomSheet(
                 }
             }
 
-            // Quick emoji reaction bar
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(vertical = 6.dp),
-            ) {
-                items(quickEmojis) { emoji ->
-                    Text(
-                        text = emoji,
-                        fontSize = 20.sp,
-                        modifier = Modifier.clickable { inputText += emoji },
-                    )
+            if (commentsLocked) {
+                Text(
+                    text = if (post.commentControl == "FRIENDS") "Only friends of @${post.authorUsername} can comment." else "Comments are turned off for this video.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.secondaryText,
+                    modifier = Modifier.padding(vertical = 14.dp),
+                )
+            } else {
+                // @mention live autocomplete strip
+                if (mentionSuggestions.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    ) {
+                        items(mentionSuggestions) { handle ->
+                            Surface(
+                                onClick = {
+                                    val prefix = inputText.substringBeforeLast('@', "")
+                                    inputText = "$prefix@$handle "
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = com.example.ui.theme.AuroraCyan.copy(alpha = 0.16f),
+                            ) {
+                                Text(
+                                    text = "@$handle",
+                                    color = com.example.ui.theme.AuroraCyan,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+                    }
                 }
-            }
 
-            if (replyingToUser.isNotBlank()) {
+                // Quick emoji reaction bar
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(vertical = 6.dp),
+                ) {
+                    items(quickEmojis) { emoji ->
+                        Text(
+                            text = emoji,
+                            fontSize = 20.sp,
+                            modifier = Modifier.clickable { inputText += emoji },
+                        )
+                    }
+                }
+
+                if (replyingToUser.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("Replying to @$replyingToUser", style = MaterialTheme.typography.labelSmall, color = LumoraBlue)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "Cancel",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.secondaryText,
+                            modifier = Modifier.clickable {
+                                replyingToId = ""
+                                replyingToUser = ""
+                            },
+                        )
+                    }
+                }
+
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Replying to @$replyingToUser", style = MaterialTheme.typography.labelSmall, color = LumoraBlue)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "Cancel",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ext.secondaryText,
-                        modifier = Modifier.clickable {
-                            replyingToId = ""
-                            replyingToUser = ""
-                        },
+                    OutlinedTextField(
+                        value = inputText,
+                        onValueChange = { inputText = it.take(1000) },
+                        placeholder = { Text("Add a comment or @mention…") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier.weight(1f),
                     )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                OutlinedTextField(
-                    value = inputText,
-                    onValueChange = { inputText = it.take(1000) },
-                    placeholder = { Text("Add a comment...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = {
-                        if (inputText.isNotBlank()) {
-                            viewModel.addComment(post, inputText, replyingToId)
-                            inputText = ""
-                            replyingToId = ""
-                            replyingToUser = ""
-                        }
-                    },
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Post comment", tint = LumoraBlue)
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(
+                        onClick = {
+                            if (inputText.isNotBlank()) {
+                                viewModel.addComment(post, inputText, replyingToId)
+                                inputText = ""
+                                replyingToId = ""
+                                replyingToUser = ""
+                            }
+                        },
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Post comment", tint = com.example.ui.theme.TikTokHotPink)
+                    }
                 }
             }
         }

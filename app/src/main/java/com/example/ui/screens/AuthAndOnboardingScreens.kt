@@ -87,10 +87,11 @@ import com.example.data.ThemePreferences
 import com.example.data.attemptAutoSignIn
 import com.example.data.model.AccountType
 import com.example.data.onGoogleSignInClicked
+import com.example.ui.components.BanglaTokBannerLogo
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LumoraAuroraLoader
 import com.example.ui.components.LumoraLogoMark
-import com.example.ui.components.LumoraWordmark
+import com.example.ui.components.LumoraPrimaryBrandLogo
 import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
 import com.example.ui.theme.AuroraBrush
@@ -180,34 +181,19 @@ fun LumoraAuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF050714)),
+            .background(Color.Black),
     ) {
-        // Full-bleed 3D Crystal Cosmos Artwork with subtle floating 3D parallax motion
-        Image(
-            painter = painterResource(id = R.drawable.img_auth_3d_cosmos_1796301547401),
-            contentDescription = "Lumora 3D Crystal Cosmos",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationY = floatY
-                    scaleX = cosmosScale
-                    scaleY = cosmosScale
-                },
-        )
-
-        // Cinematic depth vignette keeping 3D crystal prism glowing up top and readable dark velvet below
+        // Subtle ambient BanglaTok cyan/magenta radial glow behind exact logo
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0x88050714),
-                            0.32f to Color(0x18050714),
-                            0.58f to Color(0xBB050714),
-                            0.82f to Color(0xEE050714),
-                            1.0f to Color(0xFF050714),
+                            0.0f to Color(0xFF001424),
+                            0.35f to Color.Black,
+                            0.72f to Color(0xFF140014),
+                            1.0f to Color.Black,
                         ),
                     ),
                 ),
@@ -224,12 +210,13 @@ fun LumoraAuthScreen(
             if (checking) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        LumoraAuroraLoader(
-                            size = 94.dp,
-                            label = "Entering the Lumora Universe...",
-                        )
+                        LumoraPrimaryBrandLogo(size = 188.dp)
                         Spacer(Modifier.height(14.dp))
-                        LumoraWordmark(height = 34.dp, color = Color.White)
+                        CircularProgressIndicator(
+                            color = AuroraCyan,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
                     }
                 }
             } else {
@@ -237,28 +224,43 @@ fun LumoraAuthScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                        .padding(horizontal = 22.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Top floating brand header over 3D sphere
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
+                    Spacer(Modifier.height(14.dp))
+
+                    // Exact uploaded dark square BanglaTok logo (100% unchanged)
+                    LumoraPrimaryBrandLogo(
+                        size = 180.dp,
+                        modifier = Modifier.graphicsLayer {
+                            translationY = floatY * 0.45f
+                            scaleX = cosmosScale * 0.96f
+                            scaleY = cosmosScale * 0.96f
+                        },
+                    )
+
+                    Spacer(Modifier.height(14.dp))
+
+                    // Exact uploaded horizontal BanglaTok banner logo in crisp white card (100% unchanged)
+                    Surface(
+                        color = Color.White,
+                        shape = RoundedCornerShape(18.dp),
+                        shadowElevation = 10.dp,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(Color(0x800B1024))
-                            .border(0.9.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                            .widthIn(max = 320.dp)
+                            .fillMaxWidth(0.86f),
                     ) {
-                        LumoraLogoMark(size = 24.dp)
-                        Spacer(Modifier.width(9.dp))
-                        LumoraWordmark(height = 20.dp, color = Color.White)
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            BanglaTokBannerLogo(height = 54.dp)
+                        }
                     }
 
-                    Spacer(Modifier.weight(1f, fill = true))
-                    Spacer(Modifier.height(185.dp))
+                    Spacer(Modifier.height(22.dp))
 
-                    // Bottom Frosted 3D Liquid Glass Portal Card
+                    // Bottom Frosted Liquid Glass Portal Card
                     LiquidGlassSurface(
                         shape = RoundedCornerShape(30.dp),
                         elevation = 20.dp,
@@ -269,12 +271,12 @@ fun LumoraAuthScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(Color(0x99080B18))
+                                .background(Color(0xAA080B14))
                                 .padding(horizontal = 20.dp, vertical = 22.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                text = "A New Dimension of Social.",
+                                text = "Create. Share. Enjoy.",
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = Color.White,
                                 fontWeight = FontWeight.ExtraBold,
@@ -282,9 +284,9 @@ fun LumoraAuthScreen(
                             )
                             Spacer(Modifier.height(6.dp))
                             Text(
-                                text = "Pulse streams, cloud motion video, real-time waves & liquid glass worlds.",
+                                text = "Full-screen 9:16 vertical videos, Duets, Stitches, Effects, Live & Real-Time Chat.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.72f),
+                                color = Color.White.copy(alpha = 0.74f),
                                 textAlign = TextAlign.Center,
                             )
 
@@ -294,9 +296,9 @@ fun LumoraAuthScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                AuthConceptChip("Pulse Feed", Icons.Rounded.AutoAwesome, AuroraCyan)
-                                AuthConceptChip("Cloud Motion", Icons.Rounded.CloudDone, AuroraMagenta)
-                                AuthConceptChip("Live Sparks", Icons.Rounded.Bolt, Color(0xFFFFCA28))
+                                AuthConceptChip("For You 9:16", Icons.Rounded.AutoAwesome, AuroraCyan)
+                                AuthConceptChip("Duet & Stitch", Icons.Rounded.CloudDone, AuroraMagenta)
+                                AuthConceptChip("Go LIVE", Icons.Rounded.Bolt, Color(0xFFFFD166))
                             }
 
                             if (knownAccounts.isNotEmpty()) {
@@ -444,7 +446,7 @@ fun LumoraAuthScreen(
 
                             Spacer(Modifier.height(14.dp))
                             Text(
-                                text = "End-to-end Firebase Auth · Cloud Video Storage\n© 2026 Lumora · Prachurjo Sorkar Porosh",
+                                text = "Firebase Auth · Cloud Video Streaming\n© 2026 BanglaTok · Prachurjo Sorkar Porosh",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White.copy(alpha = 0.52f),
                                 textAlign = TextAlign.Center,
@@ -505,18 +507,18 @@ fun LumoraOnboardingScreen(
     val ext = LocalLumoraColors.current
 
     val suggestedHandle = remember(authUser) {
-        (authUser?.displayName ?: authUser?.email?.substringBefore("@") ?: "lumora_user")
+        (authUser?.displayName ?: authUser?.email?.substringBefore("@") ?: "banglatok_user")
             .lowercase()
             .replace(Regex("[^a-z0-9_.]"), "")
             .take(24)
-            .ifBlank { "lumora_creator" }
+            .ifBlank { "banglatok_creator" }
     }
 
     var username by remember { mutableStateOf(suggestedHandle) }
-    var displayName by remember { mutableStateOf(authUser?.displayName ?: "Lumora Creator") }
+    var displayName by remember { mutableStateOf(authUser?.displayName ?: "BanglaTok Creator") }
     var pronouns by remember { mutableStateOf("") }
-    var bio by remember { mutableStateOf("Sharing my light on Lumora ✨") }
-    var category by remember { mutableStateOf("Digital Creator") }
+    var bio by remember { mutableStateOf("Creating short videos on BanglaTok 🎬") }
+    var category by remember { mutableStateOf("Video Creator") }
     var websiteUrl by remember { mutableStateOf("") }
     var avatarData by remember { mutableStateOf(authUser?.photoUrl?.toString().orEmpty()) }
     var accountType by remember { mutableStateOf(AccountType.CREATOR) }
@@ -549,11 +551,19 @@ fun LumoraOnboardingScreen(
             .padding(horizontal = 24.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        LumoraLogoMark(size = 52.dp)
-        Spacer(Modifier.height(12.dp))
-        Text("Set up your Lumora profile", style = MaterialTheme.typography.headlineMedium)
+        Surface(
+            color = Color.White,
+            shape = RoundedCornerShape(16.dp),
+            shadowElevation = 4.dp,
+        ) {
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                BanglaTokBannerLogo(height = 46.dp)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text("Set up your BanglaTok profile", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text(
-            "Customize how you appear across Feed, Stories, Reels, and DMs.",
+            "Customize how creators and viewers find you on BanglaTok.",
             style = MaterialTheme.typography.bodyMedium,
             color = ext.secondaryText,
             textAlign = TextAlign.Center,
@@ -726,7 +736,7 @@ fun LumoraOnboardingScreen(
                 CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
             } else {
                 Text(
-                    text = "Launch Lumora",
+                    text = "Launch BanglaTok",
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White,
                     fontWeight = FontWeight.Bold,

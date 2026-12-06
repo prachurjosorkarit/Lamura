@@ -13,15 +13,23 @@ sealed interface UiState<out T> {
 }
 
 enum class FeedFilter(val label: String) {
-    FOR_YOU("For you"),
+    FOR_YOU("For You"),
     FOLLOWING("Following"),
-    FAVORITES("Favorites"),
+    FRIENDS("Friends"),
+}
+
+enum class VideoQualityOption(val label: String, val badge: String) {
+    AUTO("Auto", "Auto"),
+    HD_1080("1080p HD", "1080p"),
+    SD_720("720p", "720p"),
+    SAVER_480("480p Saver", "480p"),
 }
 
 enum class FeedCategory(val label: String) {
     ALL("All"),
     VIDEOS("Videos"),
     PHOTOS("Photos"),
+    POLLS("Polls"),
     QUOTES("Quotes"),
 }
 
@@ -71,9 +79,12 @@ data class PublicProfile(
     val visibility: String = "PUBLIC",
     val privateAccount: Boolean = false,
     val verified: Boolean = false,
+    val suspended: Boolean = false,
+    val suspendedReason: String = "",
     val followersCount: Long = 0L,
     val followingCount: Long = 0L,
     val postsCount: Long = 0L,
+    val repostsCount: Long = 0L,
     val activeNoteText: String = "",
     val activeNoteMusic: String = "",
     val activeNoteAudience: String = "FOLLOWERS",
@@ -110,6 +121,9 @@ data class PrivateUserSettings(
     val notifyFollows: Boolean = true,
     val notifyMessages: Boolean = true,
     val notifyLive: Boolean = true,
+    val commentControlDefault: String = "EVERYONE",
+    val allowDownloadDefault: Boolean = true,
+    val loginHistory: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -143,6 +157,30 @@ data class Post(
     val quotedPostId: String = "",
     val quotedAuthorUsername: String = "",
     val quotedCaption: String = "",
+    val repostOfPostId: String = "",
+    val repostAuthorUsername: String = "",
+    val repostsCount: Long = 0L,
+    val pollQuestion: String = "",
+    val pollOptions: List<String> = emptyList(),
+    val pollVoteCounts: List<Long> = emptyList(),
+    val pollVoterIds: List<String> = emptyList(),
+    val featuredSpotlight: Boolean = false,
+    val trendingPinned: Boolean = false,
+    val category: String = "Entertainment",
+    val videoCoverData: String = "",
+    val trimStartMs: Long = 0L,
+    val trimEndMs: Long = 0L,
+    val soundEffectName: String = "",
+    val videoEffectName: String = "None",
+    val greenScreenStyle: String = "",
+    val allowDownload: Boolean = true,
+    val allowDuet: Boolean = true,
+    val allowStitch: Boolean = true,
+    val duetOfPostId: String = "",
+    val duetAuthorUsername: String = "",
+    val stitchOfPostId: String = "",
+    val stitchAuthorUsername: String = "",
+    val commentControl: String = "EVERYONE",
     val likesCount: Long = 0L,
     val commentsCount: Long = 0L,
     val sharesCount: Long = 0L,
@@ -261,6 +299,9 @@ data class ChatThread(
     val typingUids: List<String> = emptyList(),
     val activeCallType: String = "NONE",
     val activeCallHostId: String = "",
+    val activeCallStatus: String = "IDLE",
+    val activeCallId: String = "",
+    val activeCallStartedAt: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
@@ -424,4 +465,36 @@ data class AdminRecord(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
+
+@Keep
+@IgnoreExtraProperties
+data class PlatformConfig(
+    @DocumentId val id: String = "global",
+    val broadcastBannerEnabled: Boolean = false,
+    val broadcastBannerText: String = "",
+    val broadcastBannerLevel: String = "INFO",
+    val bannerImageUrl: String = "",
+    val bannerActionTag: String = "",
+    val managedCategories: List<String> = listOf(
+        "Comedy", "Music", "Dance", "Vlog", "Tech", "Gaming", "Food", "Sports", "Education", "Travel",
+    ),
+    val defaultVideoQuality: String = "Auto",
+    val postingEnabled: Boolean = true,
+    val signupsEnabled: Boolean = true,
+    val maintenanceMessage: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+)
+
+sealed interface UploadTaskState {
+    data object Idle : UploadTaskState
+    data class InProgress(
+        val progress: Int,
+        val stageLabel: String,
+        val previewData: String = "",
+        val modeLabel: String = "Post",
+    ) : UploadTaskState
+    data class Success(val message: String) : UploadTaskState
+    data class Failed(val error: String) : UploadTaskState
+}
+
 

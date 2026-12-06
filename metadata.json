@@ -1,6 +1,6 @@
 {
-  "name": "Lumora by Prachurjo",
-  "description": "Share Your Light. Connect Everyone. Native Android social platform with feed, 24h stories, reels, direct messages, channels, communities, and creator insights.",
+  "name": "BanglaTok",
+  "description": "Create. Share. Enjoy. Full-featured TikTok-style short-video social platform with 9:16 For You, Following & Friends feeds, video creation studio with trim/music/effects/duet/stitch/live, Discover, Inbox & Video DMs, Creator Analytics, Security, and Admin Panel.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

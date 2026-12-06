@@ -1034,3 +1034,212 @@ test("Profile Cover Studio: owner updates, bounds validation, and visitor +1 pro
   );
 });
 
+test("v2.0 Social Upgrades: Polls, Reposts, Live Call Signaling, Platform Config, Suspension & Admin Boost Studio", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const intruder = testEnv.authenticatedContext("charlie_uid").firestore();
+  const realAdmin = testEnv
+    .authenticatedContext(ADMIN_UID, { email: ADMIN_EMAIL, email_verified: true })
+    .firestore();
+  const ts = nowPast(5000);
+
+  // Setup Alice profile
+  await assertSucceeds(
+    alice.collection("profiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      username: "alice_v2",
+      displayName: "Alice V2",
+      bio: "Creator",
+      accountType: "CREATOR",
+      visibility: "PUBLIC",
+      privateAccount: false,
+      verified: false,
+      suspended: false,
+      suspendedReason: "",
+      followersCount: 10,
+      followingCount: 5,
+      postsCount: 0,
+      repostsCount: 0,
+      profileViewsCount: 20,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+
+  // 1. Live Poll Post creation & Bob voting
+  await assertSucceeds(
+    alice.collection("posts").doc("poll_1").set({
+      authorId: ALICE_UID,
+      authorUsername: "alice_v2",
+      postType: "POLL",
+      mediaUrls: [],
+      caption: "Favorite Lumora feature?",
+      pollQuestion: "Favorite Lumora feature?",
+      pollOptions: ["Liquid Glass", "Video Calls", "Reels"],
+      pollVoteCounts: [0, 0, 0],
+      pollVoterIds: [],
+      visibility: "PUBLIC",
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      savesCount: 0,
+      viewsCount: 0,
+      repostsCount: 0,
+      featuredSpotlight: false,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("posts").doc("poll_1").update({
+      pollVoteCounts: [1, 0, 0],
+      pollVoterIds: [BOB_UID],
+      updatedAt: nowPast(2000),
+    })
+  );
+
+  // 2. Repost creation & repostsCount increment
+  await assertSucceeds(
+    bob.collection("posts").doc("repost_1").set({
+      authorId: BOB_UID,
+      authorUsername: "bob_dev",
+      postType: "REPOST",
+      repostOfPostId: "poll_1",
+      repostAuthorUsername: "alice_v2",
+      mediaUrls: [],
+      caption: "Great poll!",
+      visibility: "PUBLIC",
+      likesCount: 0,
+      commentsCount: 0,
+      sharesCount: 0,
+      savesCount: 0,
+      viewsCount: 0,
+      repostsCount: 0,
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("posts").doc("poll_1").update({
+      repostsCount: 1,
+      updatedAt: nowPast(1500),
+    })
+  );
+
+  // 3. Live Audio/Video Call Signaling on chats + CALL_EVENT
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_call_1").set({
+      memberUids: [ALICE_UID, BOB_UID],
+      memberNames: ["alice_v2", "bob_dev"],
+      title: "bob_dev",
+      groupChat: false,
+      folder: "PRIMARY",
+      themeName: "Messenger",
+      vanishMode: false,
+      activeCallType: "NONE",
+      activeCallHostId: "",
+      activeCallStatus: "IDLE",
+      activeCallId: "",
+      activeCallStartedAt: 0,
+      lastMessageText: "",
+      lastMessageSenderId: "",
+      createdAt: ts,
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    alice.collection("chats").doc("chat_call_1").update({
+      activeCallType: "VIDEO",
+      activeCallHostId: ALICE_UID,
+      activeCallStatus: "RINGING",
+      activeCallId: "call_123",
+      activeCallStartedAt: Date.now() - 1000,
+      updatedAt: nowPast(1000),
+    })
+  );
+  await assertSucceeds(
+    bob.collection("chats").doc("chat_call_1").update({
+      activeCallStatus: "CONNECTED",
+      updatedAt: nowPast(500),
+    })
+  );
+  // Intruder cannot hijack call signaling
+  await assertFails(
+    intruder.collection("chats").doc("chat_call_1").update({
+      activeCallStatus: "IDLE",
+    })
+  );
+
+  // 4. Platform Config (Broadcast Banner & Kill Switches)
+  await assertFails(
+    alice.collection("platform_config").doc("global").set({
+      broadcastBannerEnabled: true,
+      broadcastBannerText: "Hacked banner",
+      broadcastBannerLevel: "ALERT",
+      postingEnabled: true,
+      signupsEnabled: true,
+      maintenanceMessage: "",
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(
+    realAdmin.collection("platform_config").doc("global").set({
+      broadcastBannerEnabled: true,
+      broadcastBannerText: "Lumora v2.0 is live!",
+      broadcastBannerLevel: "PROMO",
+      postingEnabled: true,
+      signupsEnabled: true,
+      maintenanceMessage: "",
+      updatedAt: ts,
+    })
+  );
+  await assertSucceeds(alice.collection("platform_config").doc("global").get());
+
+  // 5. Admin Boost Studio & Suspension vs Non-Admin Block
+  // Non-admin Bob CANNOT boost Alice's followers by +10000
+  await assertFails(
+    bob.collection("profiles").doc(ALICE_UID).update({
+      followersCount: 10010,
+      updatedAt: nowPast(500),
+    })
+  );
+  // Admin CAN boost Alice's followers, profile views, verify, and suspend
+  await assertSucceeds(
+    realAdmin.collection("profiles").doc(ALICE_UID).update({
+      followersCount: 10010,
+      profileViewsCount: 50020,
+      verified: true,
+      suspended: true,
+      suspendedReason: "Review pending",
+      updatedAt: nowPast(400),
+    })
+  );
+  // Suspended user CANNOT self-unsuspend
+  await assertFails(
+    alice.collection("profiles").doc(ALICE_UID).update({
+      suspended: false,
+      updatedAt: nowPast(300),
+    })
+  );
+
+  // Non-admin CANNOT boost post likes by +10000 or set featuredSpotlight
+  await assertFails(
+    bob.collection("posts").doc("poll_1").update({
+      likesCount: 10000,
+      featuredSpotlight: true,
+      updatedAt: nowPast(300),
+    })
+  );
+  // Admin CAN boost post likes/views/reposts and spotlight feature
+  await assertSucceeds(
+    realAdmin.collection("posts").doc("poll_1").update({
+      likesCount: 10000,
+      viewsCount: 250000,
+      repostsCount: 500,
+      featuredSpotlight: true,
+      updatedAt: nowPast(200),
+    })
+  );
+});
+
+

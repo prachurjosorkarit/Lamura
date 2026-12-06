@@ -22,6 +22,7 @@ import com.example.data.model.HighlightItem
 import com.example.data.model.ModerationReport
 import com.example.data.model.NotificationItem
 import com.example.data.model.PlatformAnnouncement
+import com.example.data.model.PlatformConfig
 import com.example.data.model.Post
 import com.example.data.model.PostLike
 import com.example.data.model.PrivateUserSettings
@@ -29,6 +30,8 @@ import com.example.data.model.PublicProfile
 import com.example.data.model.SavedCollection
 import com.example.data.model.StoryItem
 import com.example.data.model.UiState
+import com.example.data.model.UploadTaskState
+import kotlinx.coroutines.delay
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
@@ -202,6 +205,40 @@ class LumoraViewModel(
         }
         .toSafeList("adminRoster", emptyList())
 
+    val platformConfig: StateFlow<PlatformConfig> =
+        communityRepo.observePlatformConfig(currentUserId).toSafeList("platformConfig", PlatformConfig())
+
+    val allPostsForAdmin: StateFlow<List<Post>> = isAdminState
+        .flatMapLatest { admin ->
+            if (admin) repo.observeAllPostsForAdmin(currentUserId) else flowOf(emptyList())
+        }
+        .toSafeList("allPostsForAdmin", emptyList())
+
+    val allStoriesForAdmin: StateFlow<List<StoryItem>> = isAdminState
+        .flatMapLatest { admin ->
+            if (admin) repo.observeAllStoriesForAdmin(currentUserId) else flowOf(emptyList())
+        }
+        .toSafeList("allStoriesForAdmin", emptyList())
+
+    private val _uploadState = MutableStateFlow<UploadTaskState>(UploadTaskState.Idle)
+    val uploadState: StateFlow<UploadTaskState> = _uploadState.asStateFlow()
+
+    private val _activeCallChatId = MutableStateFlow<String?>(null)
+    val activeCallChatId: StateFlow<String?> = _activeCallChatId.asStateFlow()
+
+    private val _activeCallType = MutableStateFlow("NONE")
+    val activeCallType: StateFlow<String> = _activeCallType.asStateFlow()
+
+    val incomingCallChat: StateFlow<ChatThread?> = combine(chats, _activeCallChatId) { list, activeId ->
+        list.firstOrNull { chat ->
+            chat.id != activeId &&
+                chat.activeCallType != "NONE" &&
+                chat.activeCallStatus == "RINGING" &&
+                chat.activeCallHostId.isNotBlank() &&
+                chat.activeCallHostId != currentUserId
+        }
+    }.toSafeList("incomingCallChat", null)
+
     // ==================== FOCUSED SUB-STREAMS ====================
 
     private val _activeCommentPostId = MutableStateFlow<String?>(null)
@@ -320,12 +357,12 @@ class LumoraViewModel(
         if (loaded != null) return loaded
         val user = Firebase.auth.currentUser
         val sanitized = user?.displayName?.lowercase()?.replace(Regex("[^a-z0-9_]"), "")?.take(20).orEmpty()
-        val safeHandle = if (sanitized.length >= 2) sanitized else "lumora_${currentUserId.take(6)}"
+        val safeHandle = if (sanitized.length >= 2) sanitized else "banglatok_${currentUserId.take(6)}"
         return PublicProfile(
             id = currentUserId,
             userId = currentUserId,
             username = safeHandle,
-            displayName = user?.displayName?.ifBlank { safeHandle } ?: "Lumora Creator",
+            displayName = user?.displayName?.ifBlank { safeHandle } ?: "BanglaTok Creator",
             avatarData = user?.photoUrl?.toString().orEmpty(),
         )
     }
@@ -362,7 +399,7 @@ class LumoraViewModel(
             )
             _isBusy.value = false
             res.onSuccess {
-                showToast(if (isNewProfile) "Welcome to Lumora!" else "Profile updated")
+                showToast(if (isNewProfile) "Welcome to BanglaTok!" else "Profile updated")
                 onComplete()
             }.onFailure {
                 showToast(it.localizedMessage ?: "Failed to save profile")
@@ -551,6 +588,250 @@ class LumoraViewModel(
         }
     }
 
+    fun clearUploadState() {
+        _uploadState.value = UploadTaskState.Idle
+    }
+
+    private val viewedPostIds = mutableSetOf<String>()
+
+    fun recordVideoView(post: Post) {
+        if (post.id.isBlank() || !viewedPostIds.add(post.id)) return
+        viewModelScope.launch {
+            repo.incrementPostCounter(post.id, "viewsCount")
+        }
+    }
+
+    fun recordVideoShareOrDownload(post: Post, isDownload: Boolean) {
+        if (isDownload && !post.allowDownload && post.authorId != currentUserId) {
+            showToast("Creator disabled downloads for this video")
+            return
+        }
+        viewModelScope.launch {
+            repo.incrementPostCounter(post.id, "sharesCount")
+            showToast(if (isDownload) "Video link saved for offline access" else "Video link ready to share")
+        }
+    }
+
+    fun recordLoginHistoryEntry(deviceLabel: String) {
+        if (deviceLabel.isBlank()) return
+        val existing = privateSettings.value?.loginHistory.orEmpty()
+        if (existing.firstOrNull() == deviceLabel) return
+        val updated = (listOf(deviceLabel.trim().take(120)) + existing).distinct().take(20)
+        updateSettings(mapOf("loginHistory" to updated))
+    }
+
+    private fun dispatchMentionNotifications(text: String, postId: String, contextLabel: String) {
+        val mentions = Regex("@([A-Za-z0-9_.]{2,30})").findAll(text)
+            .map { it.groupValues[1].lowercase() }
+            .distinct()
+            .take(5)
+            .toList()
+        if (mentions.isEmpty()) return
+        val actor = currentProfileOrFallback()
+        val profiles = publicProfiles.value
+        viewModelScope.launch {
+            mentions.forEach { handle ->
+                val target = profiles.firstOrNull { it.username.equals(handle, ignoreCase = true) }
+                if (target != null && target.userId != currentUserId) {
+                    runCatching {
+                        repo.sendNotification(
+                            recipientId = target.userId,
+                            actor = actor,
+                            type = "MENTION",
+                            message = "mentioned you in $contextLabel",
+                            targetPostId = postId,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun publishPostWithProgress(
+        postType: String,
+        mediaUrls: List<String>,
+        videoSourceUri: Uri? = null,
+        caption: String,
+        location: String = "",
+        musicTitle: String = "",
+        musicArtist: String = "",
+        filterName: String = "Normal",
+        aspectRatio: String = "9:16",
+        altText: String = "",
+        taggedUsers: List<String> = emptyList(),
+        collaboratorUsername: String = "",
+        visibility: String = "PUBLIC",
+        hideLikeCount: Boolean = false,
+        commentsDisabled: Boolean = false,
+        paidPartnership: Boolean = false,
+        pollQuestion: String = "",
+        pollOptions: List<String> = emptyList(),
+        category: String = "Entertainment",
+        videoCoverData: String = "",
+        trimStartMs: Long = 0L,
+        trimEndMs: Long = 0L,
+        soundEffectName: String = "",
+        videoEffectName: String = "None",
+        greenScreenStyle: String = "",
+        allowDownload: Boolean = true,
+        allowDuet: Boolean = true,
+        allowStitch: Boolean = true,
+        duetOfPost: Post? = null,
+        stitchOfPost: Post? = null,
+        commentControl: String = "EVERYONE",
+        onStarted: () -> Unit = {},
+    ) {
+        if (!platformConfig.value.postingEnabled && !isAdminUser) {
+            showToast("Posting is currently paused by BanglaTok Admin")
+            return
+        }
+        val modeLabel = when {
+            duetOfPost != null -> "Duet"
+            stitchOfPost != null -> "Stitch"
+            postType == "REEL" || postType == "VIDEO" -> "Video"
+            postType == "POLL" -> "Poll"
+            postType == "QUOTE" -> "Quote"
+            else -> "Post"
+        }
+        val preview = videoCoverData.ifBlank { mediaUrls.firstOrNull().orEmpty() }
+        onStarted()
+        viewModelScope.launch {
+            _uploadState.value = UploadTaskState.InProgress(14, "Preparing $modeLabel…", preview, modeLabel)
+            delay(160)
+            var finalUrls = mediaUrls
+            if (videoSourceUri != null) {
+                _uploadState.value = UploadTaskState.InProgress(36, "Encoding video…", preview, modeLabel)
+                val upRes = videoRepo.uploadVideo(videoSourceUri, currentUserId)
+                if (upRes.isFailure) {
+                    val errMsg = upRes.exceptionOrNull()?.localizedMessage ?: "Video upload failed"
+                    _uploadState.value = UploadTaskState.Failed(errMsg)
+                    return@launch
+                }
+                finalUrls = listOf(upRes.getOrThrow().playbackUri)
+                _uploadState.value = UploadTaskState.InProgress(74, "Uploading to BanglaTok…", preview, modeLabel)
+                delay(160)
+            } else {
+                _uploadState.value = UploadTaskState.InProgress(48, "Optimizing media…", preview, modeLabel)
+                delay(180)
+                _uploadState.value = UploadTaskState.InProgress(78, "Uploading to BanglaTok…", preview, modeLabel)
+                delay(160)
+            }
+            _uploadState.value = UploadTaskState.InProgress(94, "Publishing $modeLabel…", preview, modeLabel)
+            val res = repo.createPost(
+                author = currentProfileOrFallback(),
+                postType = postType,
+                mediaUrls = finalUrls,
+                caption = caption,
+                location = location,
+                musicTitle = musicTitle,
+                musicArtist = musicArtist,
+                filterName = filterName,
+                aspectRatio = aspectRatio,
+                altText = altText,
+                taggedUsers = taggedUsers,
+                collaboratorUsername = collaboratorUsername,
+                visibility = visibility,
+                hideLikeCount = hideLikeCount,
+                commentsDisabled = commentsDisabled,
+                paidPartnership = paidPartnership,
+                pollQuestion = pollQuestion,
+                pollOptions = pollOptions,
+                category = category,
+                videoCoverData = videoCoverData,
+                trimStartMs = trimStartMs,
+                trimEndMs = trimEndMs,
+                soundEffectName = soundEffectName,
+                videoEffectName = videoEffectName,
+                greenScreenStyle = greenScreenStyle,
+                allowDownload = allowDownload,
+                allowDuet = allowDuet,
+                allowStitch = allowStitch,
+                duetOfPost = duetOfPost,
+                stitchOfPost = stitchOfPost,
+                commentControl = commentControl,
+            )
+            res.onSuccess { postId ->
+                dispatchMentionNotifications(caption, postId, "a video")
+                _uploadState.value = UploadTaskState.Success("$modeLabel shared on BanglaTok!")
+                delay(2400)
+                if (_uploadState.value is UploadTaskState.Success) {
+                    _uploadState.value = UploadTaskState.Idle
+                }
+            }.onFailure { err ->
+                _uploadState.value = UploadTaskState.Failed(err.localizedMessage ?: "Failed to publish $modeLabel")
+            }
+        }
+    }
+
+    fun publishStoryWithProgress(
+        mediaType: String,
+        mediaData: String,
+        textOverlay: String,
+        backgroundStyle: String,
+        musicTitle: String,
+        audience: String,
+        stickerType: String,
+        stickerPrompt: String,
+        stickerOptionA: String,
+        stickerOptionB: String,
+        stickerLinkUrl: String,
+        onStarted: () -> Unit = {},
+    ) {
+        if (!platformConfig.value.postingEnabled && !isAdminUser) {
+            showToast("Posting is currently paused by Lumora Admin")
+            return
+        }
+        onStarted()
+        viewModelScope.launch {
+            _uploadState.value = UploadTaskState.InProgress(18, "Preparing Story…", mediaData, "Story")
+            delay(180)
+            _uploadState.value = UploadTaskState.InProgress(58, "Uploading Story…", mediaData, "Story")
+            delay(200)
+            _uploadState.value = UploadTaskState.InProgress(92, "Publishing Story…", mediaData, "Story")
+            val res = repo.createStory(
+                author = currentProfileOrFallback(),
+                mediaType = mediaType,
+                mediaData = mediaData,
+                textOverlay = textOverlay,
+                backgroundStyle = backgroundStyle,
+                musicTitle = musicTitle,
+                audience = audience,
+                stickerType = stickerType,
+                stickerPrompt = stickerPrompt,
+                stickerOptionA = stickerOptionA,
+                stickerOptionB = stickerOptionB,
+                stickerLinkUrl = stickerLinkUrl,
+            )
+            res.onSuccess {
+                _uploadState.value = UploadTaskState.Success("Story shared!")
+                delay(2400)
+                if (_uploadState.value is UploadTaskState.Success) {
+                    _uploadState.value = UploadTaskState.Idle
+                }
+            }.onFailure { err ->
+                _uploadState.value = UploadTaskState.Failed(err.localizedMessage ?: "Failed to share story")
+            }
+        }
+    }
+
+    fun repostPost(post: Post, quoteNote: String = "") {
+        viewModelScope.launch {
+            repo.repostPost(post, currentProfileOrFallback(), quoteNote)
+                .onSuccess {
+                    showToast(if (quoteNote.isBlank()) "Reposted to your profile & feed" else "Quote Repost published")
+                }
+                .onFailure { showToast(it.localizedMessage ?: "Repost failed") }
+        }
+    }
+
+    fun voteOnPoll(post: Post, optionIndex: Int) {
+        viewModelScope.launch {
+            repo.voteOnPostPoll(post, optionIndex)
+                .onSuccess { showToast("Vote recorded") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not vote") }
+        }
+    }
+
     fun toggleLike(post: Post) {
         val currentEmoji = _userPostReactions.value[post.id]
             ?: if (_likedPostIds.value.contains(post.id)) "❤️" else null
@@ -596,7 +877,10 @@ class LumoraViewModel(
     fun addComment(post: Post, text: String, parentCommentId: String = "") {
         viewModelScope.launch {
             repo.addComment(post, currentProfileOrFallback(), text, parentCommentId)
-                .onSuccess { showToast("Comment posted") }
+                .onSuccess {
+                    dispatchMentionNotifications(text, post.id, "a comment")
+                    showToast("Comment posted")
+                }
                 .onFailure { showToast(it.localizedMessage ?: "Could not post comment") }
         }
     }
@@ -838,9 +1122,10 @@ class LumoraViewModel(
         forwarded: Boolean = false,
     ) {
         viewModelScope.launch {
+            val sender = currentProfileOrFallback()
             communityRepo.sendMessage(
                 chat = chat,
-                sender = currentProfileOrFallback(),
+                sender = sender,
                 text = text,
                 messageType = messageType,
                 mediaData = mediaData,
@@ -848,7 +1133,46 @@ class LumoraViewModel(
                 sharedPostId = sharedPostId,
                 replyToPreview = replyToPreview,
                 forwarded = forwarded,
-            ).onFailure { showToast(it.localizedMessage ?: "Message failed") }
+            ).onSuccess {
+                chat.memberUids.filter { it != currentUserId }.take(5).forEach { peerUid ->
+                    runCatching {
+                        repo.sendNotification(
+                            recipientId = peerUid,
+                            actor = sender,
+                            type = "MESSAGE",
+                            message = when (messageType) {
+                                "IMAGE" -> "sent you a photo"
+                                "VIDEO" -> "sent you a video"
+                                "VOICE" -> "sent a voice note"
+                                "POST_SHARE" -> "shared a BanglaTok video"
+                                else -> "messaged: ${text.trim().take(50)}"
+                            },
+                            targetPostId = chat.id,
+                        )
+                    }
+                }
+            }.onFailure { showToast(it.localizedMessage ?: "Message failed") }
+        }
+    }
+
+    fun sendVideoChatMessage(chat: ChatThread, videoUri: Uri, caption: String = "", replyToPreview: String = "") {
+        viewModelScope.launch {
+            _isBusy.value = true
+            showToast("Uploading video to chat…")
+            val upRes = videoRepo.uploadVideo(videoUri, currentUserId)
+            _isBusy.value = false
+            upRes.onSuccess { uploaded ->
+                sendChatMessage(
+                    chat = chat,
+                    text = caption.ifBlank { "Shared a video clip" },
+                    messageType = "VIDEO",
+                    mediaData = uploaded.playbackUri,
+                    replyToPreview = replyToPreview,
+                )
+                showToast("Video sent!")
+            }.onFailure { err ->
+                showToast(err.localizedMessage ?: "Video message upload failed")
+            }
         }
     }
 
@@ -1104,6 +1428,228 @@ class LumoraViewModel(
                 .onSuccess { showToast("Admin removed: $email") }
                 .onFailure { showToast(it.localizedMessage ?: "Could not remove admin") }
         }
+    }
+
+    // ==================== LIVE AUDIO & VIDEO CALLING ====================
+
+    fun startCall(chat: ChatThread, callType: String) {
+        val safeType = if (callType == "VIDEO") "VIDEO" else "AUDIO"
+        _activeCallChatId.value = chat.id
+        _activeCallType.value = safeType
+        viewModelScope.launch {
+            communityRepo.startCallSession(chat.id, safeType)
+                .onFailure {
+                    _activeCallChatId.value = null
+                    _activeCallType.value = "NONE"
+                    showToast(it.localizedMessage ?: "Could not start call")
+                }
+        }
+    }
+
+    fun acceptIncomingCall(chat: ChatThread) {
+        _activeCallChatId.value = chat.id
+        _activeCallType.value = if (chat.activeCallType == "VIDEO") "VIDEO" else "AUDIO"
+        viewModelScope.launch {
+            communityRepo.acceptCallSession(chat.id)
+                .onFailure { showToast(it.localizedMessage ?: "Could not accept call") }
+        }
+    }
+
+    fun declineIncomingCall(chat: ChatThread) {
+        viewModelScope.launch {
+            communityRepo.endCallSession(
+                chat = chat,
+                sender = currentProfileOrFallback(),
+                callType = chat.activeCallType,
+                durationSec = 0L,
+                missed = true,
+                logEvent = true,
+            )
+            showToast("Call declined")
+        }
+    }
+
+    fun switchActiveCallType(chatId: String, toVideo: Boolean) {
+        val next = if (toVideo) "VIDEO" else "AUDIO"
+        _activeCallType.value = next
+        viewModelScope.launch {
+            communityRepo.upgradeCallType(chatId, next)
+        }
+    }
+
+    fun endActiveCall(chat: ChatThread, callType: String, durationSec: Long) {
+        _activeCallChatId.value = null
+        _activeCallType.value = "NONE"
+        viewModelScope.launch {
+            communityRepo.endCallSession(
+                chat = chat,
+                sender = currentProfileOrFallback(),
+                callType = callType,
+                durationSec = durationSec,
+                missed = false,
+                logEvent = true,
+            )
+        }
+    }
+
+    // ==================== ADMIN ALL-CONTROL & BOOST STUDIO ====================
+
+    fun adminBoostProfileStats(
+        targetUid: String,
+        followersCount: Long? = null,
+        followingCount: Long? = null,
+        profileViewsCount: Long? = null,
+        label: String = "Profile boosted",
+    ) {
+        val map = mutableMapOf<String, Any>()
+        if (followersCount != null) map["followersCount"] = followersCount.coerceAtLeast(0L)
+        if (followingCount != null) map["followingCount"] = followingCount.coerceAtLeast(0L)
+        if (profileViewsCount != null) map["profileViewsCount"] = profileViewsCount.coerceAtLeast(0L)
+        if (map.isEmpty()) return
+        viewModelScope.launch {
+            repo.adminBoostProfile(targetUid, map)
+                .onSuccess { showToast(label) }
+                .onFailure { showToast(it.localizedMessage ?: "Boost failed") }
+        }
+    }
+
+    fun adminBoostPostStats(
+        postId: String,
+        likesCount: Long? = null,
+        viewsCount: Long? = null,
+        repostsCount: Long? = null,
+        label: String = "Post metrics boosted",
+    ) {
+        val map = mutableMapOf<String, Any>()
+        if (likesCount != null) map["likesCount"] = likesCount.coerceAtLeast(0L)
+        if (viewsCount != null) map["viewsCount"] = viewsCount.coerceAtLeast(0L)
+        if (repostsCount != null) map["repostsCount"] = repostsCount.coerceAtLeast(0L)
+        if (map.isEmpty()) return
+        viewModelScope.launch {
+            repo.adminBoostPost(postId, map)
+                .onSuccess { showToast(label) }
+                .onFailure { showToast(it.localizedMessage ?: "Post boost failed") }
+        }
+    }
+
+    fun adminBoostStoryStats(
+        storyId: String,
+        viewsCount: Long? = null,
+        likesCount: Long? = null,
+        label: String = "Story boosted",
+    ) {
+        val map = mutableMapOf<String, Any>()
+        if (viewsCount != null) map["viewsCount"] = viewsCount.coerceAtLeast(0L)
+        if (likesCount != null) map["likesCount"] = likesCount.coerceAtLeast(0L)
+        if (map.isEmpty()) return
+        viewModelScope.launch {
+            repo.adminBoostStory(storyId, map)
+                .onSuccess { showToast(label) }
+                .onFailure { showToast(it.localizedMessage ?: "Story boost failed") }
+        }
+    }
+
+    fun adminToggleUserSuspended(targetUid: String, suspended: Boolean, reason: String = "") {
+        viewModelScope.launch {
+            repo.adminBoostProfile(
+                targetUid,
+                mapOf(
+                    "suspended" to suspended,
+                    "suspendedReason" to if (suspended) reason.trim().ifBlank { "Suspended by Lumora Admin" }.take(200) else "",
+                ),
+            ).onSuccess { showToast(if (suspended) "User suspended" else "User reinstated") }
+                .onFailure { showToast(it.localizedMessage ?: "Suspension update failed") }
+        }
+    }
+
+    fun adminUpdateUserDetails(targetUid: String, displayName: String, bio: String, accountType: String) {
+        val safeType = if (accountType in listOf("PERSONAL", "CREATOR", "BUSINESS")) accountType else "PERSONAL"
+        viewModelScope.launch {
+            repo.adminBoostProfile(
+                targetUid,
+                mapOf(
+                    "displayName" to displayName.trim().ifBlank { "Lumora User" }.take(64),
+                    "bio" to bio.trim().take(220),
+                    "accountType" to safeType,
+                ),
+            ).onSuccess { showToast("Profile updated by Admin") }
+                .onFailure { showToast(it.localizedMessage ?: "Profile update failed") }
+        }
+    }
+
+    fun adminTogglePostSpotlight(post: Post) {
+        viewModelScope.launch {
+            repo.adminBoostPost(post.id, mapOf("featuredSpotlight" to !post.featuredSpotlight))
+                .onSuccess { showToast(if (!post.featuredSpotlight) "Featured in Spotlight" else "Removed from Spotlight") }
+                .onFailure { showToast(it.localizedMessage ?: "Spotlight update failed") }
+        }
+    }
+
+    fun adminToggleTrendingPinned(post: Post) {
+        viewModelScope.launch {
+            repo.adminBoostPost(post.id, mapOf("trendingPinned" to !post.trendingPinned))
+                .onSuccess { showToast(if (!post.trendingPinned) "Pinned to BanglaTok Trending 🔥" else "Removed from Trending") }
+                .onFailure { showToast(it.localizedMessage ?: "Trending update failed") }
+        }
+    }
+
+    fun adminTogglePostComments(post: Post) {
+        viewModelScope.launch {
+            repo.adminBoostPost(post.id, mapOf("commentsDisabled" to !post.commentsDisabled))
+                .onSuccess { showToast(if (!post.commentsDisabled) "Comments locked" else "Comments unlocked") }
+        }
+    }
+
+    fun adminSetPostVisibility(post: Post, visibility: String) {
+        viewModelScope.launch {
+            repo.adminBoostPost(post.id, mapOf("visibility" to visibility))
+                .onSuccess { showToast("Video visibility set to $visibility") }
+        }
+    }
+
+    fun updatePlatformConfig(
+        broadcastBannerEnabled: Boolean,
+        broadcastBannerText: String,
+        broadcastBannerLevel: String,
+        postingEnabled: Boolean,
+        signupsEnabled: Boolean,
+        maintenanceMessage: String,
+        bannerImageUrl: String = platformConfig.value.bannerImageUrl,
+        bannerActionTag: String = platformConfig.value.bannerActionTag,
+        managedCategories: List<String> = platformConfig.value.managedCategories,
+        defaultVideoQuality: String = platformConfig.value.defaultVideoQuality,
+    ) {
+        viewModelScope.launch {
+            communityRepo.updatePlatformConfig(
+                broadcastBannerEnabled = broadcastBannerEnabled,
+                broadcastBannerText = broadcastBannerText,
+                broadcastBannerLevel = broadcastBannerLevel,
+                postingEnabled = postingEnabled,
+                signupsEnabled = signupsEnabled,
+                maintenanceMessage = maintenanceMessage,
+                bannerImageUrl = bannerImageUrl,
+                bannerActionTag = bannerActionTag,
+                managedCategories = managedCategories,
+                defaultVideoQuality = defaultVideoQuality,
+            ).onSuccess { showToast("BanglaTok platform config saved") }
+                .onFailure { showToast(it.localizedMessage ?: "Could not save platform config") }
+        }
+    }
+
+    fun adminUpdateCategories(categories: List<String>) {
+        val cfg = platformConfig.value
+        updatePlatformConfig(
+            broadcastBannerEnabled = cfg.broadcastBannerEnabled,
+            broadcastBannerText = cfg.broadcastBannerText,
+            broadcastBannerLevel = cfg.broadcastBannerLevel,
+            postingEnabled = cfg.postingEnabled,
+            signupsEnabled = cfg.signupsEnabled,
+            maintenanceMessage = cfg.maintenanceMessage,
+            bannerImageUrl = cfg.bannerImageUrl,
+            bannerActionTag = cfg.bannerActionTag,
+            managedCategories = categories,
+            defaultVideoQuality = cfg.defaultVideoQuality,
+        )
     }
 
     suspend fun uploadVideoToCloud(sourceUri: Uri): Result<String> {

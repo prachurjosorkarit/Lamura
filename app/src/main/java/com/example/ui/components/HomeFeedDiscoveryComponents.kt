@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EventAvailable
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -357,6 +358,7 @@ fun FeedCategoryChipsRow(
                 FeedCategory.ALL -> Icons.Rounded.Bolt
                 FeedCategory.VIDEOS -> Icons.Rounded.PlayCircleFilled
                 FeedCategory.PHOTOS -> Icons.Rounded.PhotoLibrary
+                FeedCategory.POLLS -> Icons.Rounded.BarChart
                 FeedCategory.QUOTES -> Icons.Rounded.FormatQuote
             }
             Box(

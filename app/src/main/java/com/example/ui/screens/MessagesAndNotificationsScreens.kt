@@ -127,8 +127,13 @@ import com.example.data.model.ChatThread
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.ui.components.AdminBadge
+import com.example.ui.components.GlossyEmojiPill
+import com.example.ui.components.GlossyIosReactionBar
+import com.example.ui.components.IosStyleEmojiPickerSheet
 import com.example.ui.components.LUMORA_POST_REACTIONS
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.LumoraDualToneIcon
+import com.example.ui.components.LumoraIconType
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.MessengerBlue
 import com.example.ui.components.MessengerChatInfoSheet
@@ -171,17 +176,30 @@ private fun ChatThread.isUnreadFor(uid: String): Boolean {
 @Composable
 fun DirectMessagesScreen(
     viewModel: LumoraViewModel,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onOpenChat: (String) -> Unit,
+    onOpenNotifications: () -> Unit = {},
+    onOpenCreateStory: () -> Unit = {},
+    onOpenStoryViewer: (List<com.example.data.model.StoryItem>, Int) -> Unit = { _, _ -> },
+    onOpenProfile: (String) -> Unit = {},
 ) {
-    BackHandler { onBack() }
+    if (onBack != null) {
+        BackHandler { onBack() }
+    }
     val ext = LocalLumoraColors.current
     val ownProfileState by viewModel.ownProfileState.collectAsStateWithLifecycle()
     val profiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
     val chats by viewModel.chats.collectAsStateWithLifecycle()
+    val notifications by viewModel.notifications.collectAsStateWithLifecycle()
+    val publicStories by viewModel.publicStories.collectAsStateWithLifecycle()
+    val ownStories by viewModel.ownStories.collectAsStateWithLifecycle()
 
     val myProfile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
     val profileById = remember(profiles) { profiles.associateBy { it.userId } }
+    val unreadNotifs = remember(notifications) { notifications.count { !it.read } }
+    val activeStories = remember(ownStories, publicStories) {
+        (ownStories + publicStories).filter { !it.archived }.distinctBy { it.id }
+    }
 
     var activeFolder by remember { mutableStateOf("PRIMARY") }
     var search by remember { mutableStateOf("") }
@@ -242,7 +260,7 @@ fun DirectMessagesScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // Floating Messenger Classic Gradient + Liquid Glass Header
+        // BanglaTok Unified Inbox Header
         LiquidGlassSurface(
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier
@@ -253,11 +271,16 @@ fun DirectMessagesScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp)
-                    .padding(horizontal = 6.dp),
+                    .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                if (onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                } else {
+                    com.example.ui.components.LumoraLogoMark(size = 30.dp)
+                    Spacer(Modifier.width(10.dp))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
@@ -265,7 +288,7 @@ fun DirectMessagesScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            text = "Chats",
+                            text = "Inbox",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.ExtraBold,
                         )
@@ -273,7 +296,7 @@ fun DirectMessagesScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(MessengerClassicBrush)
+                                    .background(com.example.ui.theme.TikTokHotPink)
                                     .padding(horizontal = 8.dp, vertical = 2.dp),
                             ) {
                                 Text(
@@ -286,18 +309,18 @@ fun DirectMessagesScreen(
                         }
                     }
                     Text(
-                        text = "@${myProfile.username.ifBlank { "messenger" }} · Messenger",
+                        text = "@${myProfile.username.ifBlank { "banglatok" }} · Messages & Activity",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MessengerBlue,
+                        color = AuroraCyan,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
-                        .background(MessengerClassicBrush)
+                        .background(com.example.ui.theme.TikTokHotPink)
                         .testTag("dm_new_chat_button")
                         .clickable { showNewChatDialog = true },
                     contentAlignment = Alignment.Center,
@@ -309,15 +332,73 @@ fun DirectMessagesScreen(
                         modifier = Modifier.size(19.dp),
                     )
                 }
-                Spacer(Modifier.width(6.dp))
             }
         }
 
-        // Sleek Messenger Search Bar
+        // BanglaTok Activity & Notifications Banner Card
+        Surface(
+            onClick = onOpenNotifications,
+            shape = RoundedCornerShape(18.dp),
+            color = com.example.ui.theme.TikTokHotPink.copy(alpha = 0.12f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .border(1.dp, com.example.ui.theme.TikTokHotPink.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                .testTag("inbox_activity_banner"),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(com.example.ui.theme.TikTokHotPink),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.NotificationsActive, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Activity & Notifications",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = if (unreadNotifs > 0) "$unreadNotifs new likes, comments, mentions & followers" else "Likes, comments, follows, mentions & reposts",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ext.secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (unreadNotifs > 0) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(com.example.ui.theme.TikTokHotPink)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = if (unreadNotifs > 99) "99+" else unreadNotifs.toString(),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Sleek Inbox Search Bar
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            placeholder = { Text("Search Messenger chats...") },
+            placeholder = { Text("Search messages & friends…") },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = ext.secondaryText) },
             trailingIcon = {
                 if (search.isNotBlank()) {
@@ -330,15 +411,59 @@ fun DirectMessagesScreen(
             shape = RoundedCornerShape(999.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp)
+                .padding(horizontal = 14.dp, vertical = 4.dp)
                 .testTag("dm_search_input"),
         )
 
-        // Active Now + 24h Notes Horizontal Rail
+        // 24h Stories + Active Friends + Notes Rail
         LazyRow(
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "add_24h_story") {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .width(74.dp)
+                        .clickable {
+                            if (ownStories.isNotEmpty()) onOpenStoryViewer(ownStories, 0)
+                            else onOpenCreateStory()
+                        },
+                ) {
+                    Spacer(Modifier.height(22.dp))
+                    StoryRingAvatar(
+                        avatarData = myProfile.avatarData,
+                        fallbackInitial = myProfile.username,
+                        size = 54.dp,
+                        ringState = if (ownStories.isNotEmpty()) StoryRingState.UNSEEN else StoryRingState.NONE,
+                        showAddBadge = ownStories.isEmpty(),
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text("24h Story", style = MaterialTheme.typography.labelSmall, color = com.example.ui.theme.TikTokHotPink, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+            if (activeStories.isNotEmpty()) {
+                val groupedByAuthor = activeStories.groupBy { it.authorId }
+                items(groupedByAuthor.entries.toList(), key = { "story_${it.key}" }) { (authorId, authorStories) ->
+                    val first = authorStories.first()
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .width(74.dp)
+                            .clickable { onOpenStoryViewer(authorStories, 0) },
+                    ) {
+                        Spacer(Modifier.height(22.dp))
+                        StoryRingAvatar(
+                            avatarData = first.authorAvatar,
+                            fallbackInitial = first.authorUsername,
+                            size = 54.dp,
+                            ringState = StoryRingState.UNSEEN,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(first.authorUsername, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
             item(key = "your_note") {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -960,9 +1085,8 @@ fun ChatDetailScreen(
     var lightboxMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var forwardingMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var selectedMsgForActions by remember { mutableStateOf<ChatMessage?>(null) }
-    var activeCallMode by remember { mutableStateOf<String?>(null) }
-    var callMuted by remember { mutableStateOf(false) }
-    var callSpeaker by remember { mutableStateOf(true) }
+    var showComposerEmojiPicker by remember { mutableStateOf(false) }
+    var emojiPickerTargetMessage by remember { mutableStateOf<ChatMessage?>(null) }
     var openedViewOnceIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var viewingOnceMedia by remember { mutableStateOf<String?>(null) }
 
@@ -1104,8 +1228,21 @@ fun ChatDetailScreen(
         }
     }
 
+    val dmVideoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null && chat != null && !isSendingMedia) {
+            viewModel.sendVideoChatMessage(
+                chat = chat,
+                videoUri = uri,
+                replyToPreview = replyPreview,
+            )
+            replyPreview = ""
+        }
+    }
+
     val sharedMediaMessages = remember(messages) {
-        messages.filter { !it.unsent && it.mediaData.isNotBlank() && it.messageType in listOf("IMAGE", "POST_SHARE") }
+        messages.filter { !it.unsent && it.mediaData.isNotBlank() && it.messageType in listOf("IMAGE", "VIDEO", "POST_SHARE") }
             .reversed()
     }
 
@@ -1217,27 +1354,35 @@ fun ChatDetailScreen(
                     }
                     IconButton(
                         onClick = {
-                            activeCallMode = "AUDIO"
-                            chat?.let {
-                                viewModel.updateChatMetadata(it.id, mapOf("activeCallType" to "AUDIO", "activeCallHostId" to viewModel.currentUserId))
-                                viewModel.sendChatMessage(it, "Started an Audio Call", messageType = "CALL_EVENT")
-                            }
+                            chat?.let { viewModel.startCall(it, "AUDIO") }
                         },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("chat_audio_call_button"),
                     ) {
-                        Icon(Icons.Filled.Call, contentDescription = "Audio call", tint = activeTheme.accent, modifier = Modifier.size(20.dp))
+                        LumoraDualToneIcon(
+                            type = LumoraIconType.AUDIO_CALL,
+                            contentDescription = "Audio call",
+                            size = 22.dp,
+                            selected = true,
+                            activeTint = activeTheme.accent,
+                        )
                     }
                     IconButton(
                         onClick = {
-                            activeCallMode = "VIDEO"
-                            chat?.let {
-                                viewModel.updateChatMetadata(it.id, mapOf("activeCallType" to "VIDEO", "activeCallHostId" to viewModel.currentUserId))
-                                viewModel.sendChatMessage(it, "Started a Video Call", messageType = "CALL_EVENT")
-                            }
+                            chat?.let { viewModel.startCall(it, "VIDEO") }
                         },
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("chat_video_call_button"),
                     ) {
-                        Icon(Icons.Filled.Videocam, contentDescription = "Video call", tint = activeTheme.accent, modifier = Modifier.size(21.dp))
+                        LumoraDualToneIcon(
+                            type = LumoraIconType.VIDEO_CALL,
+                            contentDescription = "Video call",
+                            size = 22.dp,
+                            selected = true,
+                            activeTint = activeTheme.accent,
+                        )
                     }
                     IconButton(
                         onClick = {
@@ -1354,23 +1499,61 @@ fun ChatDetailScreen(
                     }
 
                     if (msg.messageType == "CALL_EVENT") {
+                        val isVideoEvent = msg.text.contains("Video", ignoreCase = true)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 6.dp),
+                                .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
-                                shape = RoundedCornerShape(999.dp),
-                                modifier = Modifier.border(0.6.dp, ext.hairlineBorder, RoundedCornerShape(999.dp)),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                                shape = RoundedCornerShape(20.dp),
+                                modifier = Modifier
+                                    .border(
+                                        width = 1.dp,
+                                        color = activeTheme.accent.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(20.dp),
+                                    )
+                                    .clickable {
+                                        chat?.let { viewModel.startCall(it, if (isVideoEvent) "VIDEO" else "AUDIO") }
+                                    },
                             ) {
-                                Text(
-                                    text = "${msg.senderUsername}: ${msg.text} · ${formatMessageClockTime(msg.createdAt)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ext.secondaryText,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(activeTheme.accent.copy(alpha = 0.18f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        LumoraDualToneIcon(
+                                            type = if (isVideoEvent) LumoraIconType.VIDEO_CALL else LumoraIconType.AUDIO_CALL,
+                                            contentDescription = null,
+                                            size = 17.dp,
+                                            selected = true,
+                                            activeTint = activeTheme.accent,
+                                        )
+                                    }
+                                    Column {
+                                        Text(
+                                            text = msg.text,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = "${msg.senderUsername} · ${formatMessageClockTime(msg.createdAt)} · Tap to call back",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ext.secondaryText,
+                                            fontSize = 10.sp,
+                                        )
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -1620,6 +1803,58 @@ fun ChatDetailScreen(
                                                     accentColor = activeTheme.accent,
                                                 )
                                             }
+                                            msg.messageType == "VIDEO" -> {
+                                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Filled.Videocam,
+                                                            contentDescription = null,
+                                                            tint = if (isMine) Color.White else AuroraCyan,
+                                                            modifier = Modifier.size(16.dp),
+                                                        )
+                                                        Text(
+                                                            text = "VIDEO CLIP",
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            letterSpacing = 0.8.sp,
+                                                            color = if (isMine) Color.White else AuroraCyan,
+                                                        )
+                                                    }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(164.dp)
+                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .background(Color(0xFF0E1320)),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        if (msg.mediaData.isNotBlank()) {
+                                                            LumoraMediaSurface(msg.mediaData, modifier = Modifier.fillMaxSize())
+                                                        }
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(46.dp)
+                                                                .clip(CircleShape)
+                                                                .background(com.example.ui.theme.TikTokHotPink.copy(alpha = 0.9f)),
+                                                            contentAlignment = Alignment.Center,
+                                                        ) {
+                                                            Icon(Icons.Filled.Videocam, contentDescription = "Shared video", tint = Color.White, modifier = Modifier.size(22.dp))
+                                                        }
+                                                    }
+                                                    if (msg.text.isNotBlank()) {
+                                                        Text(
+                                                            text = msg.text,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                        )
+                                                    }
+                                                }
+                                            }
                                             msg.messageType == "POST_SHARE" -> {
                                                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Row(
@@ -1633,7 +1868,7 @@ fun ChatDetailScreen(
                                                             modifier = Modifier.size(13.dp),
                                                         )
                                                         Text(
-                                                            text = "SHARED LUMORA POST",
+                                                            text = "SHARED BANGLATOK VIDEO",
                                                             fontSize = 9.sp,
                                                             fontWeight = FontWeight.ExtraBold,
                                                             letterSpacing = 0.8.sp,
@@ -1893,9 +2128,20 @@ fun ChatDetailScreen(
                                 dmPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
                             enabled = !isSendingMedia,
-                            modifier = Modifier.size(38.dp),
+                            modifier = Modifier.size(36.dp),
                         ) {
-                            Icon(Icons.Filled.Photo, contentDescription = "Send photo", tint = activeTheme.accent, modifier = Modifier.size(21.dp))
+                            Icon(Icons.Filled.Photo, contentDescription = "Send photo", tint = activeTheme.accent, modifier = Modifier.size(20.dp))
+                        }
+                        IconButton(
+                            onClick = {
+                                dmVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                            },
+                            enabled = !isSendingMedia,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("chat_send_video_button"),
+                        ) {
+                            Icon(Icons.Filled.Videocam, contentDescription = "Send video", tint = com.example.ui.theme.TikTokHotPink, modifier = Modifier.size(20.dp))
                         }
                         IconButton(
                             onClick = {
@@ -1903,9 +2149,9 @@ fun ChatDetailScreen(
                                 dmPhotoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             },
                             enabled = !isSendingMedia,
-                            modifier = Modifier.size(36.dp),
+                            modifier = Modifier.size(34.dp),
                         ) {
-                            Icon(Icons.Rounded.Timer, contentDescription = "Send view-once photo", tint = AuroraMagenta, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Rounded.Timer, contentDescription = "Send view-once photo", tint = AuroraMagenta, modifier = Modifier.size(19.dp))
                         }
                         IconButton(
                             onClick = {
@@ -1918,7 +2164,22 @@ fun ChatDetailScreen(
                                 .size(36.dp)
                                 .testTag("chat_voice_record_button"),
                         ) {
-                            Icon(Icons.Filled.Mic, contentDescription = "Record voice note", tint = activeTheme.accent, modifier = Modifier.size(20.dp))
+                            LumoraDualToneIcon(
+                                type = LumoraIconType.MIC,
+                                contentDescription = "Record voice note",
+                                size = 20.dp,
+                                selected = true,
+                                activeTint = activeTheme.accent,
+                            )
+                        }
+                        IconButton(
+                            onClick = { showComposerEmojiPicker = true },
+                            enabled = !isSendingMedia,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .testTag("chat_emoji_picker_button"),
+                        ) {
+                            Text("😊", fontSize = 19.sp)
                         }
 
                         OutlinedTextField(
@@ -1978,57 +2239,16 @@ fun ChatDetailScreen(
                                         Text(quickEmoji, fontSize = 22.sp)
                                     }
                                     else -> {
-                                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = activeTheme.accent)
+                                        LumoraDualToneIcon(
+                                            type = LumoraIconType.SEND,
+                                            contentDescription = "Send",
+                                            size = 22.dp,
+                                            selected = true,
+                                            activeTint = activeTheme.accent,
+                                        )
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Fullscreen Native Call Overlay
-        if (activeCallMode != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF0A1229), Color(0xFF1D1540), Color.Black))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    StoryRingAvatar(
-                        avatarData = peerProfile?.avatarData.orEmpty(),
-                        fallbackInitial = resolvedTitle,
-                        size = 96.dp,
-                        ringState = StoryRingState.LIVE,
-                    )
-                    Text(resolvedTitle, color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Text("${activeCallMode} Call · Connected via Lumora Live Signaling", color = AuroraCyan, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(36.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        IconButton(
-                            onClick = { callMuted = !callMuted },
-                            modifier = Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
-                        ) {
-                            Icon(if (callMuted) Icons.Filled.MicOff else Icons.Filled.Mic, contentDescription = "Mute", tint = Color.White)
-                        }
-                        IconButton(
-                            onClick = { callSpeaker = !callSpeaker },
-                            modifier = Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)),
-                        ) {
-                            Icon(Icons.Filled.VolumeUp, contentDescription = "Speaker", tint = if (callSpeaker) AuroraCyan else Color.White)
-                        }
-                        IconButton(
-                            onClick = {
-                                activeCallMode = null
-                                chat?.let {
-                                    viewModel.updateChatMetadata(it.id, mapOf("activeCallType" to "NONE", "activeCallHostId" to ""))
-                                }
-                            },
-                            modifier = Modifier.size(56.dp).clip(CircleShape).background(LumoraHeartRed),
-                        ) {
-                            Icon(Icons.Filled.CallEnd, contentDescription = "End call", tint = Color.White)
                         }
                     }
                 }
@@ -2135,32 +2355,28 @@ fun ChatDetailScreen(
             ) {
                 if (!msg.unsent) {
                     Row(
-                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 6.dp),
                     ) {
-                        LUMORA_POST_REACTIONS.forEach { emoji ->
-                            val picked = msg.reactionEmoji == emoji
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(CircleShape)
-                                    .background(if (picked) activeTheme.accent.copy(alpha = 0.28f) else MaterialTheme.colorScheme.surfaceVariant)
-                                    .border(
-                                        width = if (picked) 1.5.dp else 0.dp,
-                                        color = if (picked) activeTheme.accent else Color.Transparent,
-                                        shape = CircleShape,
-                                    )
-                                    .clickable {
-                                        viewModel.toggleReactToMessage(chatId, msg.id, emoji, msg.reactionEmoji)
-                                        selectedMsgForActions = null
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(emoji, fontSize = 22.sp)
-                            }
-                        }
+                        GlossyIosReactionBar(
+                            selectedEmoji = msg.reactionEmoji.takeIf { it.isNotBlank() },
+                            onSelectEmoji = { emoji ->
+                                viewModel.toggleReactToMessage(chatId, msg.id, emoji, msg.reactionEmoji)
+                                selectedMsgForActions = null
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                        GlossyEmojiPill(
+                            emoji = "+",
+                            size = 40.dp,
+                            onClick = {
+                                emojiPickerTargetMessage = msg
+                                selectedMsgForActions = null
+                            },
+                        )
                     }
                     HorizontalDivider(color = ext.hairlineBorder)
 
@@ -2266,6 +2482,26 @@ fun ChatDetailScreen(
             }
         }
     }
+
+    // Glossy iOS Emoji Picker Sheet (for Composer or Message Reaction)
+    if (showComposerEmojiPicker) {
+        IosStyleEmojiPickerSheet(
+            title = "iOS Emoji Picker",
+            onSelectEmoji = { emoji ->
+                inputText = (inputText + emoji).take(2000)
+            },
+            onDismiss = { showComposerEmojiPicker = false },
+        )
+    }
+    emojiPickerTargetMessage?.let { targetMsg ->
+        IosStyleEmojiPickerSheet(
+            title = "React to Message",
+            onSelectEmoji = { emoji ->
+                viewModel.toggleReactToMessage(chatId, targetMsg.id, emoji, targetMsg.reactionEmoji)
+            },
+            onDismiss = { emojiPickerTargetMessage = null },
+        )
+    }
 }
 
 @Composable
@@ -2317,6 +2553,42 @@ fun NotificationsScreen(
                 }
             }
         }
+        var selectedNotifFilter by remember { mutableStateOf("ALL") }
+        val notifFilters = listOf(
+            "ALL" to "All",
+            "LIKE" to "Likes",
+            "COMMENT" to "Comments",
+            "FOLLOW" to "Followers",
+            "MENTION" to "Mentions",
+            "REPOST" to "Reposts",
+            "MESSAGE" to "Messages",
+        )
+        val filteredNotifications = remember(notifications, selectedNotifFilter) {
+            if (selectedNotifFilter == "ALL") notifications
+            else notifications.filter { it.type.equals(selectedNotifFilter, ignoreCase = true) }
+        }
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(notifFilters) { (key, label) ->
+                val active = selectedNotifFilter == key
+                Surface(
+                    onClick = { selectedNotifFilter = key },
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (active) com.example.ui.theme.TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                ) {
+                    Text(
+                        text = label,
+                        color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                    )
+                }
+            }
+        }
         HorizontalDivider(color = ext.hairlineBorder)
 
         LazyColumn(
@@ -2339,12 +2611,12 @@ fun NotificationsScreen(
                             Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Enable push alerts", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                Text("Get instant alerts for likes, comments, DMs & follows.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
+                                Text("Get instant alerts for likes, comments, mentions, reposts & DMs.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
                             }
                             Spacer(Modifier.width(8.dp))
                             Button(
                                 onClick = { notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-                                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.TikTokHotPink, contentColor = Color.White),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             ) {
                                 Text("Allow", fontSize = 12.sp)
@@ -2371,7 +2643,7 @@ fun NotificationsScreen(
                                     Text("@${req.followerUsername}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                     Button(
                                         onClick = { viewModel.respondFollowRequest(req, true) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue, contentColor = Color.White),
+                                        colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.TikTokHotPink, contentColor = Color.White),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     ) { Text("Confirm", fontSize = 12.sp) }
                                     Spacer(Modifier.width(6.dp))
@@ -2385,19 +2657,19 @@ fun NotificationsScreen(
                 }
             }
 
-            if (notifications.isEmpty()) {
+            if (filteredNotifications.isEmpty()) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-                        Text("You're all caught up! Likes, comments, mentions, and follows will appear here.", color = ext.secondaryText)
+                        Text("You're all caught up! Likes, comments, mentions, reposts, and followers will appear here.", color = ext.secondaryText, textAlign = TextAlign.Center)
                     }
                 }
             } else {
-                items(notifications, key = { it.id }) { item ->
+                items(filteredNotifications, key = { it.id }) { item ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (!item.read) LumoraBlue.copy(alpha = 0.08f) else Color.Transparent)
+                            .background(if (!item.read) com.example.ui.theme.TikTokHotPink.copy(alpha = 0.08f) else Color.Transparent)
                             .clickable { onOpenProfile(item.actorId) }
                             .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -2424,7 +2696,7 @@ fun NotificationsScreen(
                                         ),
                                     )
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.TikTokHotPink, contentColor = Color.White),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             ) {
                                 Text("Follow Back", fontSize = 12.sp)

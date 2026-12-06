@@ -181,6 +181,8 @@ fun SettingsScreen(
 
     val themeMode by themePrefs.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.DARK)
     val knownAccounts by themePrefs.knownAccounts.collectAsStateWithLifecycle(initialValue = emptyList())
+    val savedVideoQuality by themePrefs.videoQuality.collectAsStateWithLifecycle(initialValue = "Auto")
+    val localLoginHistory by themePrefs.loginHistory.collectAsStateWithLifecycle(initialValue = emptyList())
     val ownProfileState by viewModel.ownProfileState.collectAsStateWithLifecycle()
     val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
     val settingsOrNull by viewModel.privateSettings.collectAsStateWithLifecycle()
@@ -683,12 +685,12 @@ fun SettingsScreen(
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("Lumora Admin Center", color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("BanglaTok Admin Panel", color = Color.White, fontWeight = FontWeight.Bold)
                                     AdminCrownPill(label = "ADMIN")
                                 }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    "Moderation, Badges, Admins & Cloud SQL Video Storage",
+                                    "Users, Video Moderation, Trending, Banners, Categories & Analytics",
                                     color = Color(0xFFFDE68A).copy(alpha = 0.85f),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
@@ -725,9 +727,18 @@ fun SettingsScreen(
                             .clickable { onSignOut() }
                             .padding(horizontal = 16.dp, vertical = 13.dp),
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(14.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        com.example.ui.components.BanglaTokBannerLogo(height = 42.dp)
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = "Prachurjo Sorkar Porosh (sorkarporosh6@gmail.com) · © 2026 Lumora",
+                        text = "BanglaTok · Security, Privacy & Creator Controls",
                         style = MaterialTheme.typography.labelSmall,
                         color = ext.secondaryText,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -777,22 +788,41 @@ fun SettingsScreen(
                         }
                         HorizontalDivider(color = ext.hairlineBorder)
                         SettingsToggleRow(
-                            title = "Two-Factor Authentication (2FA)",
+                            title = "Two-Step Verification (2FA)",
                             subtitle = "Require verified Google security challenge on new logins",
                             checked = settings.twoFactorEnabled,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("twoFactorEnabled" to it), "Security preference updated") },
+                            onCheckedChange = { viewModel.updateSettings(mapOf("twoFactorEnabled" to it), "Two-step verification updated") },
                         )
-                        Text(
-                            text = "Where you're logged in: Active Android device via Google Credential Manager",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = LumoraGreen,
-                        )
-                        if (knownAccounts.isNotEmpty()) {
+                        HorizontalDivider(color = ext.hairlineBorder)
+                        Text("Login History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        val mergedLoginHistory = remember(settings.loginHistory, localLoginHistory) {
+                            (settings.loginHistory + localLoginHistory).distinct().take(10)
+                        }
+                        if (mergedLoginHistory.isEmpty()) {
                             Text(
-                                text = "Connected accounts on device: ${knownAccounts.joinToString(", ")}",
+                                text = "Active Android device via Google Credential Manager",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = ext.secondaryText,
+                                color = LumoraGreen,
                             )
+                        } else {
+                            mergedLoginHistory.forEachIndexed { idx, entry ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(Icons.Filled.History, contentDescription = null, tint = if (idx == 0) LumoraGreen else ext.secondaryText, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = if (idx == 0) "$entry (Active now)" else entry,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (idx == 0) LumoraGreen else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
                         }
                         OutlinedButton(
                             onClick = {
@@ -1075,11 +1105,31 @@ fun SettingsScreen(
                     }
 
                     SettingsSheet.INTERACTIONS -> {
-                        Text("Tags, comments & sharing", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Comments & Download Permissions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            "You can turn off commenting, pin comments, and control tags per post from any post's ••• menu or Create Studio.",
+                            "Control who can comment on your BanglaTok videos by default and whether viewers can download your videos.",
                             style = MaterialTheme.typography.bodySmall,
                             color = ext.secondaryText,
+                        )
+                        Text("Default Comment Control", fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("EVERYONE" to "Everyone", "FRIENDS" to "Friends", "NO_ONE" to "No One").forEach { (key, label) ->
+                                FilterChip(
+                                    selected = settings.commentControlDefault == key,
+                                    onClick = {
+                                        viewModel.updateSettings(mapOf("commentControlDefault" to key), "Comment control set to $label")
+                                    },
+                                    label = { Text(label) },
+                                )
+                            }
+                        }
+                        SettingsToggleRow(
+                            title = "Allow Video Downloads",
+                            subtitle = "Let viewers save your public BanglaTok videos offline",
+                            checked = settings.allowDownloadDefault,
+                            onCheckedChange = {
+                                viewModel.updateSettings(mapOf("allowDownloadDefault" to it), if (it) "Downloads allowed" else "Downloads disabled")
+                            },
                         )
                         SettingsToggleRow(
                             title = "Filter comments with Hidden Words",
@@ -1225,7 +1275,20 @@ fun SettingsScreen(
                     }
 
                     SettingsSheet.DATA_MEDIA -> {
-                        Text("Media quality & Cloud Video Storage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Video Quality & Storage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text("Preferred Playback Quality", fontWeight = FontWeight.SemiBold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            com.example.data.model.VideoQualityOption.entries.forEach { qOpt ->
+                                FilterChip(
+                                    selected = savedVideoQuality == qOpt.label,
+                                    onClick = {
+                                        scope.launch { themePrefs.setVideoQuality(qOpt.label) }
+                                        viewModel.showToast("Video quality set to ${qOpt.label}")
+                                    },
+                                    label = { Text(qOpt.label, fontSize = 12.sp) },
+                                )
+                            }
+                        }
                         LiquidGlassSurface(
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),
@@ -1242,22 +1305,17 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.labelLarge,
                                 )
-                                Text(
-                                    text = "Videos upload automatically from Spark Studio to cloud storage and stream seamlessly on every device. Admins can connect a dedicated Cloud SQL REST API inside Admin Center -> Cloud SQL.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ext.secondaryText,
-                                )
                             }
                         }
                         SettingsToggleRow(
                             title = "Use less mobile data",
-                            subtitle = "Reduce media preloading when on cellular connections",
+                            subtitle = "Reduce video preloading on cellular connections",
                             checked = settings.dataSaverEnabled,
                             onCheckedChange = { viewModel.updateSettings(mapOf("dataSaverEnabled" to it)) },
                         )
                         SettingsToggleRow(
                             title = "Upload at highest quality",
-                            subtitle = "Always upload crisp photos, carousels, and Motion Reels",
+                            subtitle = "Always upload crisp 9:16 HD BanglaTok videos",
                             checked = settings.highQualityUploads,
                             onCheckedChange = { viewModel.updateSettings(mapOf("highQualityUploads" to it)) },
                         )
@@ -1506,6 +1564,22 @@ private fun SettingsToggleRow(
 
 @Composable
 fun AdminCenterScreen(
+    viewModel: LumoraViewModel,
+    themePrefs: ThemePreferences,
+    onBack: () -> Unit,
+    onOpenProfile: (String) -> Unit,
+) {
+    AdminCommandCenterScreen(
+        viewModel = viewModel,
+        themePrefs = themePrefs,
+        onBack = onBack,
+        onOpenProfile = onOpenProfile,
+    )
+}
+
+@Suppress("unused")
+@Composable
+private fun LegacyAdminCenterScreen(
     viewModel: LumoraViewModel,
     themePrefs: ThemePreferences,
     onBack: () -> Unit,

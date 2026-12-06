@@ -8,7 +8,9 @@ import com.example.data.model.ChatThread
 import com.example.data.model.CommunityEvent
 import com.example.data.model.ModerationReport
 import com.example.data.model.PlatformAnnouncement
+import com.example.data.model.PlatformConfig
 import com.example.data.model.PublicProfile
+import java.util.UUID
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -93,7 +95,7 @@ class LumoraCommunityRepository(
         val isGroup = allUids.size > 2
         val title = when {
             groupTitle.isNotBlank() -> groupTitle.trim().take(80)
-            otherMembers.size == 1 -> otherMembers.first().username.ifBlank { "Lumora Friend" }
+            otherMembers.size == 1 -> otherMembers.first().username.ifBlank { "BanglaTok Friend" }
             else -> allNames.joinToString(", ").take(80)
         }
         return try {
@@ -125,11 +127,14 @@ class LumoraCommunityRepository(
                         "vanishMode" to false,
                         "pinnedByUids" to emptyList<String>(),
                         "mutedByUids" to emptyList<String>(),
-                        "lastMessageText" to "Started a Lumora conversation",
+                        "lastMessageText" to "Started a BanglaTok chat",
                         "lastMessageSenderId" to uid,
                         "typingUids" to emptyList<String>(),
                         "activeCallType" to "NONE",
                         "activeCallHostId" to "",
+                        "activeCallStatus" to "IDLE",
+                        "activeCallId" to "",
+                        "activeCallStartedAt" to 0L,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp(),
                     ),
@@ -156,7 +161,7 @@ class LumoraCommunityRepository(
         forwarded: Boolean = false,
     ): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
-        val safeType = if (messageType in listOf("TEXT", "IMAGE", "VOICE", "POST_SHARE", "POLL", "VIEW_ONCE", "CALL_EVENT")) messageType else "TEXT"
+        val safeType = if (messageType in listOf("TEXT", "IMAGE", "VIDEO", "VOICE", "POST_SHARE", "POLL", "VIEW_ONCE", "CALL_EVENT")) messageType else "TEXT"
         val cleanText = text.trim().take(2000)
         return try {
             val msgRef = db.collection("chats").document(chat.id).collection("messages").document()
@@ -183,8 +188,9 @@ class LumoraCommunityRepository(
             ).await()
             val preview = when (safeType) {
                 "IMAGE" -> if (forwarded) "Forwarded a photo" else "Sent a photo"
+                "VIDEO" -> if (forwarded) "Forwarded a video" else "Sent a video"
                 "VOICE" -> "Voice message (${voiceDurationSec.coerceAtLeast(1L)}s)"
-                "POST_SHARE" -> "Shared a post"
+                "POST_SHARE" -> "Shared a video"
                 "VIEW_ONCE" -> "View-once photo"
                 "CALL_EVENT" -> cleanText
                 else -> cleanText.ifBlank { chat.quickEmoji.ifBlank { "👍" } }
@@ -377,6 +383,102 @@ class LumoraCommunityRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId/messages/$messageId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun startCallSession(chatId: String, callType: String): Result<String> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        val safeType = if (callType == "VIDEO") "VIDEO" else "AUDIO"
+        val callId = "call_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+        return try {
+            db.collection("chats").document(chatId).update(
+                mapOf(
+                    "activeCallType" to safeType,
+                    "activeCallHostId" to uid,
+                    "activeCallStatus" to "RINGING",
+                    "activeCallId" to callId,
+                    "activeCallStartedAt" to System.currentTimeMillis(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(callId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun acceptCallSession(chatId: String): Result<Unit> {
+        return try {
+            requireUserId()
+            db.collection("chats").document(chatId).update(
+                mapOf(
+                    "activeCallStatus" to "CONNECTED",
+                    "activeCallStartedAt" to System.currentTimeMillis(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun upgradeCallType(chatId: String, callType: String): Result<Unit> {
+        val safeType = if (callType == "VIDEO") "VIDEO" else "AUDIO"
+        return updateChatMetadata(chatId, mapOf("activeCallType" to safeType))
+    }
+
+    suspend fun endCallSession(
+        chat: ChatThread,
+        sender: PublicProfile,
+        callType: String,
+        durationSec: Long,
+        missed: Boolean = false,
+        logEvent: Boolean = true,
+    ): Result<Unit> {
+        return try {
+            requireUserId()
+            db.collection("chats").document(chat.id).update(
+                mapOf(
+                    "activeCallType" to "NONE",
+                    "activeCallHostId" to "",
+                    "activeCallStatus" to "IDLE",
+                    "activeCallId" to "",
+                    "activeCallStartedAt" to 0L,
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            if (logEvent) {
+                val label = if (callType == "VIDEO") "Video call" else "Audio call"
+                val eventText = when {
+                    missed -> "Missed ${label.lowercase()}"
+                    durationSec > 0L -> {
+                        val mins = durationSec / 60L
+                        val secs = durationSec % 60L
+                        "$label · %02d:%02d".format(mins, secs)
+                    }
+                    else -> "$label ended"
+                }
+                sendMessage(
+                    chat = chat,
+                    sender = sender,
+                    text = eventText,
+                    messageType = "CALL_EVENT",
+                    voiceDurationSec = durationSec.coerceIn(0L, 300L),
+                )
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "chats/${chat.id}")
             Result.failure(e)
         }
     }
@@ -817,6 +919,73 @@ class LumoraCommunityRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, "adminsByEmail/$cleanEmail")
+            Result.failure(e)
+        }
+    }
+
+    // ==================== GLOBAL PLATFORM CONFIG ====================
+
+    fun observePlatformConfig(uid: String): Flow<PlatformConfig> = flow {
+        require(uid.isNotBlank())
+        emitAll(
+            db.collection("platform_config").document("global")
+                .snapshots()
+                .map { snap ->
+                    if (snap.exists()) {
+                        snap.toObject(PlatformConfig::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                            ?: PlatformConfig()
+                    } else {
+                        PlatformConfig()
+                    }
+                }
+                .catch { error ->
+                    val fsErr = generateSequence(error) { it.cause }
+                        .filterIsInstance<FirebaseFirestoreException>()
+                        .firstOrNull()
+                    if (fsErr == null && error is CancellationException) throw error
+                    emit(PlatformConfig())
+                },
+        )
+    }
+
+    suspend fun updatePlatformConfig(
+        broadcastBannerEnabled: Boolean,
+        broadcastBannerText: String,
+        broadcastBannerLevel: String,
+        postingEnabled: Boolean,
+        signupsEnabled: Boolean,
+        maintenanceMessage: String,
+        bannerImageUrl: String = "",
+        bannerActionTag: String = "",
+        managedCategories: List<String> = listOf(
+            "Comedy", "Music", "Dance", "Vlog", "Tech", "Gaming", "Food", "Sports", "Education", "Travel",
+        ),
+        defaultVideoQuality: String = "Auto",
+    ): Result<Unit> {
+        val safeLevel = if (broadcastBannerLevel in listOf("INFO", "PROMO", "ALERT")) broadcastBannerLevel else "INFO"
+        val cleanCategories = managedCategories.map { it.trim().take(32) }.filter { it.isNotBlank() }.distinct().take(24)
+        return try {
+            requireUserId()
+            db.collection("platform_config").document("global").set(
+                mapOf(
+                    "broadcastBannerEnabled" to broadcastBannerEnabled,
+                    "broadcastBannerText" to broadcastBannerText.trim().take(240),
+                    "broadcastBannerLevel" to safeLevel,
+                    "bannerImageUrl" to bannerImageUrl.trim().take(290000),
+                    "bannerActionTag" to bannerActionTag.trim().take(64),
+                    "managedCategories" to cleanCategories,
+                    "defaultVideoQuality" to defaultVideoQuality.trim().ifBlank { "Auto" }.take(24),
+                    "postingEnabled" to postingEnabled,
+                    "signupsEnabled" to signupsEnabled,
+                    "maintenanceMessage" to maintenanceMessage.trim().take(240),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "platform_config/global")
             Result.failure(e)
         }
     }
