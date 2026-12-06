@@ -447,18 +447,20 @@ fun BanglaTokHomeScreen(
                     }
                 }
 
-                // Search Icon -> Discover
+                // Custom SF-Symbol Search Icon -> Discover
                 IconButton(
                     onClick = { onOpenDiscover("") },
                     modifier = Modifier
                         .size(40.dp)
                         .testTag("home_search_button"),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.Search,
+                    LumoraDualToneIcon(
+                        type = LumoraIconType.SEARCH,
                         contentDescription = "Search BanglaTok",
+                        size = 24.dp,
+                        selected = false,
                         tint = Color.White,
-                        modifier = Modifier.size(24.dp),
+                        inactiveTint = Color.White,
                     )
                 }
             }
@@ -1371,7 +1373,7 @@ private fun BanglaTokVideoPage(
             TikTokRailAction(
                 type = LumoraIconType.BOOKMARK,
                 selected = isSaved,
-                activeTint = Color(0xFFFFD166),
+                activeTint = Color(0xFFFACC15),
                 count = formatCompactCount(video.savesCount + saveDelta),
                 tag = "feed_save_${video.id}",
                 onClick = onSave,
@@ -1379,7 +1381,7 @@ private fun BanglaTokVideoPage(
             TikTokRailAction(
                 type = LumoraIconType.REPOST,
                 selected = isReposted,
-                activeTint = TikTokTeal,
+                activeTint = Color(0xFF22C55E),
                 count = formatCompactCount(video.repostsCount + repostDelta),
                 tag = "feed_repost_${video.id}",
                 onClick = onRepost,
@@ -1600,6 +1602,12 @@ private fun TikTokRailAction(
         }
     }
 
+    val repostSpin by animateFloatAsState(
+        targetValue = if (type == LumoraIconType.REPOST && selected) 180f else 0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow),
+        label = "rail_spin_$tag",
+    )
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
@@ -1607,15 +1615,26 @@ private fun TikTokRailAction(
             .clickable(onClick = onClick),
     ) {
         Box(
-            modifier = Modifier.size(38.dp),
+            modifier = Modifier.size(40.dp),
             contentAlignment = Alignment.Center,
         ) {
+            // Subtle dark ambient halo so filled white SF-Symbol icons stay razor-sharp over bright scenes
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.34f), Color.Transparent),
+                        ),
+                    ),
+            )
             if (selected && sparkle.value in 0.02f..0.98f) {
                 val p = sparkle.value
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val cx = size.width / 2f
                     val cy = size.height / 2f
-                    val rOuter = size.minDimension * (0.28f + 0.36f * p)
+                    val rOuter = size.minDimension * (0.28f + 0.38f * p)
                     val dotAlpha = (1f - p).coerceIn(0f, 1f)
                     for (i in 0 until 6) {
                         val rad = Math.toRadians(i * 60.0 + 18.0)
@@ -1632,11 +1651,14 @@ private fun TikTokRailAction(
             LumoraDualToneIcon(
                 type = type,
                 contentDescription = count,
-                size = 30.dp,
+                size = 31.dp,
                 selected = selected,
                 activeTint = activeTint,
                 inactiveTint = Color.White,
-                modifier = Modifier.scale(scale),
+                filledStyle = true,
+                modifier = Modifier
+                    .scale(scale)
+                    .graphicsLayer { rotationZ = repostSpin },
             )
         }
         Spacer(Modifier.height(1.dp))

@@ -137,6 +137,7 @@ fun LumoraDualToneIcon(
     inactiveTint: Color? = null,
     activeTint: Color = Color(0xFF00E5FF),
     secondaryTint: Color = Color(0xFF0066FF),
+    filledStyle: Boolean = false,
 ) {
     val scale by animateFloatAsState(
         targetValue = if (selected) 1.08f else 1f,
@@ -148,14 +149,16 @@ fun LumoraDualToneIcon(
     )
 
     val resolvedInactive = inactiveTint ?: tint
-    val strokeColor = if (selected) activeTint else resolvedInactive
-    // Crisp modern SF-Symbol / TikTok-style rendering: solid clean fill when selected, refined minimal outline when inactive
+    val isFilled = selected || filledStyle
+    val effectiveColor = if (selected) activeTint else resolvedInactive
     val fillBrush = if (selected) {
         Brush.linearGradient(listOf(activeTint, activeTint.copy(alpha = 0.90f)))
+    } else if (filledStyle) {
+        Brush.linearGradient(listOf(resolvedInactive, resolvedInactive.copy(alpha = 0.92f)))
     } else {
-        Brush.linearGradient(listOf(resolvedInactive.copy(alpha = 0.06f), resolvedInactive.copy(alpha = 0.02f)))
+        Brush.linearGradient(listOf(resolvedInactive.copy(alpha = 0.08f), resolvedInactive.copy(alpha = 0.03f)))
     }
-    val strokeBrush = Brush.linearGradient(listOf(strokeColor, strokeColor))
+    val strokeBrush = Brush.linearGradient(listOf(effectiveColor, effectiveColor))
 
     Canvas(
         modifier = modifier
@@ -169,7 +172,7 @@ fun LumoraDualToneIcon(
     ) {
         val w = this.size.width
         val h = this.size.height
-        val sw = (w * 0.078f).coerceIn(1.55f, 4.6f)
+        val sw = (w * 0.082f).coerceIn(1.7f, 4.8f)
         val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
         when (type) {
@@ -178,11 +181,11 @@ fun LumoraDualToneIcon(
             LumoraIconType.CREATE -> drawCreateIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.REELS -> drawReelsIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.PROFILE -> drawProfileIcon(w, h, fillBrush, strokeBrush, stroke, selected)
-            LumoraIconType.HEART -> drawHeartIcon(w, h, fillBrush, strokeBrush, stroke, selected, activeTint)
-            LumoraIconType.COMMENT -> drawCommentIcon(w, h, fillBrush, strokeBrush, stroke, selected, activeTint)
-            LumoraIconType.REPOST -> drawRepostIcon(w, h, fillBrush, strokeBrush, stroke)
-            LumoraIconType.SHARE -> drawShareIcon(w, h, fillBrush, strokeBrush, stroke, selected)
-            LumoraIconType.BOOKMARK -> drawBookmarkIcon(w, h, fillBrush, strokeBrush, stroke, selected)
+            LumoraIconType.HEART -> drawHeartIcon(w, h, fillBrush, strokeBrush, stroke, selected, isFilled, effectiveColor)
+            LumoraIconType.COMMENT -> drawCommentIcon(w, h, fillBrush, strokeBrush, stroke, isFilled, effectiveColor)
+            LumoraIconType.REPOST -> drawRepostIcon(w, h, strokeBrush, stroke, isFilled)
+            LumoraIconType.SHARE -> drawShareIcon(w, h, fillBrush, strokeBrush, stroke, isFilled)
+            LumoraIconType.BOOKMARK -> drawBookmarkIcon(w, h, fillBrush, strokeBrush, stroke, isFilled)
             LumoraIconType.MESSAGES -> drawMessagesIcon(w, h, fillBrush, strokeBrush, stroke, selected, activeTint)
             LumoraIconType.NOTIFICATIONS -> drawBellIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.AUDIO_CALL -> drawPhoneIcon(w, h, fillBrush, strokeBrush, stroke)
@@ -191,15 +194,15 @@ fun LumoraDualToneIcon(
             LumoraIconType.MIC -> drawMicIcon(w, h, fillBrush, strokeBrush, stroke, muted = false)
             LumoraIconType.MIC_OFF -> drawMicIcon(w, h, fillBrush, strokeBrush, stroke, muted = true)
             LumoraIconType.CAMERA -> drawCameraIcon(w, h, fillBrush, strokeBrush, stroke)
-            LumoraIconType.CAMERA_FLIP -> drawRepostIcon(w, h, fillBrush, strokeBrush, stroke)
+            LumoraIconType.CAMERA_FLIP -> drawRepostIcon(w, h, strokeBrush, stroke, isFilled = false)
             LumoraIconType.POLL -> drawPollIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.SETTINGS -> drawSettingsIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.ADMIN_CROWN -> drawCrownIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.ADMIN_SHIELD -> drawShieldIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.BOOST_BOLT, LumoraIconType.BOOST -> drawBoltIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.SHIELD -> drawShieldIcon(w, h, fillBrush, strokeBrush, stroke)
-            LumoraIconType.SEARCH -> drawSearchIcon(w, h, fillBrush, strokeBrush, stroke)
-            LumoraIconType.SEND -> drawShareIcon(w, h, fillBrush, strokeBrush, stroke, selected)
+            LumoraIconType.SEARCH -> drawSearchIcon(w, h, strokeBrush, stroke, effectiveColor)
+            LumoraIconType.SEND -> drawSendPlaneIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.PLAY -> drawPlayIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.PAUSE -> drawPauseIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.SPEED -> drawSpeedIcon(w, h, fillBrush, strokeBrush, stroke)
@@ -210,7 +213,7 @@ fun LumoraDualToneIcon(
             LumoraIconType.PLUS -> drawPlusIcon(w, h, strokeBrush, stroke)
             LumoraIconType.CHECK -> drawCheckIcon(w, h, strokeBrush, stroke)
             LumoraIconType.CLOSE -> drawCloseIcon(w, h, strokeBrush, stroke)
-            LumoraIconType.MORE -> drawMoreIcon(w, h, strokeColor)
+            LumoraIconType.MORE -> drawMoreIcon(w, h, effectiveColor)
         }
     }
 }
@@ -351,22 +354,34 @@ private fun DrawScope.drawHeartIcon(
     strokeBrush: Brush,
     stroke: Stroke,
     selected: Boolean,
-    activeTint: Color,
+    isFilled: Boolean,
+    effectiveColor: Color,
 ) {
+    // Crisp iOS SF-Symbol heart.fill rounded silhouette
     val heart = Path().apply {
-        moveTo(w * 0.50f, h * 0.84f)
-        cubicTo(w * 0.17f, h * 0.63f, w * 0.09f, h * 0.38f, w * 0.23f, h * 0.22f)
-        cubicTo(w * 0.33f, h * 0.12f, w * 0.46f, h * 0.19f, w * 0.50f, h * 0.29f)
-        cubicTo(w * 0.54f, h * 0.19f, w * 0.67f, h * 0.12f, w * 0.77f, h * 0.22f)
-        cubicTo(w * 0.91f, h * 0.38f, w * 0.83f, h * 0.63f, w * 0.50f, h * 0.84f)
+        moveTo(w * 0.50f, h * 0.87f)
+        cubicTo(w * 0.48f, h * 0.87f, w * 0.11f, h * 0.64f, w * 0.11f, h * 0.37f)
+        cubicTo(w * 0.11f, h * 0.20f, w * 0.24f, h * 0.12f, w * 0.36f, h * 0.14f)
+        cubicTo(w * 0.43f, h * 0.15f, w * 0.48f, h * 0.21f, w * 0.50f, h * 0.26f)
+        cubicTo(w * 0.52f, h * 0.21f, w * 0.57f, h * 0.15f, w * 0.64f, h * 0.14f)
+        cubicTo(w * 0.76f, h * 0.12f, w * 0.89f, h * 0.20f, w * 0.89f, h * 0.37f)
+        cubicTo(w * 0.89f, h * 0.64f, w * 0.52f, h * 0.87f, w * 0.50f, h * 0.87f)
         close()
     }
     if (selected) {
         drawPath(
             heart,
-            brush = Brush.linearGradient(listOf(activeTint, Color(0xFFFE2C55))),
+            brush = Brush.linearGradient(listOf(Color(0xFFFF4D73), effectiveColor, Color(0xFFE11D48))),
             style = Fill,
         )
+        // Subtle Apple-style upper lobe specular sheen
+        drawOval(
+            color = Color.White.copy(alpha = 0.24f),
+            topLeft = Offset(w * 0.20f, h * 0.22f),
+            size = Size(w * 0.16f, h * 0.10f),
+        )
+    } else if (isFilled) {
+        drawPath(heart, brush = fill, style = Fill)
     } else {
         drawPath(heart, brush = strokeBrush, style = stroke)
     }
@@ -378,54 +393,81 @@ private fun DrawScope.drawCommentIcon(
     fill: Brush,
     strokeBrush: Brush,
     stroke: Stroke,
-    selected: Boolean,
-    activeTint: Color,
+    isFilled: Boolean,
+    effectiveColor: Color,
 ) {
-    val p = Path().apply {
-        moveTo(w * 0.50f, h * 0.15f)
-        cubicTo(w * 0.75f, h * 0.15f, w * 0.87f, h * 0.30f, w * 0.87f, h * 0.49f)
-        cubicTo(w * 0.87f, h * 0.68f, w * 0.72f, h * 0.81f, w * 0.49f, h * 0.81f)
-        lineTo(w * 0.33f, h * 0.81f)
-        lineTo(w * 0.17f, h * 0.88f)
-        lineTo(w * 0.22f, h * 0.72f)
-        cubicTo(w * 0.16f, h * 0.65f, w * 0.13f, h * 0.58f, w * 0.13f, h * 0.49f)
-        cubicTo(w * 0.13f, h * 0.30f, w * 0.26f, h * 0.15f, w * 0.50f, h * 0.15f)
+    // Crisp iOS SF-Symbol ellipsis.bubble.fill rounded speech bubble
+    val bubble = Path().apply {
+        moveTo(w * 0.50f, h * 0.13f)
+        cubicTo(w * 0.76f, h * 0.13f, w * 0.90f, h * 0.28f, w * 0.90f, h * 0.48f)
+        cubicTo(w * 0.90f, h * 0.68f, w * 0.75f, h * 0.82f, w * 0.50f, h * 0.82f)
+        cubicTo(w * 0.43f, h * 0.82f, w * 0.37f, h * 0.81f, w * 0.31f, h * 0.79f)
+        quadraticTo(w * 0.23f, h * 0.86f, w * 0.14f, h * 0.87f)
+        quadraticTo(w * 0.18f, h * 0.80f, w * 0.20f, h * 0.72f)
+        cubicTo(w * 0.13f, h * 0.65f, w * 0.10f, h * 0.57f, w * 0.10f, h * 0.48f)
+        cubicTo(w * 0.10f, h * 0.28f, w * 0.25f, h * 0.13f, w * 0.50f, h * 0.13f)
         close()
     }
-    if (selected) {
-        drawPath(p, brush = fill, style = Fill)
-        val dotColor = if (activeTint.red + activeTint.green + activeTint.blue > 1.8f) Color(0xFF0E1015) else Color.White
-        drawCircle(color = dotColor, radius = w * 0.044f, center = Offset(w * 0.37f, h * 0.49f))
-        drawCircle(color = dotColor, radius = w * 0.044f, center = Offset(w * 0.50f, h * 0.49f))
-        drawCircle(color = dotColor, radius = w * 0.044f, center = Offset(w * 0.63f, h * 0.49f))
+    if (isFilled) {
+        drawPath(bubble, brush = fill, style = Fill)
+        val dotColor = if (effectiveColor.red + effectiveColor.green + effectiveColor.blue > 1.8f) Color(0xFF14161D) else Color.White
+        drawCircle(color = dotColor, radius = w * 0.052f, center = Offset(w * 0.34f, h * 0.48f))
+        drawCircle(color = dotColor, radius = w * 0.052f, center = Offset(w * 0.50f, h * 0.48f))
+        drawCircle(color = dotColor, radius = w * 0.052f, center = Offset(w * 0.66f, h * 0.48f))
     } else {
-        drawPath(p, brush = strokeBrush, style = stroke)
-        drawCircle(brush = strokeBrush, radius = w * 0.038f, center = Offset(w * 0.37f, h * 0.49f))
-        drawCircle(brush = strokeBrush, radius = w * 0.038f, center = Offset(w * 0.50f, h * 0.49f))
-        drawCircle(brush = strokeBrush, radius = w * 0.038f, center = Offset(w * 0.63f, h * 0.49f))
+        drawPath(bubble, brush = strokeBrush, style = stroke)
+        drawCircle(brush = strokeBrush, radius = w * 0.044f, center = Offset(w * 0.35f, h * 0.48f))
+        drawCircle(brush = strokeBrush, radius = w * 0.044f, center = Offset(w * 0.50f, h * 0.48f))
+        drawCircle(brush = strokeBrush, radius = w * 0.044f, center = Offset(w * 0.65f, h * 0.48f))
     }
 }
 
-private fun DrawScope.drawRepostIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
+private fun DrawScope.drawRepostIcon(
+    w: Float,
+    h: Float,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    isFilled: Boolean,
+) {
+    // Crisp iOS SF-Symbol arrow.2.squarepath heavy rounded double-loop with solid arrowheads
+    val loopStroke = Stroke(
+        width = if (isFilled) stroke.width * 1.32f else stroke.width * 1.08f,
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round,
+    )
     val topArc = Path().apply {
-        moveTo(w * 0.20f, h * 0.45f)
-        lineTo(w * 0.20f, h * 0.33f)
-        quadraticTo(w * 0.20f, h * 0.23f, w * 0.31f, h * 0.23f)
-        lineTo(w * 0.77f, h * 0.23f)
+        moveTo(w * 0.20f, h * 0.46f)
+        lineTo(w * 0.20f, h * 0.34f)
+        cubicTo(w * 0.20f, h * 0.24f, w * 0.27f, h * 0.21f, w * 0.36f, h * 0.21f)
+        lineTo(w * 0.72f, h * 0.21f)
     }
-    drawPath(topArc, brush = strokeBrush, style = stroke)
-    drawLine(strokeBrush, Offset(w * 0.67f, h * 0.13f), Offset(w * 0.79f, h * 0.23f), stroke.width, StrokeCap.Round)
-    drawLine(strokeBrush, Offset(w * 0.67f, h * 0.33f), Offset(w * 0.79f, h * 0.23f), stroke.width, StrokeCap.Round)
+    drawPath(topArc, brush = strokeBrush, style = loopStroke)
+
+    val topHead = Path().apply {
+        moveTo(w * 0.68f, h * 0.10f)
+        lineTo(w * 0.87f, h * 0.21f)
+        lineTo(w * 0.68f, h * 0.32f)
+        quadraticTo(w * 0.71f, h * 0.21f, w * 0.68f, h * 0.10f)
+        close()
+    }
+    drawPath(topHead, brush = strokeBrush, style = Fill)
 
     val botArc = Path().apply {
-        moveTo(w * 0.80f, h * 0.55f)
-        lineTo(w * 0.80f, h * 0.67f)
-        quadraticTo(w * 0.80f, h * 0.77f, w * 0.69f, h * 0.77f)
-        lineTo(w * 0.23f, h * 0.77f)
+        moveTo(w * 0.80f, h * 0.54f)
+        lineTo(w * 0.80f, h * 0.66f)
+        cubicTo(w * 0.80f, h * 0.76f, w * 0.73f, h * 0.79f, w * 0.64f, h * 0.79f)
+        lineTo(w * 0.28f, h * 0.79f)
     }
-    drawPath(botArc, brush = strokeBrush, style = stroke)
-    drawLine(strokeBrush, Offset(w * 0.33f, h * 0.67f), Offset(w * 0.21f, h * 0.77f), stroke.width, StrokeCap.Round)
-    drawLine(strokeBrush, Offset(w * 0.33f, h * 0.87f), Offset(w * 0.21f, h * 0.77f), stroke.width, StrokeCap.Round)
+    drawPath(botArc, brush = strokeBrush, style = loopStroke)
+
+    val botHead = Path().apply {
+        moveTo(w * 0.32f, h * 0.68f)
+        lineTo(w * 0.13f, h * 0.79f)
+        lineTo(w * 0.32f, h * 0.90f)
+        quadraticTo(w * 0.29f, h * 0.79f, w * 0.32f, h * 0.68f)
+        close()
+    }
+    drawPath(botHead, brush = strokeBrush, style = Fill)
 }
 
 private fun DrawScope.drawShareIcon(
@@ -434,13 +476,42 @@ private fun DrawScope.drawShareIcon(
     fill: Brush,
     strokeBrush: Brush,
     stroke: Stroke,
+    isFilled: Boolean,
+) {
+    // Crisp iOS SF-Symbol arrowshape.turn.up.right.fill curved forward-share arrow
+    val arrow = Path().apply {
+        moveTo(w * 0.53f, h * 0.17f)
+        quadraticTo(w * 0.53f, h * 0.13f, w * 0.58f, h * 0.16f)
+        lineTo(w * 0.87f, h * 0.42f)
+        quadraticTo(w * 0.91f, h * 0.45f, w * 0.87f, h * 0.49f)
+        lineTo(w * 0.58f, h * 0.74f)
+        quadraticTo(w * 0.53f, h * 0.77f, w * 0.53f, h * 0.73f)
+        lineTo(w * 0.53f, h * 0.58f)
+        cubicTo(w * 0.33f, h * 0.58f, w * 0.22f, h * 0.66f, w * 0.15f, h * 0.82f)
+        quadraticTo(w * 0.12f, h * 0.86f, w * 0.11f, h * 0.80f)
+        cubicTo(w * 0.11f, h * 0.50f, w * 0.27f, h * 0.34f, w * 0.53f, h * 0.33f)
+        close()
+    }
+    if (isFilled) {
+        drawPath(arrow, brush = fill, style = Fill)
+    } else {
+        drawPath(arrow, brush = strokeBrush, style = stroke)
+    }
+}
+
+private fun DrawScope.drawSendPlaneIcon(
+    w: Float,
+    h: Float,
+    fill: Brush,
+    strokeBrush: Brush,
+    stroke: Stroke,
     selected: Boolean,
 ) {
     val p = Path().apply {
-        moveTo(w * 0.86f, h * 0.16f)
-        lineTo(w * 0.14f, h * 0.43f)
+        moveTo(w * 0.87f, h * 0.15f)
+        lineTo(w * 0.13f, h * 0.43f)
         lineTo(w * 0.46f, h * 0.55f)
-        lineTo(w * 0.58f, h * 0.86f)
+        lineTo(w * 0.58f, h * 0.87f)
         close()
     }
     if (selected) {
@@ -451,18 +522,21 @@ private fun DrawScope.drawShareIcon(
     }
 }
 
-private fun DrawScope.drawBookmarkIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke, selected: Boolean) {
+private fun DrawScope.drawBookmarkIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke, isFilled: Boolean) {
+    // Crisp iOS SF-Symbol bookmark.fill rounded ribbon
     val p = Path().apply {
-        moveTo(w * 0.24f, h * 0.21f)
-        quadraticTo(w * 0.24f, h * 0.14f, w * 0.31f, h * 0.14f)
-        lineTo(w * 0.69f, h * 0.14f)
-        quadraticTo(w * 0.76f, h * 0.14f, w * 0.76f, h * 0.21f)
-        lineTo(w * 0.76f, h * 0.86f)
-        lineTo(w * 0.50f, h * 0.68f)
-        lineTo(w * 0.24f, h * 0.86f)
+        moveTo(w * 0.22f, h * 0.21f)
+        quadraticTo(w * 0.22f, h * 0.13f, w * 0.30f, h * 0.13f)
+        lineTo(w * 0.70f, h * 0.13f)
+        quadraticTo(w * 0.78f, h * 0.13f, w * 0.78f, h * 0.21f)
+        lineTo(w * 0.78f, h * 0.83f)
+        quadraticTo(w * 0.78f, h * 0.88f, w * 0.73f, h * 0.85f)
+        lineTo(w * 0.50f, h * 0.69f)
+        lineTo(w * 0.27f, h * 0.85f)
+        quadraticTo(w * 0.22f, h * 0.88f, w * 0.22f, h * 0.83f)
         close()
     }
-    if (selected) {
+    if (isFilled) {
         drawPath(p, brush = fill, style = Fill)
     } else {
         drawPath(p, brush = strokeBrush, style = stroke)
@@ -663,12 +737,39 @@ private fun DrawScope.drawShieldIcon(w: Float, h: Float, fill: Brush, strokeBrus
     drawPath(p, brush = strokeBrush, style = stroke)
 }
 
-private fun DrawScope.drawSearchIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
-    val c = Offset(w * 0.44f, h * 0.44f)
-    val r = w * 0.27f
-    drawCircle(brush = fill, radius = r, center = c)
-    drawCircle(brush = strokeBrush, radius = r, center = c, style = stroke)
-    drawLine(strokeBrush, Offset(w * 0.64f, h * 0.64f), Offset(w * 0.84f, h * 0.84f), stroke.width * 1.15f, StrokeCap.Round)
+private fun DrawScope.drawSearchIcon(
+    w: Float,
+    h: Float,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    effectiveColor: Color,
+) {
+    // Crisp iOS SF-Symbol magnifyingglass heavy rounded vector with soft glass glint
+    val c = Offset(w * 0.43f, h * 0.43f)
+    val r = w * 0.29f
+    val ringStroke = Stroke(width = stroke.width * 1.30f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    // Soft translucent glass tint inside the lens
+    drawCircle(color = effectiveColor.copy(alpha = 0.14f), radius = r * 0.86f, center = c)
+    // Bold crisp circular lens ring
+    drawCircle(brush = strokeBrush, radius = r, center = c, style = ringStroke)
+    // Subtle inner specular lens arc (top-left)
+    drawArc(
+        color = effectiveColor.copy(alpha = 0.45f),
+        startAngle = 205f,
+        sweepAngle = 55f,
+        useCenter = false,
+        topLeft = Offset(c.x - r * 0.62f, c.y - r * 0.62f),
+        size = Size(r * 1.24f, r * 1.24f),
+        style = Stroke(width = stroke.width * 0.62f, cap = StrokeCap.Round),
+    )
+    // Heavy rounded angled handle
+    drawLine(
+        brush = strokeBrush,
+        start = Offset(w * 0.66f, h * 0.66f),
+        end = Offset(w * 0.86f, h * 0.86f),
+        strokeWidth = stroke.width * 1.55f,
+        cap = StrokeCap.Round,
+    )
 }
 
 private fun DrawScope.drawPlayIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {

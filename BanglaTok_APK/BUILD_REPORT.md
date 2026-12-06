@@ -1,22 +1,20 @@
 # BanglaTok APK Build Report
 
 - **App Name:** BanglaTok
-- **Version:** `v2.1` (`versionCode = 3`)
+- **Version:** `v2.2` (`versionCode = 4`)
 - **Package ID:** `com.lumora.social`
-- **APK Path:** `BanglaTok_APK/BanglaTok-v2.1.apk`
-- **APK Size:** 39 MB
-- **SHA-256:** `1e259d5fb4b80e484b7b01550db49b7d32622de3f1630c602c9e7180298ffb18`
+- **APK Path:** `BanglaTok_APK/BanglaTok-v2.2.apk`
+- **APK Size:** 38 MB
+- **SHA-256:** `b77ee50035e39d70e8d380c34d26eabd70192fbcf9ef1150c27ea790bfc61595`
 - **Firestore Rules:** Deployed & synced
 
-## What's New in v2.1
-1. **Dual-Theme YouTube Verified Badge:** Automatically adapts to match Light Mode (obsidian black circle with crisp white checkmark) and Dark Mode / dark video & story overlays (pearl-white circle with jet-black checkmark).
-2. **Signature Custom BanglaTok Loading Animation:** Replaced every generic spinner across splash, buttons, uploads, and feeds with a custom kinetic BanglaTok Cyan + Hot-Pink fusion brand loader.
-3. **Strict Online-Only Guard:** Real-time `NetworkConnectivityObserver` monitors validated internet connectivity and blocks app usage with a sleek "No Internet Connection" screen and retry button whenever offline.
-4. **Home Feed Micro-Animations & Clear Display Mode:** Multi-heart kinetic burst on double-tap, spring sparkle counters on Like/Save/Repost, smooth scrolling Sound Marquee with animated 3-bar audio equalizer, and long-press Clear Display Mode to watch clean video without overlays.
-5. **Custom Sora + Inter Typography:** Bundled local `Sora` (headings & tabular counters) and `Inter` (body) fonts across the app.
-6. **Profile Ambient Glow & Sticky Tab Bar:** Dual-tone ambient glow backdrop behind the centered avatar and a smooth sticky-pinned Videos/Reposts/Saved/Liked tab bar while scrolling.
-7. **Discover Auto-Sliding Hero Carousel, #1 Trending Card & 9:16 Shimmers:** Auto-sliding hero banner pager with iOS animated pill indicators, a large `#1 Trending in BD` featured video card, and 9:16 shimmer loading skeletons.
-8. **Inbox 24h Notes, iOS Frosted Glass Chat & Smart-Grouped Notifications:** Active Friends & Instagram-style 24h Notes row with live green online dots, floating iOS frosted glass chat header/composer with elastic swipe-to-reply animation, and Notifications grouped into `New · Today · This Week · Earlier` with 9:16 mini video thumbnails and inline `Follow Back` buttons.
+## What's New in v2.2
+1. **Minimalist Monochrome `B` Play Crest Brand Logo & Launcher Icon:** Replaced the old logo and Android adaptive launcher icon (plus all density square/round fallbacks and in-app brand emblems) with a crisp obsidian `#0B0B0D` geometric `B` play crest on pure white `#FFFFFF`.
+2. **Floating Obsidian-to-Pink Glowing Upload Orb:** Replaced the TikTok-style dual-color center upload pill in the bottom navigation bar with a custom floating circular obsidian-to-pink glowing `+` orb with a coral halo and spring press animation.
+3. **Liquid iOS Floating Nav Bar Move Animation:** Added velocity-aware liquid squash-and-stretch pill physics, glossy top specular glass sheen, magnetic vertical icon lift on active/dragged tabs, and a finger-tracking frosted white floating label tooltip during drag-to-switch.
+4. **Custom iOS SF-Symbol Rounded Filled Vector Icons:** Redesigned Like (heart), Comment (speech bubble with 3 dots), Repost (heavy double-loop with 180° spring spin), Share (curved forward-sweep arrow), Bookmark, and Search (heavy rounded lens with glass glint) across Home Feed and Discover.
+5. **Authentic TikTok-Identical Profile Screen:** Upgraded to a true TikTok profile layout featuring the top bar (Add Friends / Display Name dropdown / Views & Studio / Theme / Menu), centered avatar with ambient glow and cyan `+` story badge, `@username` + QR code tap, 3-column tabular `Following · Followers · Likes` counters, TikTok action pills (`Edit profile`, `Share profile`, `Add Friends` / `Follow`, `Message`, and collapsible `Suggested accounts` carousel), `+ Add bio` chip + `BanglaTok Studio` shortcut, sticky 5-tab bar (`Videos / Private / Reposts / Saved / Liked`), and a tight 1.5dp-gap 3-column 9:16 video grid.
 
 ## Previous Releases
+- `v2.1` (`versionCode = 3`): `BanglaTok_APK/BanglaTok-v2.1.apk`
 - `v2.0` (`versionCode = 2`): `BanglaTok_APK/BanglaTok-v2.0.apk`

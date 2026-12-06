@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -155,12 +156,21 @@ fun LumoraPrimaryBrandLogo(
     modifier: Modifier = Modifier,
     size: Dp = 196.dp,
 ) {
-    Image(
-        painter = painterResource(id = R.drawable.logo_banglatok_icon),
-        contentDescription = "BanglaTok primary logo",
-        contentScale = ContentScale.Fit,
+    val cornerRadius = (size * 0.24f).coerceAtLeast(14.dp)
+    Surface(
+        shape = RoundedCornerShape(cornerRadius),
+        color = Color.White,
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.08f)),
         modifier = modifier.size(size),
-    )
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.logo_banglatok_icon),
+            contentDescription = "BanglaTok primary logo",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
 }
 
 @Composable
@@ -1140,16 +1150,28 @@ fun LumoraBottomNavBar(
     val animatedPillX by animateFloatAsState(
         targetValue = targetIndicatorX,
         animationSpec = if (isDraggingPill) {
-            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
+            spring(dampingRatio = 0.68f, stiffness = 480f)
         } else {
-            spring(dampingRatio = 0.68f, stiffness = 420f)
+            spring(dampingRatio = 0.62f, stiffness = 360f)
         },
         label = "ios_pill_x",
     )
-    val pillScale by animateFloatAsState(
-        targetValue = if (isDraggingPill) 1.09f else 1f,
+    // Velocity-aware liquid squash-and-stretch factor while pill glides between tabs
+    val travelRatio = (kotlin.math.abs(targetIndicatorX - animatedPillX) / slotWidthPx).coerceIn(0f, 1.35f)
+    val liquidScaleX by animateFloatAsState(
+        targetValue = (if (isDraggingPill) 1.12f else 1f) + travelRatio * 0.20f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "ios_pill_stretch_x",
+    )
+    val liquidScaleY by animateFloatAsState(
+        targetValue = (if (isDraggingPill) 1.04f else 1f) - travelRatio * 0.08f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "ios_pill_stretch_y",
+    )
+    val orbRotation by animateFloatAsState(
+        targetValue = if (activeIndex == tabs.indexOf(LumoraTab.CREATE)) 45f else 0f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "ios_pill_scale",
+        label = "upload_orb_rotation",
     )
 
     val activeInk = Color(0xFF0E1015)
@@ -1162,26 +1184,42 @@ fun LumoraBottomNavBar(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Floating iOS frosted white glass tooltip pill during long-press drag scrub
+        // Finger-tracking floating iOS frosted white glass tooltip pill during long-press drag scrub
         AnimatedVisibility(
             visible = isDraggingPill,
-            enter = fadeIn(tween(120)) + androidx.compose.animation.scaleIn(initialScale = 0.85f, animationSpec = tween(150)),
-            exit = fadeOut(tween(120)) + androidx.compose.animation.scaleOut(targetScale = 0.85f, animationSpec = tween(120)),
+            enter = fadeIn(tween(110)) + androidx.compose.animation.scaleIn(initialScale = 0.82f, animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f)),
+            exit = fadeOut(tween(110)) + androidx.compose.animation.scaleOut(targetScale = 0.82f, animationSpec = tween(110)),
         ) {
+            val normalizedCenter = ((animatedPillX + slotWidthPx / 2f) - dockWidthPx / 2f)
+                .coerceIn(-dockWidthPx * 0.34f, dockWidthPx * 0.34f)
+            val tooltipOffsetDp = with(density) { normalizedCenter.toDp() }
             Surface(
-                color = Color(0xF7FFFFFF),
+                color = Color(0xFAFFFFFF),
                 shape = RoundedCornerShape(999.dp),
-                shadowElevation = 12.dp,
+                shadowElevation = 14.dp,
                 border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.08f)),
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier
+                    .padding(bottom = 8.dp)
+                    .offset(x = tooltipOffsetDp),
             ) {
-                Text(
-                    text = tabs.getOrElse(activeIndex) { currentTab }.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = activeInk,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFFFE2C55)),
+                    )
+                    Text(
+                        text = tabs.getOrElse(activeIndex) { currentTab }.label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = activeInk,
+                    )
+                }
             }
         }
 
@@ -1189,9 +1227,9 @@ fun LumoraBottomNavBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(66.dp)
                 .shadow(
-                    elevation = 20.dp,
+                    elevation = 22.dp,
                     shape = RoundedCornerShape(34.dp),
                     ambientColor = Color.Black.copy(alpha = 0.28f),
                     spotColor = Color.Black.copy(alpha = 0.30f),
@@ -1200,15 +1238,15 @@ fun LumoraBottomNavBar(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xFAFFFFFF),
-                            Color(0xF2F7F8FA),
+                            Color(0xFCFFFFFF),
+                            Color(0xF4F5F7FA),
                         ),
                     ),
                 )
                 .border(
                     width = 1.dp,
                     brush = Brush.verticalGradient(
-                        listOf(Color.White, Color(0xFFE5E7EB)),
+                        listOf(Color.White, Color(0xFFE2E5EC)),
                     ),
                     shape = RoundedCornerShape(34.dp),
                 )
@@ -1244,7 +1282,7 @@ fun LumoraBottomNavBar(
                     )
                 },
         ) {
-            // Smoothly sliding iOS White Liquid-Glass Pill Indicator behind the active/hovered tab
+            // Velocity-Stretched Liquid-Glass Pill Indicator with glossy top specular glint
             val slotWidthDp = with(density) { slotWidthPx.toDp() }
             val offsetXDp = with(density) { animatedPillX.toDp() }
             Box(
@@ -1252,22 +1290,49 @@ fun LumoraBottomNavBar(
                     .offset(x = offsetXDp)
                     .width(slotWidthDp)
                     .fillMaxHeight()
-                    .scale(pillScale)
+                    .graphicsLayer {
+                        scaleX = liquidScaleX
+                        scaleY = liquidScaleY
+                    }
                     .padding(horizontal = 2.dp, vertical = 1.dp)
                     .clip(RoundedCornerShape(26.dp))
                     .background(
-                        if (isDraggingPill) {
-                            Color(0xFF0E1015).copy(alpha = 0.11f)
-                        } else {
-                            Color(0xFF0E1015).copy(alpha = 0.075f)
-                        },
+                        Brush.verticalGradient(
+                            if (isDraggingPill) {
+                                listOf(
+                                    Color(0xFFFE2C55).copy(alpha = 0.13f),
+                                    Color(0xFF0E1015).copy(alpha = 0.10f),
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFF0E1015).copy(alpha = 0.055f),
+                                    Color(0xFF0E1015).copy(alpha = 0.095f),
+                                )
+                            },
+                        ),
                     )
                     .border(
-                        width = if (isDraggingPill) 1.dp else 0.7.dp,
-                        color = Color.White.copy(alpha = 0.85f),
+                        width = if (isDraggingPill) 1.2.dp else 0.8.dp,
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = 0.95f),
+                                if (isDraggingPill) Color(0xFFFE2C55).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.06f),
+                            ),
+                        ),
                         shape = RoundedCornerShape(26.dp),
                     ),
-            )
+            ) {
+                // Glossy Apple liquid-glass top specular crescent inside moving pill
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.72f)
+                        .height(3.dp)
+                        .align(Alignment.TopCenter)
+                        .padding(top = 2.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(Color.White.copy(alpha = 0.80f)),
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -1278,15 +1343,27 @@ fun LumoraBottomNavBar(
                     val selected = idx == activeIndex
                     val itemScale by animateFloatAsState(
                         targetValue = when {
-                            isDraggingPill && selected -> 1.15f
-                            selected -> 1.05f
-                            else -> 0.96f
+                            isDraggingPill && selected -> 1.16f
+                            selected -> 1.07f
+                            else -> 0.95f
                         },
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium,
                         ),
                         label = "ios_tab_scale_${tab.route}",
+                    )
+                    val itemLiftY by animateDpAsState(
+                        targetValue = when {
+                            isDraggingPill && selected -> (-3.5).dp
+                            selected -> (-2).dp
+                            else -> 0.dp
+                        },
+                        animationSpec = spring(
+                            dampingRatio = 0.65f,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "ios_tab_lift_${tab.route}",
                     )
 
                     Box(
@@ -1302,46 +1379,67 @@ fun LumoraBottomNavBar(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (tab == LumoraTab.CREATE) {
-                            // Sleek iOS + TikTok Accent Create Pill inside white glass bar
+                            // Floating Obsidian-to-Pink Glowing Circular Plus Orb (Signature BanglaTok Create Button)
                             Box(
                                 modifier = Modifier
+                                    .offset(y = itemLiftY)
                                     .scale(itemScale)
-                                    .width(46.dp)
-                                    .height(34.dp),
+                                    .size(48.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
+                                // Ambient coral-pink glow halo behind orb
                                 Box(
                                     modifier = Modifier
-                                        .offset(x = (-3).dp)
-                                        .width(38.dp)
-                                        .height(30.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(Color(0xFF25F4EE)),
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.radialGradient(
+                                                colors = listOf(
+                                                    Color(0xFFFE2C55).copy(alpha = if (selected) 0.44f else 0.28f),
+                                                    Color(0xFF0E1015).copy(alpha = 0.08f),
+                                                    Color.Transparent,
+                                                ),
+                                            ),
+                                        ),
                                 )
+                                // Main glossy obsidian-to-hot-pink circular orb
                                 Box(
                                     modifier = Modifier
-                                        .offset(x = 3.dp)
-                                        .width(38.dp)
-                                        .height(30.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(Color(0xFFFE2C55)),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .width(38.dp)
-                                        .height(30.dp)
-                                        .clip(RoundedCornerShape(11.dp))
-                                        .background(activeInk),
+                                        .size(40.dp)
+                                        .shadow(
+                                            elevation = 10.dp,
+                                            shape = CircleShape,
+                                            ambientColor = Color(0xFFFE2C55).copy(alpha = 0.45f),
+                                            spotColor = Color(0xFFFE2C55).copy(alpha = 0.55f),
+                                        )
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(
+                                                    Color(0xFF101116),
+                                                    Color(0xFF3E1023),
+                                                    Color(0xFFFE2C55),
+                                                ),
+                                            ),
+                                        )
+                                        .border(
+                                            width = 1.2.dp,
+                                            brush = Brush.verticalGradient(
+                                                listOf(Color.White.copy(alpha = 0.65f), Color(0xFFFE2C55).copy(alpha = 0.35f)),
+                                            ),
+                                            shape = CircleShape,
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     LumoraDualToneIcon(
                                         type = LumoraIconType.PLUS,
                                         contentDescription = "Create",
-                                        size = 18.dp,
+                                        size = 19.dp,
                                         selected = true,
                                         tint = Color.White,
                                         activeTint = Color.White,
                                         secondaryTint = Color.White,
+                                        modifier = Modifier.graphicsLayer { rotationZ = orbRotation },
                                     )
                                 }
                             }
@@ -1349,7 +1447,9 @@ fun LumoraBottomNavBar(
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.scale(itemScale),
+                                modifier = Modifier
+                                    .offset(y = itemLiftY)
+                                    .scale(itemScale),
                             ) {
                                 Box(contentAlignment = Alignment.TopEnd) {
                                     when (tab) {

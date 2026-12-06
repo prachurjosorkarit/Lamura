@@ -74,6 +74,8 @@ import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.ui.components.AdminBadge
 import com.example.ui.components.InstagramFollowButton
+import com.example.ui.components.LumoraDualToneIcon
+import com.example.ui.components.LumoraIconType
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.StoryRingAvatar
@@ -213,7 +215,14 @@ fun ExploreScreen(
                         .fillMaxSize()
                         .padding(horizontal = 14.dp),
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = ext.secondaryText, modifier = Modifier.size(20.dp))
+                    LumoraDualToneIcon(
+                        type = LumoraIconType.SEARCH,
+                        contentDescription = "Search",
+                        size = 20.dp,
+                        selected = false,
+                        tint = ext.secondaryText,
+                        inactiveTint = ext.secondaryText,
+                    )
                     Spacer(Modifier.width(8.dp))
                     Box(modifier = Modifier.weight(1f)) {
                         if (rawQuery.isEmpty()) {
