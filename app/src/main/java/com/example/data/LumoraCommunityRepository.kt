@@ -122,6 +122,7 @@ class LumoraCommunityRepository(
                         "themeName" to "Messenger",
                         "quickEmoji" to "👍",
                         "nicknames" to emptyMap<String, String>(),
+                        "deliveredToUids" to listOf(uid),
                         "seenByUids" to listOf(uid),
                         "lastMessageId" to "",
                         "vanishMode" to false,
@@ -182,6 +183,8 @@ class LumoraCommunityRepository(
                     "unsent" to false,
                     "forwarded" to forwarded,
                     "vanish" to chat.vanishMode,
+                    "deliveredToUids" to listOf(uid),
+                    "seenByUids" to listOf(uid),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
@@ -200,6 +203,7 @@ class LumoraCommunityRepository(
                     "lastMessageText" to preview.take(400),
                     "lastMessageSenderId" to uid,
                     "lastMessageId" to msgRef.id,
+                    "deliveredToUids" to listOf(uid),
                     "seenByUids" to listOf(uid),
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
@@ -213,18 +217,85 @@ class LumoraCommunityRepository(
         }
     }
 
+    suspend fun markChatDelivered(chatId: String): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
+        if (chatId.isBlank()) return Result.success(Unit)
+        return try {
+            db.collection("chats").document(chatId).update(
+                mapOf("deliveredToUids" to FieldValue.arrayUnion(uid)),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun markChatSeen(chatId: String): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         if (chatId.isBlank()) return Result.success(Unit)
         return try {
             db.collection("chats").document(chatId).update(
-                mapOf("seenByUids" to FieldValue.arrayUnion(uid)),
+                mapOf(
+                    "deliveredToUids" to FieldValue.arrayUnion(uid),
+                    "seenByUids" to FieldValue.arrayUnion(uid),
+                ),
             ).await()
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, "chats/$chatId")
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markMessagesDelivered(chatId: String, messageIds: List<String>): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        if (chatId.isBlank() || messageIds.isEmpty()) return Result.success(Unit)
+        return try {
+            val batch = db.batch()
+            messageIds.take(25).forEach { msgId ->
+                val ref = db.collection("chats").document(chatId).collection("messages").document(msgId)
+                batch.update(
+                    ref,
+                    mapOf(
+                        "deliveredToUids" to FieldValue.arrayUnion(uid),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun markMessagesSeen(chatId: String, messageIds: List<String>): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        if (chatId.isBlank() || messageIds.isEmpty()) return Result.success(Unit)
+        return try {
+            val batch = db.batch()
+            messageIds.take(25).forEach { msgId ->
+                val ref = db.collection("chats").document(chatId).collection("messages").document(msgId)
+                batch.update(
+                    ref,
+                    mapOf(
+                        "deliveredToUids" to FieldValue.arrayUnion(uid),
+                        "seenByUids" to FieldValue.arrayUnion(uid),
+                        "updatedAt" to FieldValue.serverTimestamp(),
+                    ),
+                )
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
             Result.failure(e)
         }
     }

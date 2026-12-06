@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.MediaStore
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,11 +14,21 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,37 +55,43 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cameraswitch
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Drafts
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FiberManualRecord
+import androidx.compose.material.icons.filled.FilterVintage
 import androidx.compose.material.icons.filled.FlashOff
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.SwitchVideo
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.VideoCall
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -92,6 +109,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -101,8 +119,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -120,7 +144,6 @@ import com.example.data.model.DraftItem
 import com.example.data.model.LumoraFilterPreset
 import com.example.data.model.Post
 import com.example.data.model.UiState
-import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
@@ -140,6 +163,21 @@ enum class CreateMode(val label: String) {
     DRAFTS("Drafts"),
 }
 
+private enum class CreateStage {
+    CAPTURE,
+    POST_DETAILS,
+}
+
+private enum class CaptureTab(val label: String, val durationSec: Int = 60) {
+    THREE_MIN("3m", 180),
+    SIXTY_SEC("60s", 60),
+    FIFTEEN_SEC("15s", 15),
+    PHOTO("Photo", 0),
+    STORY("Story", 0),
+    LIVE("LIVE", 0),
+    DRAFTS("Drafts", 0),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CreateStudioScreen(
@@ -148,6 +186,7 @@ fun CreateStudioScreen(
     duetSourcePost: Post? = null,
     stitchSourcePost: Post? = null,
     onClearCollab: () -> Unit = {},
+    onClose: () -> Unit = {},
     onPublished: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -170,18 +209,32 @@ fun CreateStudioScreen(
         )
     }
 
+    var captureTab by remember(initialMode) {
+        mutableStateOf(
+            when (initialMode) {
+                CreateMode.STORY -> CaptureTab.STORY
+                CreateMode.LIVE -> CaptureTab.LIVE
+                CreateMode.DRAFTS -> CaptureTab.DRAFTS
+                else -> CaptureTab.SIXTY_SEC
+            },
+        )
+    }
+
+    var stage by remember { mutableStateOf(CreateStage.CAPTURE) }
     var activeDuetPost by remember(duetSourcePost) { mutableStateOf(duetSourcePost) }
     var activeStitchPost by remember(stitchSourcePost) { mutableStateOf(stitchSourcePost) }
 
     // Camera & Recording state
-    var useCamera by remember { mutableStateOf(false) }
     var lensFacing by remember { mutableIntStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
+    var speedLabel by remember { mutableStateOf("1x") }
+    var timerCountdownSetting by remember { mutableIntStateOf(0) } // 0, 3, 10
+    var activeCountdown by remember { mutableIntStateOf(0) }
     var maxRecordSeconds by remember { mutableIntStateOf(60) }
-    var isTimerRecording by remember { mutableStateOf(false) }
+    var isRecording by remember { mutableStateOf(false) }
     var recordedSeconds by remember { mutableIntStateOf(0) }
     var isLiveBroadcasting by remember { mutableStateOf(false) }
-    var liveTitle by remember { mutableStateOf("BanglaTok LIVE Hangout 🔥") }
+    var liveTitle by remember { mutableStateOf("BanglaTok LIVE Hangout") }
     var capturedVideoUriTemp by remember { mutableStateOf<Uri?>(null) }
 
     var hasCameraPermission by remember {
@@ -197,7 +250,7 @@ fun CreateStudioScreen(
     var videoCoverData by remember { mutableStateOf("") }
     var trimRangeSec by remember { mutableStateOf(0f..30f) }
 
-    // Creative tools: Music, SFX, Filters, Video Effects, Green Screen
+    // Creative overlays & sheets
     var selectedFilter by remember { mutableStateOf(LumoraFilterPreset.NORMAL) }
     var musicTitle by remember { mutableStateOf("") }
     var musicArtist by remember { mutableStateOf("") }
@@ -205,6 +258,12 @@ fun CreateStudioScreen(
     var videoEffectName by remember { mutableStateOf("None") }
     var greenScreenStyle by remember { mutableStateOf("") }
     var showMusicLibrarySheet by remember { mutableStateOf(false) }
+    var showEffectsTray by remember { mutableStateOf(false) }
+    var showFiltersTray by remember { mutableStateOf(false) }
+    var showTrimPanel by remember { mutableStateOf(false) }
+    var showMoreOptions by remember { mutableStateOf(false) }
+    var showLocationInput by remember { mutableStateOf(false) }
+    var showPrivacySheet by remember { mutableStateOf(false) }
 
     // Metadata & Privacy controls
     val categories = remember(platformConfig.managedCategories) {
@@ -227,21 +286,39 @@ fun CreateStudioScreen(
     var hideLikeCount by remember { mutableStateOf(false) }
 
     // Story 24h fields
-    var storyText by remember { mutableStateOf("") }
     var storyBg by remember { mutableStateOf("AURORA") }
     var storyAudience by remember { mutableStateOf("PUBLIC") }
 
-    // Timer simulation for live CameraX studio mode (up to 60s)
-    LaunchedEffect(isTimerRecording, maxRecordSeconds) {
-        if (isTimerRecording) {
-            recordedSeconds = 0
-            while (isTimerRecording && recordedSeconds < maxRecordSeconds) {
+    BackHandler(enabled = stage == CreateStage.POST_DETAILS || showEffectsTray || showFiltersTray) {
+        when {
+            showEffectsTray -> showEffectsTray = false
+            showFiltersTray -> showFiltersTray = false
+            stage == CreateStage.POST_DETAILS -> stage = CreateStage.CAPTURE
+        }
+    }
+
+    // Countdown before recording starts
+    LaunchedEffect(activeCountdown) {
+        if (activeCountdown > 0) {
+            delay(1000L)
+            activeCountdown -= 1
+            if (activeCountdown == 0) {
+                isRecording = true
+            }
+        }
+    }
+
+    // Recording timer progress
+    LaunchedEffect(isRecording, maxRecordSeconds) {
+        if (isRecording) {
+            while (isRecording && recordedSeconds < maxRecordSeconds) {
                 delay(1000L)
                 recordedSeconds += 1
             }
             if (recordedSeconds >= maxRecordSeconds) {
-                isTimerRecording = false
-                viewModel.showToast("Recorded ${recordedSeconds}s clip ready to trim & publish")
+                isRecording = false
+                trimRangeSec = 0f..recordedSeconds.toFloat().coerceAtLeast(3f)
+                stage = CreateStage.POST_DETAILS
             }
         }
     }
@@ -250,15 +327,14 @@ fun CreateStudioScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         hasCameraPermission = granted
-        if (granted) {
-            if (mode == CreateMode.LIVE) isLiveBroadcasting = true
-            else useCamera = true
-        } else {
+        if (granted && captureTab == CaptureTab.LIVE) {
+            isLiveBroadcasting = true
+        } else if (!granted) {
             viewModel.showToast("Camera permission needed for recording or LIVE")
         }
     }
 
-    // Native system camera video recorder (records real MP4 directly to MediaStore!)
+    // Native system camera MP4 recorder
     val systemVideoCaptureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CaptureVideo(),
     ) { success ->
@@ -266,8 +342,9 @@ fun CreateStudioScreen(
         if (success && uri != null) {
             pendingVideoUri = uri
             selectedMedia.clear()
-            useCamera = false
-            viewModel.showToast("Camera video captured! Trim or add music below.")
+            trimRangeSec = 0f..30f
+            stage = CreateStage.POST_DETAILS
+            viewModel.showToast("HD camera video ready to edit & post")
         } else {
             capturedVideoUriTemp = null
         }
@@ -284,26 +361,12 @@ fun CreateStudioScreen(
         if (uri != null) {
             capturedVideoUriTemp = uri
             systemVideoCaptureLauncher.launch(uri)
-        } else {
-            // Fallback to live CameraX studio preview
-            if (hasCameraPermission) useCamera = true
-            else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        } else if (!hasCameraPermission) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
 
-    // Play-Policy compliant zero-permission Android Photo Picker (Video)
-    val galleryVideoPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        if (uri != null) {
-            pendingVideoUri = uri
-            selectedMedia.clear()
-            useCamera = false
-            viewModel.showToast("Video selected — trim & choose a cover frame")
-        }
-    }
-
-    // Gallery Photo/Media picker (for Story or photo reel)
+    // Zero-permission Android Photo Picker (Video + Image)
     val galleryMediaPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -312,26 +375,27 @@ fun CreateStudioScreen(
             if (mime.startsWith("video/")) {
                 pendingVideoUri = uri
                 selectedMedia.clear()
-                useCamera = false
+                trimRangeSec = 0f..30f
+                if (captureTab == CaptureTab.PHOTO) captureTab = CaptureTab.SIXTY_SEC
+                stage = CreateStage.POST_DETAILS
             } else {
                 scope.launch {
                     isProcessingMedia = true
                     val encoded = withContext(Dispatchers.IO) {
-                        MediaCodecUtil.compressUriToDataUri(context, uri, maxDimension = 960, quality = 74)
+                        MediaCodecUtil.compressUriToDataUri(context, uri, maxDimension = 1080, quality = 76)
                     }
                     isProcessingMedia = false
                     if (encoded != null) {
                         selectedMedia.clear()
                         selectedMedia.add(encoded)
                         if (videoCoverData.isBlank()) videoCoverData = encoded
-                        useCamera = false
+                        stage = CreateStage.POST_DETAILS
                     }
                 }
             }
         }
     }
 
-    // Cover Frame Image Picker
     val coverFramePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -344,25 +408,31 @@ fun CreateStudioScreen(
                 isProcessingMedia = false
                 if (encoded != null) {
                     videoCoverData = encoded
-                    viewModel.showToast("Custom video cover selected")
+                    viewModel.showToast("Custom cover frame selected")
                 }
             }
         }
     }
 
-    val collabCandidates = remember(feedState) {
-        val real = (feedState as? UiState.Success)?.data.orEmpty().filter { it.allowDuet || it.allowStitch }
-        (real + BanglaTokShowcaseData.demoVideos).distinctBy { it.id }.take(12)
-    }
-
     val postingLocked = !platformConfig.postingEnabled && !isAdmin
-    val canPublish = when (mode) {
-        CreateMode.VIDEO -> !isProcessingMedia && (pendingVideoUri != null || selectedMedia.isNotEmpty() || caption.isNotBlank())
-        CreateMode.STORY -> !isProcessingMedia && (selectedMedia.isNotEmpty() || storyText.isNotBlank())
-        CreateMode.DUET -> !isProcessingMedia && activeDuetPost != null && (pendingVideoUri != null || selectedMedia.isNotEmpty() || caption.isNotBlank())
-        CreateMode.STITCH -> !isProcessingMedia && activeStitchPost != null && (pendingVideoUri != null || selectedMedia.isNotEmpty() || caption.isNotBlank())
-        CreateMode.LIVE -> !isProcessingMedia && liveTitle.isNotBlank()
-        CreateMode.DRAFTS -> false
+    val hasRecordedOrSelectedMedia = pendingVideoUri != null || selectedMedia.isNotEmpty() || recordedSeconds > 0
+    val canPublish = !isProcessingMedia && (
+        captureTab == CaptureTab.LIVE ||
+            hasRecordedOrSelectedMedia ||
+            caption.isNotBlank()
+        )
+
+    fun saveCurrentAsDraft() {
+        viewModel.saveDraft(
+            postType = if (captureTab == CaptureTab.STORY) "STORY" else "REEL",
+            caption = caption,
+            location = location,
+            musicTitle = musicTitle,
+            filterName = selectedFilter.label,
+            visibility = visibility,
+            scheduledLabel = selectedCategory,
+            mediaData = videoCoverData.ifBlank { selectedMedia.firstOrNull().orEmpty() },
+        )
     }
 
     fun handlePublish() {
@@ -370,7 +440,7 @@ fun CreateStudioScreen(
             viewModel.showToast("Uploads are temporarily paused by BanglaTok Admin")
             return
         }
-        if (mode == CreateMode.LIVE) {
+        if (captureTab == CaptureTab.LIVE || mode == CreateMode.LIVE) {
             if (hasCameraPermission) {
                 isLiveBroadcasting = true
             } else {
@@ -378,11 +448,11 @@ fun CreateStudioScreen(
             }
             return
         }
-        if (mode == CreateMode.STORY) {
+        if (captureTab == CaptureTab.STORY || mode == CreateMode.STORY) {
             viewModel.publishStoryWithProgress(
                 mediaType = if (selectedMedia.isNotEmpty()) "PHOTO" else "TEXT",
                 mediaData = selectedMedia.firstOrNull().orEmpty(),
-                textOverlay = storyText,
+                textOverlay = caption.ifBlank { "New Story on BanglaTok" },
                 backgroundStyle = storyBg,
                 musicTitle = musicTitle,
                 audience = storyAudience,
@@ -403,7 +473,13 @@ fun CreateStudioScreen(
             }
         }
         viewModel.publishPostWithProgress(
-            postType = if (pendingVideoUri != null || mode == CreateMode.DUET || mode == CreateMode.STITCH) "REEL" else if (selectedMedia.isNotEmpty()) "PHOTO" else "REEL",
+            postType = if (pendingVideoUri != null || recordedSeconds > 0 || mode == CreateMode.DUET || mode == CreateMode.STITCH) {
+                "REEL"
+            } else if (selectedMedia.isNotEmpty()) {
+                "PHOTO"
+            } else {
+                "REEL"
+            },
             mediaUrls = selectedMedia.toList(),
             videoSourceUri = pendingVideoUri,
             caption = finalCaption,
@@ -421,7 +497,11 @@ fun CreateStudioScreen(
             trimEndMs = (trimRangeSec.endInclusive * 1000L).toLong(),
             soundEffectName = if (soundEffectName == "None") "" else soundEffectName,
             videoEffectName = videoEffectName,
-            greenScreenStyle = if (videoEffectName == "Green Screen") greenScreenStyle.ifBlank { BanglaTokShowcaseData.greenScreenBackdrops.first() } else "",
+            greenScreenStyle = if (videoEffectName == "Green Screen") {
+                greenScreenStyle.ifBlank { BanglaTokShowcaseData.greenScreenBackdrops.first() }
+            } else {
+                ""
+            },
             allowDownload = allowDownload,
             allowDuet = allowDuet,
             allowStitch = allowStitch,
@@ -434,13 +514,6 @@ fun CreateStudioScreen(
             },
         )
     }
-
-    val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = TikTokHotPink,
-        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.18f),
-    )
 
     // Full-Screen Go LIVE CameraX Broadcast Room Overlay
     if (isLiveBroadcasting) {
@@ -463,274 +536,32 @@ fun CreateStudioScreen(
         return
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .imePadding(),
-    ) {
-        // 1. Top Studio Action Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                LumoraLogoMark(size = 28.dp)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "BanglaTok Studio",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                )
+    AnimatedContent(
+        targetState = stage,
+        transitionSpec = {
+            if (targetState == CreateStage.POST_DETAILS) {
+                (slideInHorizontally(tween(260)) { it / 3 } + fadeIn(tween(220))) togetherWith
+                    (slideOutHorizontally(tween(200)) { -it / 4 } + fadeOut(tween(160)))
+            } else {
+                (slideInHorizontally(tween(240)) { -it / 3 } + fadeIn(tween(200))) togetherWith
+                    (slideOutHorizontally(tween(200)) { it / 3 } + fadeOut(tween(160)))
             }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (mode != CreateMode.DRAFTS && mode != CreateMode.LIVE && (caption.isNotBlank() || selectedMedia.isNotEmpty() || pendingVideoUri != null)) {
-                    OutlinedButton(
-                        onClick = {
-                            viewModel.saveDraft(
-                                postType = "REEL",
-                                caption = caption.ifBlank { storyText },
-                                location = location,
-                                musicTitle = musicTitle,
-                                filterName = selectedFilter.label,
-                                visibility = visibility,
-                                scheduledLabel = selectedCategory,
-                                mediaData = videoCoverData.ifBlank { selectedMedia.firstOrNull().orEmpty() },
-                            )
-                        },
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier
-                            .height(36.dp)
-                            .testTag("create_save_draft_button"),
-                    ) {
-                        Icon(Icons.Filled.Drafts, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Draft", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-
-                if (mode != CreateMode.DRAFTS) {
-                    Button(
-                        onClick = { handlePublish() },
-                        enabled = canPublish && !postingLocked,
-                        shape = RoundedCornerShape(999.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = TikTokHotPink,
-                            contentColor = Color.White,
-                        ),
-                        modifier = Modifier
-                            .height(38.dp)
-                            .testTag("create_share_button"),
-                    ) {
-                        Text(
-                            text = if (mode == CreateMode.LIVE) "Start LIVE" else "Post",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                        )
-                    }
-                }
-            }
-        }
-
-        if (postingLocked) {
-            Surface(
-                color = TikTokHotPink.copy(alpha = 0.16f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Text(
-                    text = platformConfig.maintenanceMessage.ifBlank { "Uploads are temporarily paused by BanglaTok Admin." },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = TikTokHotPink,
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
-        }
-
-        // 2. Mode Switcher Strip (Video · Story 24h · Duet · Stitch · Go LIVE · Drafts)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(bottom = 10.dp),
-        ) {
-            items(CreateMode.entries) { itemMode ->
-                val active = mode == itemMode
-                val badgeCount = if (itemMode == CreateMode.DRAFTS && drafts.isNotEmpty()) " (${drafts.size})" else ""
-                Surface(
-                    onClick = { mode = itemMode },
-                    shape = RoundedCornerShape(999.dp),
-                    color = if (active) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                    border = BorderStroke(
-                        1.dp,
-                        if (active) TikTokHotPink else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                    ),
-                    modifier = Modifier.testTag("create_mode_${itemMode.name.lowercase()}"),
-                ) {
-                    Text(
-                        text = "${itemMode.label}$badgeCount",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-            }
-        }
-
-        // 3. Drafts Manager Tab
-        if (mode == CreateMode.DRAFTS) {
-            if (drafts.isEmpty()) {
+        },
+        label = "tiktokCreateStage",
+    ) { currentStage ->
+        when (currentStage) {
+            CreateStage.CAPTURE -> {
+                // STEP 1: FULL-SCREEN TIKTOK CAMERA & CREATION CANVAS
                 Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(32.dp),
-                    contentAlignment = Alignment.Center,
+                        .fillMaxSize()
+                        .background(Color.Black),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Filled.Drafts,
-                            contentDescription = null,
-                            tint = AuroraCyan,
-                            modifier = Modifier.size(48.dp),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text("No saved drafts yet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Tap Draft while creating a video to save your work and resume anytime.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                            textAlign = TextAlign.Center,
-                        )
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 104.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(drafts, key = { it.id }) { draft ->
-                        DraftCardRow(
-                            draft = draft,
-                            onResume = {
-                                caption = draft.caption
-                                location = draft.location
-                                musicTitle = draft.musicTitle
-                                visibility = draft.visibility
-                                if (draft.mediaData.isNotBlank()) {
-                                    videoCoverData = draft.mediaData
-                                    selectedMedia.clear()
-                                    selectedMedia.add(draft.mediaData)
-                                }
-                                if (draft.scheduledLabel in categories) {
-                                    selectedCategory = draft.scheduledLabel
-                                }
-                                mode = CreateMode.VIDEO
-                                viewModel.showToast("Draft restored in Studio")
-                            },
-                            onDelete = { viewModel.deleteDraft(draft.id) },
-                        )
-                    }
-                }
-            }
-            return
-        }
-
-        // 4. Scrollable Studio Stage + Controls
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 108.dp),
-        ) {
-            // 9:16 Vertical Preview Stage (or Duet Split Screen)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .aspectRatio(if (mode == CreateMode.LIVE) 0.85f else 0.72f)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            when {
-                                videoEffectName == "Green Screen" && greenScreenStyle == "Sunset Cox's Bazar" ->
-                                    listOf(Color(0xFF3A0CA3), Color(0xFFF72585), Color(0xFFFF9E00))
-                                videoEffectName == "Green Screen" && greenScreenStyle == "Neon Studio" ->
-                                    listOf(Color(0xFF001427), Color(0xFF0066FF), Color(0xFF00E5FF))
-                                videoEffectName == "Green Screen" && greenScreenStyle == "Cyber Galaxy" ->
-                                    listOf(Color(0xFF09001A), Color(0xFF560BAD), Color(0xFF00E5FF))
-                                storyBg == "SUNSET" ->
-                                    listOf(Color(0xFF2E0B2D), Color(0xFFFE2C55), Color(0xFFFF884D))
-                                storyBg == "CYBER_BLUE" ->
-                                    listOf(Color(0xFF001A4D), Color(0xFF0066FF), Color(0xFF00E5FF))
-                                else ->
-                                    listOf(Color(0xFF070B14), Color(0xFF10192D), Color(0xFF1A0F28))
-                            },
-                        ),
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                AnimatedContent(
-                    targetState = Triple(useCamera, mode, pendingVideoUri != null || selectedMedia.isNotEmpty()),
-                    transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
-                    label = "btStudioStage",
-                ) { (camOn, curMode, hasMedia) ->
-                    when {
-                        camOn && hasCameraPermission -> {
-                            BanglaTokCameraPreviewBox(
-                                lensFacing = lensFacing,
-                                flashEnabled = flashEnabled,
-                                isRecording = isTimerRecording,
-                                recordedSeconds = recordedSeconds,
-                                maxSeconds = maxRecordSeconds,
-                                activeEffect = videoEffectName,
-                                greenScreenLabel = greenScreenStyle,
-                                onFlip = {
-                                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
-                                        CameraSelector.LENS_FACING_FRONT
-                                    } else {
-                                        CameraSelector.LENS_FACING_BACK
-                                    }
-                                },
-                                onToggleFlash = { flashEnabled = !flashEnabled },
-                                onCycleDuration = {
-                                    maxRecordSeconds = when (maxRecordSeconds) {
-                                        15 -> 30
-                                        30 -> 60
-                                        else -> 15
-                                    }
-                                },
-                                onToggleRecord = { isTimerRecording = !isTimerRecording },
-                                onCaptureSystemVideo = { launchRealCameraVideoRecorder() },
-                                onCloseCamera = {
-                                    isTimerRecording = false
-                                    useCamera = false
-                                },
-                            )
-                        }
-                        curMode == CreateMode.DUET && activeDuetPost != null -> {
-                            // Authentic Side-by-Side 50/50 Duet Preview
+                    // 1. Background CameraX Preview or Duet Split / Styled Studio Backdrop
+                    if (captureTab != CaptureTab.DRAFTS) {
+                        if (mode == CreateMode.DUET && activeDuetPost != null) {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                ) {
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                                     LumoraMediaSurface(
                                         mediaUrl = activeDuetPost!!.videoCoverData.ifBlank {
                                             activeDuetPost!!.mediaUrls.firstOrNull().orEmpty()
@@ -741,252 +572,403 @@ fun CreateStudioScreen(
                                         color = Color.Black.copy(alpha = 0.65f),
                                         shape = RoundedCornerShape(999.dp),
                                         modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .padding(8.dp),
+                                            .align(Alignment.BottomStart)
+                                            .padding(12.dp),
                                     ) {
                                         Text(
-                                            text = "@${activeDuetPost!!.authorUsername}",
+                                            text = "Duet @${activeDuetPost!!.authorUsername}",
                                             color = Color.White,
                                             style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.dp)
-                                        .fillMaxHeight()
-                                        .background(AuroraCyan),
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .background(Color(0xFF0E1320)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (selectedMedia.isNotEmpty() || videoCoverData.isNotBlank()) {
-                                        LumoraMediaSurface(
-                                            mediaUrl = videoCoverData.ifBlank { selectedMedia.first() },
-                                            filterName = selectedFilter.label,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    if (hasCameraPermission) {
+                                        FullBleedCameraSurface(lensFacing = lensFacing, flashEnabled = flashEnabled)
                                     } else {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(12.dp)) {
-                                            Icon(Icons.Filled.ViewColumn, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(30.dp))
-                                            Spacer(Modifier.height(6.dp))
-                                            Text(
-                                                text = if (pendingVideoUri != null) "Your Duet Video Ready" else "Your Side",
-                                                color = Color.White,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                textAlign = TextAlign.Center,
-                                            )
-                                        }
+                                        StudioAmbientCanvas(videoEffectName, greenScreenStyle, storyBg)
                                     }
                                 }
                             }
+                        } else if (hasCameraPermission) {
+                            FullBleedCameraSurface(lensFacing = lensFacing, flashEnabled = flashEnabled)
+                        } else {
+                            StudioAmbientCanvas(videoEffectName, greenScreenStyle, storyBg)
                         }
-                        curMode == CreateMode.LIVE -> {
-                            Column(
+
+                        // Subtle TikTok top/bottom readability vignette
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.56f),
+                                        0.22f to Color.Transparent,
+                                        0.68f to Color.Transparent,
+                                        1f to Color.Black.copy(alpha = 0.86f),
+                                    ),
+                                ),
+                        )
+                    }
+
+                    // 2. Top Recording Progress Bar (exact TikTok slim cyan/pink bar at very top)
+                    if (recordedSeconds > 0 || isRecording) {
+                        val progress by animateFloatAsState(
+                            targetValue = (recordedSeconds.toFloat() / maxRecordSeconds.coerceAtLeast(1)).coerceIn(0f, 1f),
+                            animationSpec = tween(250),
+                            label = "recProgress",
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .height(4.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.25f)),
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(progress)
+                                    .background(Brush.horizontalGradient(listOf(AuroraCyan, TikTokHotPink))),
+                            )
+                        }
+                    }
+
+                    // 3. Top Header Row: Close (✕) · Add Sound Pill · Drafts/Next
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        IconButton(
+                            onClick = {
+                                isRecording = false
+                                onClose()
+                            },
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(Color.Black.copy(alpha = 0.36f))
+                                .testTag("create_close_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = "Close studio",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+
+                        // Authentic TikTok Top Center "Add sound" Pill
+                        if (captureTab != CaptureTab.DRAFTS && captureTab != CaptureTab.LIVE) {
+                            Surface(
+                                onClick = { showMusicLibrarySheet = true },
+                                shape = RoundedCornerShape(999.dp),
+                                color = Color.Black.copy(alpha = 0.50f),
+                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.18f)),
+                                modifier = Modifier.testTag("create_add_sound_pill"),
                             ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.MusicNote,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = musicTitle.ifBlank { "Add sound" },
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.width(126.dp),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        } else if (captureTab == CaptureTab.DRAFTS) {
+                            Text(
+                                text = "Drafts (${drafts.size})",
+                                color = Color.White,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        } else {
+                            Surface(
+                                color = TikTokHotPink,
+                                shape = RoundedCornerShape(999.dp),
+                            ) {
+                                Text(
+                                    text = "LIVE STUDIO",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                                )
+                            }
+                        }
+
+                        // Right top slot: Next pill if media exists, or subtle HD Cam trigger
+                        if (captureTab != CaptureTab.DRAFTS && captureTab != CaptureTab.LIVE) {
+                            if (hasRecordedOrSelectedMedia) {
                                 Surface(
+                                    onClick = {
+                                        isRecording = false
+                                        stage = CreateStage.POST_DETAILS
+                                    },
                                     shape = RoundedCornerShape(999.dp),
                                     color = TikTokHotPink,
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(Icons.Filled.LiveTv, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("LIVE BROADCAST", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold)
-                                    }
-                                }
-                                Spacer(Modifier.height(14.dp))
-                                Text(
-                                    text = liveTitle.ifBlank { "Go LIVE with your followers" },
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    text = "Real-time CameraX stream · Live viewer chat · Heart reactions",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.72f),
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(Modifier.height(16.dp))
-                                Button(
-                                    onClick = { handlePublish() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = TikTokHotPink),
-                                    shape = RoundedCornerShape(999.dp),
-                                    modifier = Modifier.testTag("start_live_stage_button"),
-                                ) {
-                                    Icon(Icons.Filled.VideoCall, contentDescription = null, tint = Color.White)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Go LIVE Now", color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                        hasMedia -> {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                val coverToShow = videoCoverData.ifBlank { selectedMedia.firstOrNull().orEmpty() }
-                                if (coverToShow.isNotBlank()) {
-                                    LumoraMediaSurface(
-                                        mediaUrl = coverToShow,
-                                        filterName = selectedFilter.label,
-                                        contentDescription = "Video cover preview",
-                                        modifier = Modifier.fillMaxSize(),
+                                    Text(
+                                        text = "Next",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     )
                                 }
-                                if (pendingVideoUri != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .background(Color.Black.copy(alpha = if (coverToShow.isNotBlank()) 0.35f else 0f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(64.dp)
-                                                    .clip(CircleShape)
-                                                    .background(TikTokHotPink.copy(alpha = 0.9f)),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Icon(Icons.Filled.PlayArrow, contentDescription = "Video ready", tint = Color.White, modifier = Modifier.size(34.dp))
-                                            }
-                                            Spacer(Modifier.height(8.dp))
-                                            Text(
-                                                text = "9:16 Video Ready · ${trimRangeSec.start.toInt()}s–${trimRangeSec.endInclusive.toInt()}s",
-                                                color = Color.White,
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                            if (curMode == CreateMode.STITCH && activeStitchPost != null) {
-                                                Text(
-                                                    text = "Stitched with @${activeStitchPost!!.authorUsername}",
-                                                    color = AuroraCyan,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                )
-                                            }
-                                        }
-                                    }
+                            } else {
+                                Surface(
+                                    onClick = { launchRealCameraVideoRecorder() },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color.Black.copy(alpha = 0.42f),
+                                    border = BorderStroke(0.8.dp, AuroraCyan.copy(alpha = 0.65f)),
+                                ) {
+                                    Text(
+                                        text = "HD Cam",
+                                        color = AuroraCyan,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                    )
                                 }
-                                if (curMode == CreateMode.STORY && storyText.isNotBlank()) {
-                                    Surface(
-                                        color = Color.Black.copy(alpha = 0.6f),
-                                        shape = RoundedCornerShape(14.dp),
-                                        modifier = Modifier
-                                            .align(Alignment.Center)
-                                            .padding(18.dp),
-                                    ) {
+                            }
+                        } else {
+                            Spacer(Modifier.size(42.dp))
+                        }
+                    }
+
+                    // 4. Drafts Tab Full-Screen List View
+                    if (captureTab == CaptureTab.DRAFTS) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .statusBarsPadding()
+                                .padding(top = 66.dp, bottom = 100.dp),
+                        ) {
+                            if (drafts.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize().padding(32.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Drafts,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.55f),
+                                            modifier = Modifier.size(52.dp),
+                                        )
+                                        Spacer(Modifier.height(12.dp))
                                         Text(
-                                            text = storyText,
+                                            text = "No drafts yet",
                                             color = Color.White,
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = "Saved videos and unfinished posts will appear here.",
+                                            color = Color.White.copy(alpha = 0.62f),
+                                            style = MaterialTheme.typography.bodySmall,
                                             textAlign = TextAlign.Center,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    contentPadding = PaddingValues(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    items(drafts, key = { it.id }) { draft ->
+                                        DraftCardRow(
+                                            draft = draft,
+                                            onResume = {
+                                                caption = draft.caption
+                                                location = draft.location
+                                                musicTitle = draft.musicTitle
+                                                visibility = draft.visibility
+                                                if (draft.mediaData.isNotBlank()) {
+                                                    videoCoverData = draft.mediaData
+                                                    selectedMedia.clear()
+                                                    selectedMedia.add(draft.mediaData)
+                                                }
+                                                if (draft.scheduledLabel in categories) {
+                                                    selectedCategory = draft.scheduledLabel
+                                                }
+                                                captureTab = CaptureTab.SIXTY_SEC
+                                                stage = CreateStage.POST_DETAILS
+                                                viewModel.showToast("Draft restored")
+                                            },
+                                            onDelete = { viewModel.deleteDraft(draft.id) },
                                         )
                                     }
                                 }
                             }
                         }
-                        else -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clickable {
-                                        if (curMode == CreateMode.STORY) {
-                                            galleryMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                        } else {
-                                            galleryVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-                                        }
+                    } else {
+                        // 5. Right Vertical TikTok Camera Tool Rail (Flip, Speed, Filters, Effects, Timer, Flash)
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 12.dp, bottom = 70.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            TikTokCameraRailButton(
+                                icon = Icons.Filled.Cameraswitch,
+                                label = "Flip",
+                                onClick = {
+                                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                                        CameraSelector.LENS_FACING_FRONT
+                                    } else {
+                                        CameraSelector.LENS_FACING_BACK
                                     }
-                                    .padding(24.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                                },
+                            )
+                            TikTokCameraRailButton(
+                                icon = Icons.Filled.Speed,
+                                label = speedLabel,
+                                active = speedLabel != "1x",
+                                onClick = {
+                                    speedLabel = when (speedLabel) {
+                                        "1x" -> "2x"
+                                        "2x" -> "0.5x"
+                                        else -> "1x"
+                                    }
+                                },
+                            )
+                            TikTokCameraRailButton(
+                                icon = Icons.Filled.FilterVintage,
+                                label = "Filters",
+                                active = selectedFilter != LumoraFilterPreset.NORMAL || showFiltersTray,
+                                onClick = {
+                                    showFiltersTray = !showFiltersTray
+                                    showEffectsTray = false
+                                },
+                            )
+                            TikTokCameraRailButton(
+                                icon = Icons.Filled.AutoAwesome,
+                                label = "Effects",
+                                active = videoEffectName != "None" || showEffectsTray,
+                                onClick = {
+                                    showEffectsTray = !showEffectsTray
+                                    showFiltersTray = false
+                                },
+                            )
+                            TikTokCameraRailButton(
+                                icon = Icons.Filled.Timer,
+                                label = if (timerCountdownSetting == 0) "Timer" else "${timerCountdownSetting}s",
+                                active = timerCountdownSetting > 0,
+                                onClick = {
+                                    timerCountdownSetting = when (timerCountdownSetting) {
+                                        0 -> 3
+                                        3 -> 10
+                                        else -> 0
+                                    }
+                                    viewModel.showToast(
+                                        if (timerCountdownSetting == 0) "Countdown off" else "${timerCountdownSetting}s timer ready",
+                                    )
+                                },
+                            )
+                            TikTokCameraRailButton(
+                                icon = if (flashEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                                label = "Flash",
+                                active = flashEnabled,
+                                onClick = { flashEnabled = !flashEnabled },
+                            )
+                        }
+
+                        // Center camera permission prompt pill (only when camera not yet granted)
+                        if (!hasCameraPermission) {
+                            Surface(
+                                onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color.Black.copy(alpha = 0.62f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = 36.dp),
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(66.dp)
-                                        .clip(CircleShape)
-                                        .background(TikTokHotPink.copy(alpha = 0.2f))
-                                        .border(1.5.dp, TikTokHotPink, CircleShape),
-                                    contentAlignment = Alignment.Center,
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Filled.VideoLibrary,
-                                        contentDescription = "Select video",
-                                        tint = TikTokHotPink,
+                                        imageVector = Icons.Filled.Videocam,
+                                        contentDescription = null,
+                                        tint = Color.White,
                                         modifier = Modifier.size(30.dp),
                                     )
+                                    Text(
+                                        text = "Enable Camera Preview",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                    Text(
+                                        text = "Record straight in BanglaTok or tap Upload below",
+                                        color = Color.White.copy(alpha = 0.72f),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = TextAlign.Center,
+                                    )
                                 }
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    text = when (curMode) {
-                                        CreateMode.STORY -> "Tap to pick a 24h Story photo"
-                                        CreateMode.DUET -> "Upload or record your Duet clip"
-                                        CreateMode.STITCH -> "Upload or record your Stitch reply"
-                                        else -> "Upload 9:16 Video from Gallery"
-                                    },
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    textAlign = TextAlign.Center,
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = "Or tap Camera below to shoot up to 60s directly",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    textAlign = TextAlign.Center,
-                                )
                             }
                         }
-                    }
-                }
 
-                // Active Effect / Music pill overlay at top of preview
-                if (!useCamera && (musicTitle.isNotBlank() || videoEffectName != "None")) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (musicTitle.isNotBlank()) {
-                            Surface(
-                                color = Color.Black.copy(alpha = 0.68f),
-                                shape = RoundedCornerShape(999.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Filled.MusicNote, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(13.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(musicTitle, color = Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                                }
-                            }
+                        // Countdown Center Overlay (3.. 2.. 1..)
+                        if (activeCountdown > 0) {
+                            Text(
+                                text = "$activeCountdown",
+                                color = Color.White,
+                                fontSize = 86.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.align(Alignment.Center),
+                            )
                         }
-                        if (videoEffectName != "None") {
+
+                        // Active Filter / Effect pill banner
+                        if (videoEffectName != "None" || selectedFilter != LumoraFilterPreset.NORMAL) {
                             Surface(
-                                color = TikTokHotPink.copy(alpha = 0.82f),
+                                color = Color.Black.copy(alpha = 0.56f),
                                 shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .statusBarsPadding()
+                                    .padding(start = 14.dp, top = 72.dp),
                             ) {
                                 Text(
-                                    text = if (videoEffectName == "Green Screen") "Green Screen · ${greenScreenStyle.ifBlank { "Studio" }}" else videoEffectName,
-                                    color = Color.White,
+                                    text = buildString {
+                                        if (selectedFilter != LumoraFilterPreset.NORMAL) append(selectedFilter.label)
+                                        if (videoEffectName != "None") {
+                                            if (isNotEmpty()) append(" · ")
+                                            append(videoEffectName)
+                                        }
+                                    },
+                                    color = AuroraCyan,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -994,90 +976,308 @@ fun CreateStudioScreen(
                             }
                         }
                     }
-                }
 
-                if (isProcessingMedia) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.55f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(color = AuroraCyan)
-                    }
-                }
-
-                // Bottom quick media buttons inside stage (Gallery Video, CameraX Record, Cover Picker)
-                if (!useCamera && mode != CreateMode.LIVE) {
-                    Row(
+                    // 6. Bottom TikTok Control Deck (Trays + Shutter/LIVE + Mode Strip)
+                    Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                            .navigationBarsPadding()
+                            .padding(bottom = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(
-                                onClick = {
-                                    if (mode == CreateMode.STORY) {
-                                        galleryMediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                    } else {
-                                        galleryVideoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
+                        // Optional Inline Filters Tray
+                        AnimatedVisibility(
+                            visible = showFiltersTray && captureTab != CaptureTab.DRAFTS,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            LazyRow(
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(LumoraFilterPreset.entries) { preset ->
+                                    val active = selectedFilter == preset
+                                    Surface(
+                                        onClick = { selectedFilter = preset },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) Color.White else Color.Black.copy(alpha = 0.58f),
+                                        border = BorderStroke(1.dp, if (active) Color.White else Color.White.copy(alpha = 0.25f)),
+                                    ) {
+                                        Text(
+                                            text = preset.label,
+                                            color = if (active) Color.Black else Color.White,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                        )
                                     }
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color.Black.copy(alpha = 0.72f),
-                                border = BorderStroke(1.dp, AuroraCyan.copy(alpha = 0.5f)),
-                                modifier = Modifier.testTag("create_pick_gallery_button"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Gallery", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                }
-                            }
-
-                            Surface(
-                                onClick = {
-                                    if (hasCameraPermission) useCamera = true
-                                    else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                color = TikTokHotPink.copy(alpha = 0.88f),
-                                modifier = Modifier.testTag("create_open_camera_button"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Filled.FiberManualRecord, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Camera", color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
 
-                        if (mode != CreateMode.STORY) {
-                            Surface(
-                                onClick = {
-                                    coverFramePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                color = Color.Black.copy(alpha = 0.72f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
-                                modifier = Modifier.testTag("create_pick_cover_button"),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                        // Optional Inline Effects & Green Screen Tray
+                        AnimatedVisibility(
+                            visible = showEffectsTray && captureTab != CaptureTab.DRAFTS,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Icon(Icons.Filled.Image, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Cover", color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                    items(BanglaTokShowcaseData.videoEffects) { fx ->
+                                        val active = videoEffectName == fx
+                                        Surface(
+                                            onClick = {
+                                                videoEffectName = fx
+                                                if (fx == "Green Screen" && greenScreenStyle.isBlank()) {
+                                                    greenScreenStyle = BanglaTokShowcaseData.greenScreenBackdrops.first()
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = if (active) TikTokHotPink else Color.Black.copy(alpha = 0.62f),
+                                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                                        ) {
+                                            Text(
+                                                text = fx,
+                                                color = Color.White,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                if (videoEffectName == "Green Screen") {
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        items(BanglaTokShowcaseData.greenScreenBackdrops) { bg ->
+                                            val active = greenScreenStyle == bg
+                                            Surface(
+                                                onClick = { greenScreenStyle = bg },
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (active) Color(0xFF00C853) else Color.Black.copy(alpha = 0.62f),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                ) {
+                                                    Icon(Icons.Filled.Wallpaper, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                                    Text(bg, color = Color.White, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // LIVE Mode Launch Panel OR Main TikTok Shutter Row
+                        if (captureTab == CaptureTab.LIVE) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = liveTitle,
+                                    onValueChange = { liveTitle = it.take(80) },
+                                    placeholder = { Text("Add a LIVE title…", color = Color.White.copy(alpha = 0.6f)) },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        focusedContainerColor = Color.Black.copy(alpha = 0.55f),
+                                        unfocusedContainerColor = Color.Black.copy(alpha = 0.45f),
+                                        focusedBorderColor = TikTokHotPink,
+                                        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                                    ),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Button(
+                                    onClick = { handlePublish() },
+                                    shape = RoundedCornerShape(999.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = TikTokHotPink, contentColor = Color.White),
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.7f)
+                                        .height(50.dp)
+                                        .testTag("create_go_live_button"),
+                                ) {
+                                    Icon(Icons.Filled.LiveTv, contentDescription = null, modifier = Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Go LIVE", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                }
+                            }
+                        } else if (captureTab != CaptureTab.DRAFTS) {
+                            // Recording clock pill when active
+                            if (isRecording || recordedSeconds > 0) {
+                                Surface(
+                                    color = if (isRecording) TikTokHotPink else Color.Black.copy(alpha = 0.65f),
+                                    shape = RoundedCornerShape(999.dp),
+                                    modifier = Modifier.padding(bottom = 10.dp),
+                                ) {
+                                    Text(
+                                        text = "${recordedSeconds / 60}:${(recordedSeconds % 60).toString().padStart(2, '0')} / ${maxRecordSeconds}s",
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                    )
+                                }
+                            }
+
+                            // Iconic TikTok 3-Button Shutter Row: [Effects]  (( REC ))  [Upload]
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 28.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                // Left: Effects Square Tile
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            showEffectsTray = !showEffectsTray
+                                            showFiltersTray = false
+                                        }
+                                        .padding(4.dp)
+                                        .testTag("create_effects_tile"),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                Brush.linearGradient(listOf(Color(0xFF7B2FF7), TikTokHotPink)),
+                                            )
+                                            .border(1.5.dp, Color.White, RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.AutoAwesome,
+                                            contentDescription = "Effects",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.height(5.dp))
+                                    Text("Effects", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+
+                                // Center: Iconic TikTok Double-Ring Red Shutter
+                                TikTokShutterButton(
+                                    isRecording = isRecording,
+                                    isPhotoMode = captureTab == CaptureTab.PHOTO || captureTab == CaptureTab.STORY,
+                                    progress = if (maxRecordSeconds > 0) (recordedSeconds.toFloat() / maxRecordSeconds) else 0f,
+                                    onClick = {
+                                        if (captureTab == CaptureTab.PHOTO || captureTab == CaptureTab.STORY) {
+                                            stage = CreateStage.POST_DETAILS
+                                        } else if (isRecording) {
+                                            isRecording = false
+                                            trimRangeSec = 0f..recordedSeconds.toFloat().coerceAtLeast(3f)
+                                            stage = CreateStage.POST_DETAILS
+                                        } else {
+                                            if (timerCountdownSetting > 0) {
+                                                activeCountdown = timerCountdownSetting
+                                            } else {
+                                                isRecording = true
+                                            }
+                                        }
+                                    },
+                                )
+
+                                // Right: Upload Gallery Square Tile (Zero-Permission Photo Picker!)
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable {
+                                            galleryMediaPicker.launch(
+                                                PickVisualMediaRequest(
+                                                    if (captureTab == CaptureTab.PHOTO || captureTab == CaptureTab.STORY) {
+                                                        ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                                                    } else {
+                                                        ActivityResultContracts.PickVisualMedia.ImageAndVideo
+                                                    },
+                                                ),
+                                            )
+                                        }
+                                        .padding(4.dp)
+                                        .testTag("create_upload_tile"),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                Brush.linearGradient(listOf(Color(0xFF1C2333), Color(0xFF0E1320))),
+                                            )
+                                            .border(1.5.dp, Color.White, RoundedCornerShape(12.dp)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (isProcessingMedia) {
+                                            CircularProgressIndicator(
+                                                color = Color.White,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(20.dp),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Filled.PhotoLibrary,
+                                                contentDescription = "Upload from gallery",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(22.dp),
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.height(5.dp))
+                                    Text("Upload", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+
+                        // Bottom TikTok Mode & Duration Strip: 3m · 60s · 15s · Photo · Story · LIVE · Drafts
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(CaptureTab.entries) { tab ->
+                                val selected = captureTab == tab
+                                Surface(
+                                    onClick = {
+                                        captureTab = tab
+                                        if (tab.durationSec > 0) maxRecordSeconds = tab.durationSec
+                                        mode = when (tab) {
+                                            CaptureTab.STORY -> CreateMode.STORY
+                                            CaptureTab.LIVE -> CreateMode.LIVE
+                                            CaptureTab.DRAFTS -> CreateMode.DRAFTS
+                                            else -> if (activeDuetPost != null) CreateMode.DUET
+                                            else if (activeStitchPost != null) CreateMode.STITCH
+                                            else CreateMode.VIDEO
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (selected) Color.White.copy(alpha = 0.20f) else Color.Transparent,
+                                ) {
+                                    val suffix = if (tab == CaptureTab.DRAFTS && drafts.isNotEmpty()) " (${drafts.size})" else ""
+                                    Text(
+                                        text = "${tab.label}$suffix",
+                                        color = if (selected) Color.White else Color.White.copy(alpha = 0.62f),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+                                    )
                                 }
                             }
                         }
@@ -1085,387 +1285,462 @@ fun CreateStudioScreen(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Duet / Stitch Source Video Selector
-                if (mode == CreateMode.DUET || mode == CreateMode.STITCH) {
-                    val activeCollab = if (mode == CreateMode.DUET) activeDuetPost else activeStitchPost
-                    Text(
-                        text = if (mode == CreateMode.DUET) "Select Video to Duet With" else "Select Video to Stitch With",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(collabCandidates, key = { it.id }) { cand ->
-                            val isSelected = activeCollab?.id == cand.id
-                            Surface(
-                                onClick = {
-                                    if (mode == CreateMode.DUET) activeDuetPost = cand
-                                    else activeStitchPost = cand
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isSelected) TikTokHotPink.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                border = BorderStroke(1.dp, if (isSelected) TikTokHotPink else Color.White.copy(alpha = 0.1f)),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = if (mode == CreateMode.DUET) Icons.Filled.ViewColumn else Icons.Filled.SwitchVideo,
-                                        contentDescription = null,
-                                        tint = if (isSelected) TikTokHotPink else AuroraCyan,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = "@${cand.authorUsername}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // LIVE Broadcast Setup
-                if (mode == CreateMode.LIVE) {
-                    OutlinedTextField(
-                        value = liveTitle,
-                        onValueChange = { liveTitle = it.take(100) },
-                        label = { Text("LIVE Stream Title") },
-                        placeholder = { Text("Chatting with BanglaTok fam!") },
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-
-                // Story 24h Composer
-                if (mode == CreateMode.STORY) {
-                    OutlinedTextField(
-                        value = storyText,
-                        onValueChange = { storyText = it.take(220) },
-                        label = { Text("24h Story Text Overlay") },
-                        placeholder = { Text("What's happening right now?") },
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(listOf("AURORA" to "Midnight", "CYBER_BLUE" to "Electric Cyan", "SUNSET" to "Hot Pink")) { (key, label) ->
-                            val selected = storyBg == key
-                            Surface(
-                                onClick = { storyBg = key },
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Video Studio Controls (Video / Duet / Stitch)
-                if (mode == CreateMode.VIDEO || mode == CreateMode.DUET || mode == CreateMode.STITCH) {
-                    // 1. Video Trimming Slider (0s - 60s)
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
-                    ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Filled.ContentCut, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Video Trim", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                }
-                                Text(
-                                    text = "${trimRangeSec.start.toInt()}s – ${trimRangeSec.endInclusive.toInt()}s (${(trimRangeSec.endInclusive - trimRangeSec.start).toInt()}s)",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = AuroraCyan,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                            RangeSlider(
-                                value = trimRangeSec,
-                                onValueChange = { range ->
-                                    if (range.endInclusive - range.start >= 3f) trimRangeSec = range
-                                },
-                                valueRange = 0f..60f,
-                                colors = SliderDefaults.colors(
-                                    thumbColor = TikTokHotPink,
-                                    activeTrackColor = TikTokHotPink,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.2f),
-                                ),
-                            )
-                        }
-                    }
-
-                    // 2. Background Music & Sound Effects Row
+            CreateStage.POST_DETAILS -> {
+                // STEP 2: AUTHENTIC TIKTOK POST COMPOSER SCREEN
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .statusBarsPadding(),
+                ) {
+                    // Clean Top Bar: ← Back · "Post"
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Surface(
-                            onClick = { showMusicLibrarySheet = true },
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            border = BorderStroke(1.dp, if (musicTitle.isNotBlank()) AuroraCyan else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("create_music_library_button"),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Music Library", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                                    Text(
-                                        text = musicTitle.ifBlank { "Add Background Sound" },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Sound Effects (SFX) quick chips
-                    Text("Sound Effects (SFX)", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ext.secondaryText)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(BanglaTokShowcaseData.soundEffects) { sfx ->
-                            val selected = soundEffectName == sfx
-                            Surface(
-                                onClick = { soundEffectName = sfx },
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) AuroraCyan.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
-                                border = BorderStroke(1.dp, if (selected) AuroraCyan else Color.Transparent),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(Icons.Filled.GraphicEq, contentDescription = null, tint = if (selected) AuroraCyan else ext.secondaryText, modifier = Modifier.size(14.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(sfx, style = MaterialTheme.typography.labelMedium, color = if (selected) AuroraCyan else MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
-                        }
-                    }
-
-                    // 3. Video Effects, Filters & Green Screen
-                    Text("Video Effects & Green Screen", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ext.secondaryText)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(BanglaTokShowcaseData.videoEffects) { effect ->
-                            val selected = videoEffectName == effect
-                            Surface(
-                                onClick = {
-                                    videoEffectName = effect
-                                    if (effect == "Green Screen" && greenScreenStyle.isBlank()) {
-                                        greenScreenStyle = BanglaTokShowcaseData.greenScreenBackdrops.first()
-                                    }
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (selected) TikTokHotPink.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f),
-                                border = BorderStroke(1.dp, if (selected) TikTokHotPink else Color.Transparent),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = if (effect == "Green Screen") Icons.Filled.Wallpaper else Icons.Filled.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = if (selected) TikTokHotPink else ext.secondaryText,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(effect, style = MaterialTheme.typography.labelMedium, color = if (selected) TikTokHotPink else MaterialTheme.colorScheme.onSurface)
-                                }
-                            }
-                        }
-                    }
-
-                    if (videoEffectName == "Green Screen") {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(BanglaTokShowcaseData.greenScreenBackdrops) { bg ->
-                                val selected = greenScreenStyle == bg
-                                Surface(
-                                    onClick = { greenScreenStyle = bg },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (selected) Color(0xFF0066FF).copy(alpha = 0.26f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                                    border = BorderStroke(1.dp, if (selected) AuroraCyan else Color.White.copy(alpha = 0.1f)),
-                                ) {
-                                    Text(
-                                        text = bg,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (selected) AuroraCyan else MaterialTheme.colorScheme.onSurface,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Color Filters
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(LumoraFilterPreset.entries) { preset ->
-                            val active = preset == selectedFilter
-                            Surface(
-                                onClick = { selectedFilter = preset },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (active) Color(0xFF0066FF).copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
-                                border = BorderStroke(1.dp, if (active) AuroraCyan else Color.Transparent),
-                            ) {
-                                Text(
-                                    text = "Filter: ${preset.label}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (active) AuroraCyan else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                )
-                            }
-                        }
-                    }
-
-                    // 4. Caption + #Hashtags & @Mentions quick-insert chips
-                    OutlinedTextField(
-                        value = caption,
-                        onValueChange = { caption = it.take(1000) },
-                        label = { Text("Caption, #Hashtags & @Mentions") },
-                        placeholder = { Text("Describe your video, add #BanglaTok #Dhaka or @mention creators…") },
-                        minLines = 2,
-                        maxLines = 4,
-                        colors = fieldColors,
-                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("create_caption_input"),
-                    )
-
-                    val quickTags = listOf("#BanglaTok", "#Dhaka", "#ForYou", "#ViralBD", "#Music", "#Comedy", "#FoodieBD")
-                    val quickMentions = remember(publicProfiles) {
-                        (publicProfiles.map { it.username } + BanglaTokShowcaseData.demoCreators.map { it.username })
-                            .distinct()
-                            .take(6)
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(
+                            onClick = { stage = CreateStage.CAPTURE },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back to camera",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                        Text(
+                            text = if (captureTab == CaptureTab.STORY) "Post Story" else "Post",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.size(48.dp))
                     }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(quickTags) { tag ->
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        if (postingLocked) {
                             Surface(
-                                onClick = { caption = if (caption.isBlank()) "$tag " else "$caption $tag " },
-                                shape = RoundedCornerShape(999.dp),
                                 color = TikTokHotPink.copy(alpha = 0.14f),
-                            ) {
-                                Text(tag, color = TikTokHotPink, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                            }
-                        }
-                        items(quickMentions) { handle ->
-                            Surface(
-                                onClick = { caption = if (caption.isBlank()) "@$handle " else "$caption @$handle " },
-                                shape = RoundedCornerShape(999.dp),
-                                color = AuroraCyan.copy(alpha = 0.14f),
-                            ) {
-                                Text("@$handle", color = AuroraCyan, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
-                            }
-                        }
-                    }
-
-                    // 5. Category Selector (Admin-Managed Categories)
-                    Text("Category", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ext.secondaryText)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(categories) { cat ->
-                            val active = selectedCategory == cat
-                            Surface(
-                                onClick = { selectedCategory = cat },
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (active) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
                             ) {
                                 Text(
-                                    text = cat,
+                                    text = platformConfig.maintenanceMessage.ifBlank { "Uploads are temporarily paused by BanglaTok Admin." },
+                                    color = TikTokHotPink,
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                                    modifier = Modifier.padding(12.dp),
                                 )
                             }
                         }
+
+                        // Top Split Section: Left Caption + #/@ Chips | Right 9:16 Video Cover Card
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(114.dp),
+                                ) {
+                                    if (caption.isEmpty()) {
+                                        Text(
+                                            text = "Describe your video, add #hashtags, or @mention creators…",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = ext.secondaryText,
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = caption,
+                                        onValueChange = { caption = it.take(400) },
+                                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                        ),
+                                        cursorBrush = SolidColor(TikTokHotPink),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .testTag("create_caption_input"),
+                                    )
+                                }
+
+                                // Quick # Hashtags & @ Mention buttons (exact TikTok chips)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(
+                                        onClick = { caption = "$caption #BanglaTok ".trimStart() },
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    ) {
+                                        Text(
+                                            text = "# Hashtags",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                    Surface(
+                                        onClick = { caption = "$caption @".trimStart() },
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                    ) {
+                                        Text(
+                                            text = "@ Mention",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Right 9:16 Cover Preview Thumbnail with "Edit cover" overlay
+                            Box(
+                                modifier = Modifier
+                                    .width(98.dp)
+                                    .aspectRatio(0.72f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF141824))
+                                    .clickable {
+                                        coverFramePicker.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val thumb = videoCoverData.ifBlank { selectedMedia.firstOrNull().orEmpty() }
+                                if (thumb.isNotBlank()) {
+                                    LumoraMediaSurface(mediaUrl = thumb, modifier = Modifier.fillMaxSize())
+                                } else {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(
+                                            imageVector = if (pendingVideoUri != null || recordedSeconds > 0) Icons.Filled.Videocam else Icons.Filled.Image,
+                                            contentDescription = null,
+                                            tint = Color.White.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(28.dp),
+                                        )
+                                        if (recordedSeconds > 0) {
+                                            Text(
+                                                text = "${recordedSeconds}s clip",
+                                                color = AuroraCyan,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Top-right Trim button
+                                Surface(
+                                    onClick = { showTrimPanel = !showTrimPanel },
+                                    color = Color.Black.copy(alpha = 0.65f),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(5.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.ContentCut,
+                                        contentDescription = "Trim clip",
+                                        tint = if (showTrimPanel) AuroraCyan else Color.White,
+                                        modifier = Modifier.padding(4.dp).size(14.dp),
+                                    )
+                                }
+
+                                // Bottom "Edit cover" bar
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .background(Color.Black.copy(alpha = 0.62f))
+                                        .padding(vertical = 4.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "Edit cover",
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+
+                        // @Mention Autocomplete Strip
+                        val activeMentionToken = remember(caption) {
+                            val token = caption.substringAfterLast(' ')
+                            if (token.startsWith("@") && token.length >= 1) token.removePrefix("@").lowercase() else null
+                        }
+                        if (activeMentionToken != null) {
+                            val suggestions = remember(activeMentionToken, publicProfiles) {
+                                publicProfiles
+                                    .filter {
+                                        activeMentionToken.isEmpty() ||
+                                            it.username.lowercase().contains(activeMentionToken) ||
+                                            it.displayName.lowercase().contains(activeMentionToken)
+                                    }
+                                    .take(6)
+                            }
+                            if (suggestions.isNotEmpty()) {
+                                LazyRow(
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(suggestions, key = { it.userId }) { user ->
+                                        Surface(
+                                            onClick = {
+                                                val prefix = caption.substringBeforeLast("@")
+                                                caption = "$prefix@${user.username} "
+                                            },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = AuroraCyan.copy(alpha = 0.16f),
+                                            border = BorderStroke(1.dp, AuroraCyan.copy(alpha = 0.4f)),
+                                        ) {
+                                            Text(
+                                                text = "@${user.username}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = AuroraCyan,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Collapsible Video Trim Range Slider
+                        AnimatedVisibility(visible = showTrimPanel) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text("Trim clip", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = "${trimRangeSec.start.toInt()}s – ${trimRangeSec.endInclusive.toInt()}s",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = TikTokHotPink,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                    RangeSlider(
+                                        value = trimRangeSec,
+                                        onValueChange = { trimRangeSec = it },
+                                        valueRange = 0f..maxRecordSeconds.toFloat().coerceAtLeast(30f),
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = TikTokHotPink,
+                                            activeTrackColor = TikTokHotPink,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+
+                        // Structured TikTok Settings Rows
+                        TikTokPostSettingRow(
+                            icon = Icons.Filled.MusicNote,
+                            title = "Sound & SFX",
+                            value = buildString {
+                                append(musicTitle.ifBlank { "Add sound" })
+                                if (soundEffectName != "None") append(" · $soundEffectName")
+                            },
+                            onClick = { showMusicLibrarySheet = true },
+                        )
+
+                        TikTokPostSettingRow(
+                            icon = Icons.Filled.LocationOn,
+                            title = "Location",
+                            value = location.ifBlank { "Add location" },
+                            onClick = { showLocationInput = !showLocationInput },
+                        )
+
+                        AnimatedVisibility(visible = showLocationInput) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = location,
+                                    onValueChange = { location = it.take(60) },
+                                    placeholder = { Text("Dhaka, Bangladesh") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(listOf("Dhaka", "Chattogram", "Sylhet", "Cox's Bazar", "Rajshahi")) { city ->
+                                        Surface(
+                                            onClick = { location = "$city, Bangladesh" },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                        ) {
+                                            Text(
+                                                text = city,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Category Selector Strip
+                        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                            Text(
+                                text = "Category",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ext.secondaryText,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(categories) { cat ->
+                                    val active = selectedCategory == cat
+                                    Surface(
+                                        onClick = { selectedCategory = cat },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (active) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                    ) {
+                                        Text(
+                                            text = cat,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+
+                        TikTokPostSettingRow(
+                            icon = if (visibility == "PRIVATE") Icons.Filled.Lock else Icons.Filled.Public,
+                            title = "Who can watch this video",
+                            value = when (visibility) {
+                                "FOLLOWERS" -> "Friends"
+                                "PRIVATE" -> "Only you"
+                                else -> "Everyone"
+                            },
+                            onClick = { showPrivacySheet = true },
+                        )
+
+                        TikTokPostSettingRow(
+                            icon = Icons.Filled.MoreHoriz,
+                            title = "More options",
+                            value = if (showMoreOptions) "Hide" else "Comments, Duet, Stitch",
+                            onClick = { showMoreOptions = !showMoreOptions },
+                        )
+
+                        AnimatedVisibility(visible = showMoreOptions) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text("Who can comment", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("EVERYONE" to "Everyone", "FRIENDS" to "Friends", "NO_ONE" to "Off").forEach { (key, label) ->
+                                        val active = commentControl == key
+                                        Surface(
+                                            onClick = { commentControl = key },
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = if (active) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                                StudioToggleRow("Allow Downloads", allowDownload) { allowDownload = it }
+                                StudioToggleRow("Allow Duet", allowDuet) { allowDuet = it }
+                                StudioToggleRow("Allow Stitch", allowStitch) { allowStitch = it }
+                                StudioToggleRow("Hide Like Count", hideLikeCount) { hideLikeCount = it }
+                            }
+                        }
+
+                        Spacer(Modifier.height(28.dp))
                     }
 
-                    // 6. Privacy & Permissions Controls
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                    // Bottom TikTok Split Action Bar: [Drafts]   [Post]
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Privacy & Creator Controls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("PUBLIC" to "Everyone", "FOLLOWERS" to "Friends", "PRIVATE" to "Only Me").forEach { (key, label) ->
-                                    val active = visibility == key
-                                    Surface(
-                                        onClick = { visibility = key },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (active) TikTokHotPink else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        )
-                                    }
-                                }
-                            }
+                        OutlinedButton(
+                            onClick = { saveCurrentAsDraft() },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .testTag("create_save_draft_button"),
+                        ) {
+                            Icon(Icons.Filled.Drafts, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Drafts", fontWeight = FontWeight.Bold)
+                        }
 
-                            Text("Who can comment", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("EVERYONE" to "Everyone", "FRIENDS" to "Friends", "NO_ONE" to "Off").forEach { (key, label) ->
-                                    val active = commentControl == key
-                                    Surface(
-                                        onClick = { commentControl = key },
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = if (active) AuroraCyan.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                                        border = BorderStroke(1.dp, if (active) AuroraCyan else Color.Transparent),
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (active) AuroraCyan else MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                                        )
-                                    }
-                                }
+                        Button(
+                            onClick = { handlePublish() },
+                            enabled = canPublish && !postingLocked,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TikTokHotPink,
+                                contentColor = Color.White,
+                            ),
+                            modifier = Modifier
+                                .weight(1.3f)
+                                .height(48.dp)
+                                .testTag("create_share_button"),
+                        ) {
+                            if (isProcessingMedia) {
+                                CircularProgressIndicator(
+                                    color = Color.White,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else {
+                                Text("Post", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                             }
-
-                            StudioToggleRow("Allow Downloads", allowDownload) { allowDownload = it }
-                            StudioToggleRow("Allow Duet", allowDuet) { allowDuet = it }
-                            StudioToggleRow("Allow Stitch", allowStitch) { allowStitch = it }
-                            StudioToggleRow("Hide Like Count", hideLikeCount) { hideLikeCount = it }
                         }
                     }
                 }
@@ -1473,7 +1748,57 @@ fun CreateStudioScreen(
         }
     }
 
-    // Music Library Modal Bottom Sheet
+    // Privacy Selector Bottom Sheet
+    if (showPrivacySheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showPrivacySheet = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Who can watch this video", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(4.dp))
+                listOf(
+                    Triple("PUBLIC", "Everyone", "Visible on For You, Following, and Profile"),
+                    Triple("FOLLOWERS", "Friends", "Only mutual followers can watch"),
+                    Triple("PRIVATE", "Only you", "Private video visible only on your profile"),
+                ).forEach { (key, title, subtitle) ->
+                    val selected = visibility == key
+                    Surface(
+                        onClick = {
+                            visibility = key
+                            showPrivacySheet = false
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) TikTokHotPink.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                            }
+                            if (selected) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = TikTokHotPink)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+            }
+        }
+    }
+
+    // Music Library & Sound Effects Modal Bottom Sheet
     if (showMusicLibrarySheet) {
         ModalBottomSheet(
             onDismissRequest = { showMusicLibrarySheet = false },
@@ -1490,7 +1815,7 @@ fun CreateStudioScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("BanglaTok Music Library", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                    Text("Sounds & SFX", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     if (musicTitle.isNotBlank()) {
                         OutlinedButton(onClick = {
                             musicTitle = ""
@@ -1501,7 +1826,43 @@ fun CreateStudioScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+
+                Spacer(Modifier.height(8.dp))
+                Text("Sound Effects", style = MaterialTheme.typography.labelMedium, color = ext.secondaryText, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(BanglaTokShowcaseData.soundEffects) { sfx ->
+                        val active = soundEffectName == sfx
+                        Surface(
+                            onClick = { soundEffectName = sfx },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (active) AuroraCyan else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.GraphicEq,
+                                    contentDescription = null,
+                                    tint = if (active) Color.Black else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Text(
+                                    text = sfx,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) Color.Black else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text("Trending BanglaTok Sounds", style = MaterialTheme.typography.labelMedium, color = ext.secondaryText, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
                 BanglaTokShowcaseData.trendingSounds.forEach { (title, artist, usage) ->
                     val active = musicTitle == title
                     Surface(
@@ -1550,6 +1911,202 @@ fun CreateStudioScreen(
 }
 
 @Composable
+private fun TikTokCameraRailButton(
+    icon: ImageVector,
+    label: String,
+    active: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (active) TikTokHotPink else Color.White,
+            modifier = Modifier.size(26.dp),
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            text = label,
+            color = if (active) TikTokHotPink else Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+@Composable
+private fun TikTokShutterButton(
+    isRecording: Boolean,
+    isPhotoMode: Boolean,
+    progress: Float,
+    onClick: () -> Unit,
+) {
+    val innerSize by animateDpAsState(
+        targetValue = if (isRecording) 30.dp else 62.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "shutterInnerSize",
+    )
+    val innerCorner by animateDpAsState(
+        targetValue = if (isRecording) 8.dp else 31.dp,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "shutterCorner",
+    )
+    val outerScale by animateFloatAsState(
+        targetValue = if (isRecording) 1.09f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "shutterScale",
+    )
+
+    Box(
+        modifier = Modifier
+            .size((82.dp * outerScale))
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .testTag("create_shutter_button"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokePx = 4.5.dp.toPx()
+            val inset = strokePx / 2f
+            drawCircle(
+                color = if (isRecording) Color.White.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.92f),
+                style = Stroke(width = strokePx),
+                radius = size.minDimension / 2f - inset,
+            )
+            if (isRecording && progress > 0f) {
+                drawArc(
+                    color = TikTokHotPink,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - strokePx, size.height - strokePx),
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(innerSize)
+                .clip(RoundedCornerShape(innerCorner))
+                .background(if (isPhotoMode) Color.White else TikTokHotPink),
+        )
+    }
+}
+
+@Composable
+private fun TikTokPostSettingRow(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    onClick: () -> Unit,
+) {
+    val ext = LocalLumoraColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            color = ext.secondaryText,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.width(4.dp))
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = ext.secondaryText,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun StudioAmbientCanvas(
+    videoEffectName: String,
+    greenScreenStyle: String,
+    storyBg: String,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    when {
+                        videoEffectName == "Green Screen" && greenScreenStyle == "Sunset Cox's Bazar" ->
+                            listOf(Color(0xFF3A0CA3), Color(0xFFF72585), Color(0xFFFF9E00))
+                        videoEffectName == "Green Screen" && greenScreenStyle == "Neon Studio" ->
+                            listOf(Color(0xFF001427), Color(0xFF0066FF), Color(0xFF00E5FF))
+                        videoEffectName == "Green Screen" && greenScreenStyle == "Cyber Galaxy" ->
+                            listOf(Color(0xFF09001A), Color(0xFF560BAD), Color(0xFF00E5FF))
+                        storyBg == "SUNSET" ->
+                            listOf(Color(0xFF2E0B2D), Color(0xFFFE2C55), Color(0xFFFF884D))
+                        else ->
+                            listOf(Color(0xFF090C14), Color(0xFF131929), Color(0xFF1A0E22))
+                    },
+                ),
+            ),
+    )
+}
+
+@Composable
+private fun FullBleedCameraSurface(
+    lensFacing: Int,
+    flashEnabled: Boolean,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember { PreviewView(context) }
+
+    DisposableEffect(lensFacing, flashEnabled) {
+        val future = ProcessCameraProvider.getInstance(context)
+        val executor = ContextCompat.getMainExecutor(context)
+        val listener = Runnable {
+            runCatching {
+                val provider = future.get()
+                val preview = Preview.Builder().build().also {
+                    it.surfaceProvider = previewView.surfaceProvider
+                }
+                val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+                provider.unbindAll()
+                val camera = provider.bindToLifecycle(lifecycleOwner, selector, preview)
+                if (camera.cameraInfo.hasFlashUnit()) {
+                    camera.cameraControl.enableTorch(flashEnabled)
+                }
+            }
+        }
+        future.addListener(listener, executor)
+        onDispose { runCatching { future.get().unbindAll() } }
+    }
+
+    AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+}
+
+@Composable
 private fun StudioToggleRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1574,12 +2131,11 @@ private fun DraftCardRow(
     onResume: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val ext = LocalLumoraColors.current
     Surface(
         onClick = onResume,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+        color = Color.White.copy(alpha = 0.08f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
     ) {
         Row(
             modifier = Modifier
@@ -1606,6 +2162,7 @@ private fun DraftCardRow(
                     text = draft.caption.ifBlank { "Untitled Draft (${draft.postType})" },
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
+                    color = Color.White,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1615,205 +2172,11 @@ private fun DraftCardRow(
                         if (draft.musicTitle.isNotBlank()) append(" · ♫ ${draft.musicTitle}")
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = ext.secondaryText,
+                    color = Color.White.copy(alpha = 0.65f),
                 )
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Filled.Delete, contentDescription = "Delete draft", tint = TikTokHotPink)
-            }
-        }
-    }
-}
-
-@Composable
-private fun BanglaTokCameraPreviewBox(
-    lensFacing: Int,
-    flashEnabled: Boolean,
-    isRecording: Boolean,
-    recordedSeconds: Int,
-    maxSeconds: Int,
-    activeEffect: String,
-    greenScreenLabel: String,
-    onFlip: () -> Unit,
-    onToggleFlash: () -> Unit,
-    onCycleDuration: () -> Unit,
-    onToggleRecord: () -> Unit,
-    onCaptureSystemVideo: () -> Unit,
-    onCloseCamera: () -> Unit,
-) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember { PreviewView(context) }
-
-    DisposableEffect(lensFacing, flashEnabled) {
-        val future = ProcessCameraProvider.getInstance(context)
-        val executor = ContextCompat.getMainExecutor(context)
-        val listener = Runnable {
-            runCatching {
-                val provider = future.get()
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
-                }
-                val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
-                provider.unbindAll()
-                val camera = provider.bindToLifecycle(lifecycleOwner, selector, preview)
-                if (camera.cameraInfo.hasFlashUnit()) {
-                    camera.cameraControl.enableTorch(flashEnabled)
-                }
-            }
-        }
-        future.addListener(listener, executor)
-        onDispose {
-            runCatching { future.get().unbindAll() }
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-
-        // Green Screen / Video Effect frame overlay
-        if (activeEffect != "None") {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .border(
-                        width = 3.dp,
-                        color = if (activeEffect == "Green Screen") Color(0xFF00E676) else AuroraCyan,
-                        shape = RoundedCornerShape(24.dp),
-                    ),
-            )
-        }
-
-        // Top controls bar
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                color = if (isRecording) TikTokHotPink else Color.Black.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(999.dp),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Timer, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = if (isRecording) "${recordedSeconds}s / ${maxSeconds}s" else "${maxSeconds}s",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(
-                    onClick = onCycleDuration,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f)),
-                ) {
-                    Text("${maxSeconds}s", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-                IconButton(
-                    onClick = onToggleFlash,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f)),
-                ) {
-                    Icon(
-                        imageVector = if (flashEnabled) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
-                        contentDescription = "Toggle flash",
-                        tint = if (flashEnabled) Color(0xFFFFD600) else Color.White,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onFlip,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f)),
-                ) {
-                    Icon(Icons.Filled.Cameraswitch, contentDescription = "Flip camera", tint = Color.White, modifier = Modifier.size(18.dp))
-                }
-                IconButton(
-                    onClick = onCloseCamera,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.55f)),
-                ) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close camera", tint = Color.White, modifier = Modifier.size(18.dp))
-                }
-            }
-        }
-
-        // Bottom Record Shutter + Native MP4 Record trigger
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(bottom = 14.dp, start = 14.dp, end = 14.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                onClick = onCaptureSystemVideo,
-                shape = RoundedCornerShape(999.dp),
-                color = Color.Black.copy(alpha = 0.65f),
-                border = BorderStroke(1.dp, AuroraCyan),
-            ) {
-                Text(
-                    text = "HD Cam",
-                    color = AuroraCyan,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .border(3.dp, Color.White, CircleShape)
-                    .padding(5.dp)
-                    .clip(if (isRecording) RoundedCornerShape(10.dp) else CircleShape)
-                    .background(TikTokHotPink)
-                    .clickable { onToggleRecord() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.FiberManualRecord,
-                    contentDescription = if (isRecording) "Stop recording" else "Start recording",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp),
-                )
-            }
-
-            if (activeEffect == "Green Screen") {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color(0xAA00C853),
-                ) {
-                    Text(
-                        text = greenScreenLabel.take(10),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
-            } else {
-                Spacer(Modifier.width(64.dp))
             }
         }
     }
@@ -1836,9 +2199,9 @@ private fun BanglaTokLiveBroadcastOverlay(
     var chatInput by remember { mutableStateOf("") }
     val liveChat = remember {
         mutableStateListOf(
-            "dhaka_vibes_rafi" to "Assalamu Alaikum! LIVE looks super crisp 🔥",
-            "tania_beats" to "Sending hearts from Dhaka! ❤️🇧🇩",
-            "sajid_comedy" to "Shoutout BanglaTok fam!! 😂",
+            "dhaka_vibes_rafi" to "Assalamu Alaikum! LIVE looks super crisp",
+            "tania_beats" to "Sending hearts from Dhaka!",
+            "sajid_comedy" to "Shoutout BanglaTok fam!!",
         )
     }
 
@@ -1884,7 +2247,6 @@ private fun BanglaTokLiveBroadcastOverlay(
                 ),
         )
 
-        // Top LIVE Header
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -1906,7 +2268,7 @@ private fun BanglaTokLiveBroadcastOverlay(
                 }
                 Surface(color = Color.Black.copy(alpha = 0.6f), shape = RoundedCornerShape(999.dp)) {
                     Text(
-                        text = "$viewerCount watching · ❤️ $heartCount",
+                        text = "$viewerCount watching · $heartCount likes",
                         color = Color.White,
                         style = MaterialTheme.typography.labelSmall,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1924,7 +2286,6 @@ private fun BanglaTokLiveBroadcastOverlay(
             }
         }
 
-        // Bottom Live Chat + Controls
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)

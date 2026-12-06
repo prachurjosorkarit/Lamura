@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -21,12 +22,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,15 +49,22 @@ import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.NotificationsOff
+import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PlayCircleOutline
 import androidx.compose.material.icons.rounded.SlowMotionVideo
+import androidx.compose.material.icons.rounded.Stars
 import androidx.compose.material.icons.rounded.WorkspacePremium
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -958,9 +968,9 @@ enum class LumoraTab(val route: String, val label: String) {
 }
 
 /**
- * Authentic TikTok-style BanglaTok 5-Tab Bottom Navigation Bar:
- * Home | Discover | + (Cyan/Magenta Offset Create Pill) | Inbox | Profile
- * Supports single-tap navigation AND iOS-style long-press slide-to-switch with haptics.
+ * Authentic iOS-Style Pure White Frosted Floating Glass Navigation Bar.
+ * Features a spring-animated floating pill indicator that smoothly slides on tap
+ * AND lifts + tracks horizontally in real time during long-press drag gestures with haptics.
  */
 @Composable
 fun LumoraBottomNavBar(
@@ -972,69 +982,112 @@ fun LumoraBottomNavBar(
     onSelectTab: (LumoraTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ext = LocalLumoraColors.current
-    val forceDarkBar = currentTab == LumoraTab.HOME || ext.isDark
     val haptic = LocalHapticFeedback.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val tabs = LumoraTab.entries
 
     var dockWidthPx by remember { mutableFloatStateOf(1f) }
-    var isLensActive by remember { mutableStateOf(false) }
+    var isDraggingPill by remember { mutableStateOf(false) }
+    var dragFingerX by remember { mutableFloatStateOf(0f) }
     var hoveredIndex by remember(currentTab) { mutableIntStateOf(tabs.indexOf(currentTab).coerceAtLeast(0)) }
 
-    val activeIndex = if (isLensActive) hoveredIndex else tabs.indexOf(currentTab).coerceAtLeast(0)
-    val barBg = if (forceDarkBar) Color(0xF2000000) else Color(0xFAFFFFFF)
-    val hairline = if (forceDarkBar) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-    val activeContent = if (forceDarkBar) Color.White else Color.Black
-    val inactiveContent = if (forceDarkBar) Color.White.copy(alpha = 0.56f) else Color(0xFF6B7280)
+    val activeIndex = if (isDraggingPill) hoveredIndex else tabs.indexOf(currentTab).coerceAtLeast(0)
+    val slotWidthPx = (dockWidthPx / tabs.size).coerceAtLeast(1f)
+    val targetIndicatorX = if (isDraggingPill) {
+        (dragFingerX - slotWidthPx / 2f).coerceIn(0f, (dockWidthPx - slotWidthPx).coerceAtLeast(0f))
+    } else {
+        activeIndex * slotWidthPx
+    }
+
+    val animatedPillX by animateFloatAsState(
+        targetValue = targetIndicatorX,
+        animationSpec = if (isDraggingPill) {
+            spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium)
+        } else {
+            spring(dampingRatio = 0.68f, stiffness = 420f)
+        },
+        label = "ios_pill_x",
+    )
+    val pillScale by animateFloatAsState(
+        targetValue = if (isDraggingPill) 1.09f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "ios_pill_scale",
+    )
+
+    val activeInk = Color(0xFF0E1015)
+    val inactiveInk = Color(0xFF6B7280)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(barBg)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        // Floating iOS frosted white glass tooltip pill during long-press drag scrub
         AnimatedVisibility(
-            visible = isLensActive,
-            enter = fadeIn(tween(120)),
-            exit = fadeOut(tween(120)),
+            visible = isDraggingPill,
+            enter = fadeIn(tween(120)) + androidx.compose.animation.scaleIn(initialScale = 0.85f, animationSpec = tween(150)),
+            exit = fadeOut(tween(120)) + androidx.compose.animation.scaleOut(targetScale = 0.85f, animationSpec = tween(120)),
         ) {
             Surface(
-                color = Color(0xEE0B1020),
+                color = Color(0xF7FFFFFF),
                 shape = RoundedCornerShape(999.dp),
-                shadowElevation = 8.dp,
-                modifier = Modifier
-                    .padding(vertical = 6.dp)
-                    .border(1.dp, AuroraBrush, RoundedCornerShape(999.dp)),
+                shadowElevation = 12.dp,
+                border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.08f)),
+                modifier = Modifier.padding(bottom = 8.dp),
             ) {
                 Text(
                     text = tabs.getOrElse(activeIndex) { currentTab }.label,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = AuroraCyan,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = activeInk,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
                 )
             }
         }
 
-        HorizontalDivider(thickness = 0.6.dp, color = hairline)
-
-        Row(
+        // Pure White Frosted iOS Liquid-Glass Floating Capsule Dock
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
-                .padding(horizontal = 4.dp)
+                .height(64.dp)
+                .shadow(
+                    elevation = 20.dp,
+                    shape = RoundedCornerShape(34.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.28f),
+                    spotColor = Color.Black.copy(alpha = 0.30f),
+                )
+                .clip(RoundedCornerShape(34.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0xFAFFFFFF),
+                            Color(0xF2F7F8FA),
+                        ),
+                    ),
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White, Color(0xFFE5E7EB)),
+                    ),
+                    shape = RoundedCornerShape(34.dp),
+                )
+                .padding(horizontal = 6.dp, vertical = 5.dp)
                 .onSizeChanged { dockWidthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(tabs) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { startOffset ->
-                            isLensActive = true
+                            isDraggingPill = true
+                            dragFingerX = startOffset.x
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             val slotW = dockWidthPx / tabs.size
                             hoveredIndex = (startOffset.x / slotW).toInt().coerceIn(0, tabs.lastIndex)
                         },
                         onDrag = { change, _ ->
                             change.consume()
+                            dragFingerX = change.position.x
                             val slotW = dockWidthPx / tabs.size
                             val newIdx = (change.position.x / slotW).toInt().coerceIn(0, tabs.lastIndex)
                             if (newIdx != hoveredIndex) {
@@ -1044,170 +1097,417 @@ fun LumoraBottomNavBar(
                         },
                         onDragEnd = {
                             val targetTab = tabs.getOrElse(hoveredIndex) { currentTab }
-                            isLensActive = false
+                            isDraggingPill = false
                             onSelectTab(targetTab)
                         },
                         onDragCancel = {
-                            isLensActive = false
+                            isDraggingPill = false
                         },
                     )
                 },
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
         ) {
-            tabs.forEachIndexed { idx, tab ->
-                val selected = idx == activeIndex
-                val itemScale by animateFloatAsState(
-                    targetValue = when {
-                        isLensActive && selected -> 1.18f
-                        selected -> 1.06f
-                        else -> 0.96f
-                    },
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium,
+            // Smoothly sliding iOS White Liquid-Glass Pill Indicator behind the active/hovered tab
+            val slotWidthDp = with(density) { slotWidthPx.toDp() }
+            val offsetXDp = with(density) { animatedPillX.toDp() }
+            Box(
+                modifier = Modifier
+                    .offset(x = offsetXDp)
+                    .width(slotWidthDp)
+                    .fillMaxHeight()
+                    .scale(pillScale)
+                    .padding(horizontal = 2.dp, vertical = 1.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(
+                        if (isDraggingPill) {
+                            Color(0xFF0E1015).copy(alpha = 0.11f)
+                        } else {
+                            Color(0xFF0E1015).copy(alpha = 0.075f)
+                        },
+                    )
+                    .border(
+                        width = if (isDraggingPill) 1.dp else 0.7.dp,
+                        color = Color.White.copy(alpha = 0.85f),
+                        shape = RoundedCornerShape(26.dp),
                     ),
-                    label = "bt_tab_scale_${tab.route}",
-                )
+            )
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(54.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .testTag("nav_tab_${tab.route}")
-                        .clickable { onSelectTab(tab) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (tab == LumoraTab.CREATE) {
-                        // Iconic TikTok-style Cyan + Magenta Offset "+" Create Button matching BanglaTok logo colors
-                        Box(
-                            modifier = Modifier
-                                .scale(itemScale)
-                                .width(48.dp)
-                                .height(32.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                tabs.forEachIndexed { idx, tab ->
+                    val selected = idx == activeIndex
+                    val itemScale by animateFloatAsState(
+                        targetValue = when {
+                            isDraggingPill && selected -> 1.15f
+                            selected -> 1.05f
+                            else -> 0.96f
+                        },
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                        label = "ios_tab_scale_${tab.route}",
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(26.dp))
+                            .testTag("nav_tab_${tab.route}")
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) { onSelectTab(tab) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (tab == LumoraTab.CREATE) {
+                            // Sleek iOS + TikTok Accent Create Pill inside white glass bar
                             Box(
                                 modifier = Modifier
-                                    .offset(x = (-3.5).dp)
-                                    .width(40.dp)
-                                    .height(30.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(AuroraCyan),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = 3.5.dp)
-                                    .width(40.dp)
-                                    .height(30.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(AuroraMagenta),
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .width(40.dp)
-                                    .height(30.dp)
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(if (forceDarkBar) Color.White else Color(0xFF111827)),
+                                    .scale(itemScale)
+                                    .width(46.dp)
+                                    .height(34.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                LumoraDualToneIcon(
-                                    type = LumoraIconType.PLUS,
-                                    contentDescription = "Create",
-                                    size = 20.dp,
-                                    selected = true,
-                                    tint = if (forceDarkBar) Color.Black else Color.White,
-                                    activeTint = if (forceDarkBar) Color.Black else Color.White,
-                                    secondaryTint = if (forceDarkBar) Color.Black else Color.White,
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = (-3).dp)
+                                        .width(38.dp)
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(Color(0xFF25F4EE)),
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = 3.dp)
+                                        .width(38.dp)
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(Color(0xFFFE2C55)),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(38.dp)
+                                        .height(30.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(activeInk),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    LumoraDualToneIcon(
+                                        type = LumoraIconType.PLUS,
+                                        contentDescription = "Create",
+                                        size = 18.dp,
+                                        selected = true,
+                                        tint = Color.White,
+                                        activeTint = Color.White,
+                                        secondaryTint = Color.White,
+                                    )
+                                }
                             }
-                        }
-                    } else {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.scale(itemScale),
-                        ) {
-                            Box(contentAlignment = Alignment.TopEnd) {
-                                when (tab) {
-                                    LumoraTab.PROFILE -> {
-                                        if (userAvatar.isNotBlank()) {
-                                            StoryRingAvatar(
-                                                avatarData = userAvatar,
-                                                fallbackInitial = userInitial,
-                                                size = 24.dp,
-                                                ringState = if (selected) StoryRingState.UNSEEN else StoryRingState.NONE,
-                                            )
-                                        } else {
-                                            LumoraDualToneIcon(
-                                                type = LumoraIconType.PROFILE,
-                                                contentDescription = tab.label,
-                                                size = 24.dp,
-                                                selected = selected,
-                                                tint = inactiveContent,
-                                                activeTint = activeContent,
-                                            )
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                                modifier = Modifier.scale(itemScale),
+                            ) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    when (tab) {
+                                        LumoraTab.PROFILE -> {
+                                            if (userAvatar.isNotBlank()) {
+                                                StoryRingAvatar(
+                                                    avatarData = userAvatar,
+                                                    fallbackInitial = userInitial,
+                                                    size = 24.dp,
+                                                    ringState = if (selected) StoryRingState.UNSEEN else StoryRingState.NONE,
+                                                )
+                                            } else {
+                                                LumoraDualToneIcon(
+                                                    type = LumoraIconType.PROFILE,
+                                                    contentDescription = tab.label,
+                                                    size = 23.dp,
+                                                    selected = selected,
+                                                    tint = inactiveInk,
+                                                    activeTint = activeInk,
+                                                )
+                                            }
                                         }
-                                    }
-                                    LumoraTab.INBOX -> {
-                                        LumoraDualToneIcon(
-                                            type = LumoraIconType.MESSAGES,
-                                            contentDescription = tab.label,
-                                            size = 24.dp,
-                                            selected = selected,
-                                            tint = inactiveContent,
-                                            activeTint = activeContent,
-                                        )
-                                        if (hasUnreadBadge || unreadCount > 0) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .offset(x = 5.dp, y = (-3).dp)
-                                                    .clip(RoundedCornerShape(999.dp))
-                                                    .background(LumoraHeartRed)
-                                                    .padding(horizontal = if (unreadCount > 0) 4.dp else 0.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                if (unreadCount > 0) {
-                                                    Text(
-                                                        text = if (unreadCount > 9) "9+" else unreadCount.toString(),
-                                                        color = Color.White,
-                                                        fontSize = 8.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                    )
-                                                } else {
-                                                    Spacer(Modifier.size(8.dp))
+                                        LumoraTab.INBOX -> {
+                                            LumoraDualToneIcon(
+                                                type = LumoraIconType.MESSAGES,
+                                                contentDescription = tab.label,
+                                                size = 23.dp,
+                                                selected = selected,
+                                                tint = inactiveInk,
+                                                activeTint = activeInk,
+                                            )
+                                            if (hasUnreadBadge || unreadCount > 0) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .offset(x = 6.dp, y = (-4).dp)
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(Color(0xFFFE2C55))
+                                                        .border(1.2.dp, Color.White, RoundedCornerShape(999.dp))
+                                                        .padding(horizontal = if (unreadCount > 0) 4.dp else 0.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    if (unreadCount > 0) {
+                                                        Text(
+                                                            text = if (unreadCount > 9) "9+" else unreadCount.toString(),
+                                                            color = Color.White,
+                                                            fontSize = 8.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                        )
+                                                    } else {
+                                                        Spacer(Modifier.size(8.dp))
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                    else -> {
-                                        val iconType = when (tab) {
-                                            LumoraTab.HOME -> LumoraIconType.HOME
-                                            LumoraTab.DISCOVER -> LumoraIconType.EXPLORE
-                                            else -> LumoraIconType.HOME
+                                        else -> {
+                                            val iconType = when (tab) {
+                                                LumoraTab.HOME -> LumoraIconType.HOME
+                                                LumoraTab.DISCOVER -> LumoraIconType.EXPLORE
+                                                else -> LumoraIconType.HOME
+                                            }
+                                            LumoraDualToneIcon(
+                                                type = iconType,
+                                                contentDescription = tab.label,
+                                                size = 23.dp,
+                                                selected = selected,
+                                                tint = inactiveInk,
+                                                activeTint = activeInk,
+                                            )
                                         }
-                                        LumoraDualToneIcon(
-                                            type = iconType,
-                                            contentDescription = tab.label,
-                                            size = 24.dp,
-                                            selected = selected,
-                                            tint = inactiveContent,
-                                            activeTint = activeContent,
-                                        )
                                     }
                                 }
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = tab.label,
+                                    color = if (selected) activeInk else inactiveInk,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                )
                             }
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = tab.label,
-                                color = if (selected) activeContent else inactiveContent,
-                                fontSize = 10.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                            )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Instagram-style Follow Button with spring feedback, Follow / Follow Back / Requested / Following ▾ states,
+ * and optional dropdown management sheet (Close Friends, Mute, Restrict, Unfollow).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun InstagramFollowButton(
+    isFollowing: Boolean,
+    isFollowedByPeer: Boolean = false,
+    isRequested: Boolean = false,
+    username: String = "",
+    isCloseFriend: Boolean = false,
+    isMuted: Boolean = false,
+    isRestricted: Boolean = false,
+    compact: Boolean = false,
+    onFollowClick: () -> Unit,
+    onUnfollowClick: () -> Unit = onFollowClick,
+    onToggleCloseFriend: (() -> Unit)? = null,
+    onToggleMute: (() -> Unit)? = null,
+    onToggleRestrict: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val ext = LocalLumoraColors.current
+    var showManageSheet by remember { mutableStateOf(false) }
+
+    val label = when {
+        isFollowing -> "Following"
+        isRequested -> "Requested"
+        isFollowedByPeer -> "Follow Back"
+        else -> "Follow"
+    }
+    val igBlue = Color(0xFF0095F6)
+    val bgColor = when {
+        isFollowing || isRequested -> if (ext.isDark) Color(0xFF262629) else Color(0xFFEFEFEF)
+        else -> igBlue
+    }
+    val contentColor = when {
+        isFollowing || isRequested -> MaterialTheme.colorScheme.onSurface
+        else -> Color.White
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (isFollowing) 1f else 1.01f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "ig_follow_scale",
+    )
+
+    Surface(
+        onClick = {
+            if (isFollowing && (onToggleCloseFriend != null || onToggleMute != null || onToggleRestrict != null)) {
+                showManageSheet = true
+            } else if (isFollowing) {
+                onUnfollowClick()
+            } else {
+                onFollowClick()
+            }
+        },
+        shape = RoundedCornerShape(if (compact) 8.dp else 10.dp),
+        color = bgColor,
+        modifier = modifier
+            .scale(scale)
+            .height(if (compact) 34.dp else 38.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = if (compact) 14.dp else 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = label,
+                color = contentColor,
+                style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            if (isFollowing && (onToggleCloseFriend != null || onToggleMute != null || onToggleRestrict != null)) {
+                Spacer(Modifier.width(3.dp))
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = "Manage following",
+                    tint = contentColor,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+    }
+
+    if (showManageSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showManageSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = if (username.isNotBlank()) "@$username" else "Following Options",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(bottom = 8.dp),
+                )
+                HorizontalDivider(color = ext.hairlineBorder)
+                onToggleCloseFriend?.let { toggle ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                toggle()
+                                showManageSheet = false
+                            }
+                            .padding(vertical = 13.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (isCloseFriend) "Remove from Close Friends" else "Add to Close Friends",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Stars,
+                            contentDescription = null,
+                            tint = if (isCloseFriend) LumoraGreen else ext.secondaryText,
+                        )
+                    }
+                }
+                onToggleMute?.let { toggle ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                toggle()
+                                showManageSheet = false
+                            }
+                            .padding(vertical = 13.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (isMuted) "Unmute videos & stories" else "Mute",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.NotificationsOff,
+                            contentDescription = null,
+                            tint = if (isMuted) Color(0xFFFE2C55) else ext.secondaryText,
+                        )
+                    }
+                }
+                onToggleRestrict?.let { toggle ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                toggle()
+                                showManageSheet = false
+                            }
+                            .padding(vertical = 13.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (isRestricted) "Unrestrict" else "Restrict",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Block,
+                            contentDescription = null,
+                            tint = if (isRestricted) Color(0xFFFE2C55) else ext.secondaryText,
+                        )
+                    }
+                }
+                HorizontalDivider(color = ext.hairlineBorder)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            onUnfollowClick()
+                            showManageSheet = false
+                        }
+                        .padding(vertical = 14.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Unfollow",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFFFE2C55),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.PersonRemove,
+                        contentDescription = null,
+                        tint = Color(0xFFFE2C55),
+                    )
                 }
             }
         }

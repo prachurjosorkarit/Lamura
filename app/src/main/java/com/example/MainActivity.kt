@@ -1,18 +1,24 @@
 package com.example
 
+import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +47,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,10 +65,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.util.BanglaTokNotificationHelper
+import kotlinx.coroutines.delay
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -377,7 +389,10 @@ private fun BanglaTokMainShell(
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val ownProfileState by viewModel.ownProfileState.collectAsStateWithLifecycle()
+    val privateSettings by viewModel.privateSettings.collectAsStateWithLifecycle()
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val toastMessage by viewModel.toastMessage.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
@@ -390,6 +405,132 @@ private fun BanglaTokMainShell(
     val ownProfile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
     val unreadNotifCount = notifications.count { !it.read }
     val hasUnreadNotifs = unreadNotifCount > 0
+
+    // Ensure Android Notification Channels + ask POST_NOTIFICATIONS once on Android 13+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { /* Permission state handled gracefully by BanglaTokNotificationHelper */ }
+
+    LaunchedEffect(Unit) {
+        BanglaTokNotificationHelper.ensureChannels(context)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !BanglaTokNotificationHelper.hasNotificationPermission(context)
+        ) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    // Real-Time Online / Offline Presence Lifecycle Observer + 45s Foreground Heartbeat
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> viewModel.setUserPresence(true)
+                Lifecycle.Event.ON_STOP -> viewModel.setUserPresence(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        viewModel.setUserPresence(true)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            viewModel.setUserPresence(false)
+        }
+    }
+
+    LaunchedEffect(privateSettings?.activityStatusEnabled) {
+        while (true) {
+            viewModel.setUserPresence(true)
+            delay(45_000L)
+        }
+    }
+
+    // Real-Time Phone Notification Bridge for ALL Social Activity (Likes, Comments, Follows, Mentions, Reposts, Messages)
+    val seenNotifIds = remember { mutableSetOf<String>() }
+    var notifBaselineReady by remember { mutableStateOf(false) }
+    LaunchedEffect(notifications, privateSettings) {
+        if (!notifBaselineReady) {
+            seenNotifIds.addAll(notifications.mapNotNull { it.id.takeIf(String::isNotBlank) })
+            notifBaselineReady = true
+            return@LaunchedEffect
+        }
+        notifications
+            .filter { it.id.isNotBlank() && it.id !in seenNotifIds && !it.read && it.actorId != viewModel.currentUserId }
+            .take(5)
+            .forEach { fresh ->
+                seenNotifIds.add(fresh.id)
+                BanglaTokNotificationHelper.showActivityNotification(
+                    context = context,
+                    notif = fresh,
+                    settings = privateSettings,
+                )
+            }
+    }
+
+    // Real-Time Message Delivery Acknowledgment (Sent -> Delivered) + Direct Phone Message Notifications
+    val lastKnownChatMsgIds = remember { mutableMapOf<String, String>() }
+    var chatsBaselineReady by remember { mutableStateOf(false) }
+    LaunchedEffect(chats, privateSettings, publicProfiles) {
+        // Always acknowledge delivery for incoming messages so senders immediately see double-tick Delivered
+        chats.forEach { chat ->
+            if (chat.lastMessageSenderId.isNotBlank() &&
+                chat.lastMessageSenderId != viewModel.currentUserId &&
+                viewModel.currentUserId !in chat.deliveredToUids
+            ) {
+                viewModel.markChatDelivered(chat)
+            }
+        }
+        if (!chatsBaselineReady) {
+            chats.forEach { chat ->
+                if (chat.lastMessageId.isNotBlank()) {
+                    lastKnownChatMsgIds[chat.id] = chat.lastMessageId
+                }
+            }
+            chatsBaselineReady = true
+            return@LaunchedEffect
+        }
+        val activeRoute = navController.currentBackStackEntry?.destination?.route.orEmpty()
+        chats.forEach { chat ->
+            val prevMsgId = lastKnownChatMsgIds[chat.id]
+            val currMsgId = chat.lastMessageId
+            if (currMsgId.isNotBlank() && currMsgId != prevMsgId) {
+                lastKnownChatMsgIds[chat.id] = currMsgId
+                val isMuted = viewModel.currentUserId in chat.mutedByUids
+                val isFromOther = chat.lastMessageSenderId.isNotBlank() && chat.lastMessageSenderId != viewModel.currentUserId
+                val isOpenRightNow = activeRoute.startsWith("chat/") &&
+                    navController.currentBackStackEntry?.arguments?.getString("chatId") == chat.id
+                if (isFromOther && !isMuted && !isOpenRightNow) {
+                    val senderProfile = publicProfiles.firstOrNull { it.userId == chat.lastMessageSenderId }
+                    val senderName = senderProfile?.displayName?.ifBlank { "@${senderProfile.username}" }
+                        ?: chat.title.ifBlank { "BanglaTok Friend" }
+                    BanglaTokNotificationHelper.showDirectMessageNotification(
+                        context = context,
+                        chatId = chat.id,
+                        senderName = senderName,
+                        preview = chat.lastMessageText,
+                        settings = privateSettings,
+                    )
+                }
+            }
+        }
+    }
+
+    // Incoming Call Phone Notification
+    var lastNotifiedCallId by remember { mutableStateOf("") }
+    LaunchedEffect(incomingCallChat, activeCallChatId, publicProfiles, privateSettings) {
+        val callChat = incomingCallChat ?: return@LaunchedEffect
+        if (activeCallChatId == null && callChat.activeCallId.isNotBlank() && callChat.activeCallId != lastNotifiedCallId) {
+            lastNotifiedCallId = callChat.activeCallId
+            val caller = publicProfiles.firstOrNull { it.userId == callChat.activeCallHostId }
+            val callerName = caller?.displayName?.ifBlank { "@${caller.username}" } ?: callChat.title
+            BanglaTokNotificationHelper.showIncomingCallNotification(
+                context = context,
+                chatId = callChat.id,
+                callerName = callerName,
+                isVideo = callChat.activeCallType == "VIDEO",
+                settings = privateSettings,
+            )
+        }
+    }
 
     // Account Suspension Guard (Admins are never locked out)
     if (ownProfile.suspended && !isAdmin) {
@@ -589,7 +730,7 @@ private fun BanglaTokMainShell(
                             hostState = snackbarHostState,
                             modifier = Modifier
                                 .navigationBarsPadding()
-                                .padding(bottom = if (currentTab != null && !useLeftNavRail) 72.dp else 12.dp),
+                                .padding(bottom = if (currentTab != null && !useLeftNavRail) 94.dp else 16.dp),
                         )
                     },
                 ) { innerPadding ->
@@ -597,11 +738,22 @@ private fun BanglaTokMainShell(
                         navController = navController,
                         startDestination = LumoraRoutes.HOME,
                         enterTransition = {
-                            fadeIn(animationSpec = tween(200)) + scaleIn(initialScale = 0.985f, animationSpec = tween(200))
+                            fadeIn(animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(animationSpec = tween(260, easing = FastOutSlowInEasing)) { it / 12 } +
+                                scaleIn(initialScale = 0.98f, animationSpec = tween(240))
                         },
-                        exitTransition = { fadeOut(animationSpec = tween(150)) },
-                        popEnterTransition = { fadeIn(animationSpec = tween(180)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(140)) },
+                        exitTransition = {
+                            fadeOut(animationSpec = tween(170, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(animationSpec = tween(200, easing = FastOutSlowInEasing)) { -it / 16 }
+                        },
+                        popEnterTransition = {
+                            fadeIn(animationSpec = tween(200, easing = FastOutSlowInEasing)) +
+                                slideInHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing)) { -it / 12 }
+                        },
+                        popExitTransition = {
+                            fadeOut(animationSpec = tween(170, easing = FastOutSlowInEasing)) +
+                                slideOutHorizontally(animationSpec = tween(220, easing = FastOutSlowInEasing)) { it / 10 }
+                        },
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding),
@@ -652,6 +804,10 @@ private fun BanglaTokMainShell(
                                 onClearCollab = {
                                     pendingDuetPost = null
                                     pendingStitchPost = null
+                                },
+                                onClose = {
+                                    pendingCreateMode = CreateMode.VIDEO
+                                    navigateTopTab(LumoraTab.HOME)
                                 },
                                 onPublished = {
                                     pendingCreateMode = CreateMode.VIDEO
@@ -812,9 +968,9 @@ private fun BanglaTokMainShell(
                     }
                 }
 
-                // Authentic TikTok-style 5-Tab Bottom Navigation Bar on handheld widths
+                // Authentic iOS-style floating white navigation pill on handheld widths (hidden on full-screen Create camera)
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = !useLeftNavRail && currentTab != null && activeStories == null,
+                    visible = !useLeftNavRail && currentTab != null && currentTab != LumoraTab.CREATE && activeStories == null,
                     enter = fadeIn(tween(200)) + slideInVertically(tween(240)) { it / 2 },
                     exit = fadeOut(tween(150)) + slideOutVertically(tween(180)) { it / 2 },
                     modifier = Modifier.align(Alignment.BottomCenter),

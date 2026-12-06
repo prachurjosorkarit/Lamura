@@ -1,23 +1,17 @@
-# BanglaTok — Android APK Build Report
+# BanglaTok APK Build Report
 
 - **App Name:** BanglaTok
-- **Version:** 1.0 (versionCode 1)
+- **Version:** `v2.0` (`versionCode = 2`)
 - **Package ID:** `com.lumora.social`
-- **APK File:** `BanglaTok_APK/BanglaTok-v1.0.apk`
-- **File Size:** 39 MB
-- **Build Type:** Debug (signed with debug keystore, ready for direct Android installation)
-- **Min SDK / Target SDK:** Android 7.0 (API 24) / Android 16 (API 36)
-- **SHA-256:** `dea6c345c7beb29c14b6db0c2849916d9f8da4434a8f07f1b21849dee52e84e9`
-- **Build Status:** SUCCESS (Gradle `:app:assembleDebug` + Firestore Rules Deployed)
+- **APK Path:** `BanglaTok_APK/BanglaTok-v2.0.apk`
+- **APK Size:** 39 MB
+- **SHA-256:** `483a80c62fae74fda30013f7de0f23a025985cc61c6eda0f236659c87ba79aa5`
+- **Firestore Rules:** Deployed & synced
 
-## Included Features
-1. **Home Video Feed:** Full-screen 9:16 vertical snap-scroll feed (`For You`, `Following`, `Friends`), ExoPlayer autoplay/loop, double-tap heart burst, quality selector, spinning vinyl disc, and right action rail.
-2. **Create Studio:** Gallery video upload, live CameraX capture, video trimming, cover frame selection, Music Library & SFX, Filters & Green Screen, Duet, Stitch, Go LIVE broadcast overlay, 24h Stories, and Drafts.
-3. **Discover & Search:** Debounced search across Videos, Creators, Sounds, and Hashtags, promo banners, trending hashtags, category filters, and popular creators.
-4. **Social & Comments:** Like, Repost, Save, Share/Download, threaded comments with Top/Newest sorting and `@mention` autocomplete, Block, and Report.
-5. **Inbox & Notifications:** Direct messaging with text/image/video sharing, read receipts, message requests, 24h story rail, and filtered activity notifications.
-6. **Profile & Creator Studio:** 5-tab profile (`Videos`, `Reposts`, `Saved`, `Liked`, `Private`), private account lock, verified badge, QR profile sharing, analytics charts, and Creator Ranking leaderboard.
-7. **Security & Admin Panel:** Two-Step Verification, Login History, Comment/Download controls, Trending Control, Banner Management, Category Management, User/Video Moderation, and Verified Badge control.
-
-## How to Download
-Open the **`BanglaTok_APK`** folder in the file explorer and download **`BanglaTok-v1.0.apk`**, or use AI Studio's Settings menu to export a release APK/AAB.
+## What's New in v2.0
+1. **Upgraded Icons & YouTube-Style Black Verified Badge:** Crisp SF-Symbol-inspired vector icons across the app and obsidian black circle (`#0B0B0D`) verified badge with bold white checkmark and crisp outline.
+2. **Pure White iOS Frosted Floating Navigation Bar:** Floating white glass pill with smooth spring-sliding active indicator and live horizontal long-press drag gesture with floating tooltip & haptic ticks.
+3. **Clean Minimalist Profile Redesign:** Deleted the cluttered layout and rebuilt centered avatar, 3-column stats (`Following / Followers / Likes`), Instagram-style `Follow / Following ▾` & `Message` buttons, and a crisp 3-column 9:16 video grid.
+4. **Instagram-Style Follow System, Comments & Share Sheets:** `Follow / Follow Back / Requested / Following ▾` management sheet, collapsible threaded replies with spring heart bounce & keyboard inset handling, and Instagram-style friend-grid Share sheet.
+5. **TikTok-Identical 2-Step Create & Upload Studio:** Full-bleed CameraX canvas with Add Sound pill, right tool rail (Flip/Speed/Filters/Effects/Timer/Flash), double-ring red shutter, zero-permission gallery Upload, and TikTok Post Details composer.
+6. **Full Messaging Presence, Delivery Receipts & Phone Notifications:** Live online/offline presence heartbeat with exact offline times (`Active now`, `Active Xm ago`, `Offline · Yesterday ...`), real `✓ Sent` / `✓✓ Delivered` / `✓✓ Seen` receipts, and multi-channel Android system notifications (`Messages`, `Likes/Comments/Follows`, `Calls & Live`) for all social events.

@@ -228,6 +228,25 @@ class LumoraRepository(
         }
     }
 
+    suspend fun updatePresence(isOnline: Boolean): Result<Unit> {
+        val uid = auth.currentUser?.uid ?: return Result.success(Unit)
+        return try {
+            db.collection("profiles").document(uid).update(
+                mapOf(
+                    "onlineStatus" to isOnline,
+                    "lastActiveAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp(),
+                ),
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Presence heartbeat is best-effort
+            Result.failure(e)
+        }
+    }
+
     suspend fun updateActiveNote(text: String, music: String, audience: String): Result<Unit> {
         val uid = auth.currentUser?.uid ?: return Result.failure(IllegalStateException("Not signed in"))
         val safeAudience = if (audience == "CLOSE_FRIENDS") "CLOSE_FRIENDS" else "FOLLOWERS"

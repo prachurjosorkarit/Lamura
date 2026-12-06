@@ -63,6 +63,7 @@ import com.example.data.model.Post
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.ui.components.AdminBadge
+import com.example.ui.components.InstagramFollowButton
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.components.StoryRingAvatar
@@ -73,6 +74,7 @@ import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.TabularCounterStyle
 import com.example.ui.theme.TikTokHotPink
+import com.example.util.PresenceUtils
 import com.example.viewmodel.LumoraViewModel
 import kotlinx.coroutines.delay
 
@@ -433,7 +435,7 @@ fun ExploreScreen(
                                             fallbackInitial = creator.displayName.ifBlank { creator.username },
                                             size = 54.dp,
                                             ringState = if (creator.verified) StoryRingState.UNSEEN else StoryRingState.NONE,
-                                            showOnlineDot = creator.onlineStatus,
+                                            showOnlineDot = PresenceUtils.isProfileOnline(creator),
                                         )
                                         Spacer(Modifier.height(8.dp))
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,30 +459,24 @@ fun ExploreScreen(
                                         )
                                         Spacer(Modifier.height(8.dp))
                                         if (!isSelf) {
-                                            Button(
-                                                onClick = {
+                                            InstagramFollowButton(
+                                                isFollowing = isFollowing,
+                                                username = creator.username,
+                                                compact = true,
+                                                onFollowClick = {
                                                     if (BanglaTokShowcaseData.isDemoId(creator.userId)) {
                                                         viewModel.showToast("Following @${creator.username}")
                                                     } else {
                                                         viewModel.toggleFollow(creator)
                                                     }
                                                 },
-                                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = if (isFollowing) MaterialTheme.colorScheme.surfaceVariant else TikTokHotPink,
-                                                    contentColor = if (isFollowing) MaterialTheme.colorScheme.onSurface else Color.White,
-                                                ),
-                                                shape = RoundedCornerShape(999.dp),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(32.dp),
-                                            ) {
-                                                Text(
-                                                    text = if (isFollowing) "Following" else "Follow",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                )
-                                            }
+                                                onUnfollowClick = {
+                                                    if (!BanglaTokShowcaseData.isDemoId(creator.userId)) {
+                                                        viewModel.toggleFollow(creator)
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
                                         }
                                     }
                                 }

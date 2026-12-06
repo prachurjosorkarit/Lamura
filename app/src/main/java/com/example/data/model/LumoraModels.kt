@@ -289,6 +289,7 @@ data class ChatThread(
     val themeName: String = "Messenger",
     val quickEmoji: String = "👍",
     val nicknames: Map<String, String> = emptyMap(),
+    val deliveredToUids: List<String> = emptyList(),
     val seenByUids: List<String> = emptyList(),
     val lastMessageId: String = "",
     val vanishMode: Boolean = false,
@@ -325,6 +326,8 @@ data class ChatMessage(
     val unsent: Boolean = false,
     val forwarded: Boolean = false,
     val vanish: Boolean = false,
+    val deliveredToUids: List<String> = emptyList(),
+    val seenByUids: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )

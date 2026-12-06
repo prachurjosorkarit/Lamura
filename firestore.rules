@@ -230,6 +230,7 @@ service cloud.firestore {
         data.vanishMode is bool &&
         isOptionalString(data, 'quickEmoji', 16) &&
         (!('nicknames' in data) || (data.nicknames is map && data.nicknames.size() <= 20)) &&
+        (!('deliveredToUids' in data) || isStringList(data.deliveredToUids, 20)) &&
         (!('seenByUids' in data) || isStringList(data.seenByUids, 20)) &&
         isOptionalString(data, 'lastMessageId', 128) &&
         (!('pinnedByUids' in data) || isStringList(data.pinnedByUids, 20)) &&
@@ -262,6 +263,8 @@ service cloud.firestore {
         data.unsent is bool &&
         (!('forwarded' in data) || data.forwarded is bool) &&
         data.vanish is bool &&
+        (!('deliveredToUids' in data) || isStringList(data.deliveredToUids, 20)) &&
+        (!('seenByUids' in data) || isStringList(data.seenByUids, 20)) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -294,7 +297,7 @@ service cloud.firestore {
         isValidId(data.actorId) &&
         isStringBounded(data.actorUsername, 2, 32) &&
         isOptionalString(data, 'actorAvatar', 300000) &&
-        data.type in ['LIKE', 'COMMENT', 'MENTION', 'TAG', 'STORY_REPLY', 'FOLLOW', 'FOLLOW_REQUEST', 'LIVE', 'REPOST', 'MESSAGE'] &&
+        data.type in ['LIKE', 'COMMENT', 'REPLY', 'MENTION', 'TAG', 'STORY_REPLY', 'FOLLOW', 'FOLLOW_REQUEST', 'LIVE', 'REPOST', 'MESSAGE', 'CALL'] &&
         isStringBounded(data.message, 1, 300) &&
         isOptionalString(data, 'targetPostId', 128) &&
         data.read is bool &&
@@ -741,7 +744,7 @@ service cloud.firestore {
         incoming().keys().hasAll(['memberUids', 'title', 'groupChat', 'folder', 'vanishMode', 'activeCallType', 'createdAt', 'updatedAt']) &&
         incoming().keys().hasOnly([
           'memberUids', 'memberNames', 'title', 'groupChat', 'folder', 'themeName',
-          'quickEmoji', 'nicknames', 'seenByUids', 'lastMessageId',
+          'quickEmoji', 'nicknames', 'deliveredToUids', 'seenByUids', 'lastMessageId',
           'vanishMode', 'pinnedByUids', 'mutedByUids', 'lastMessageText',
           'lastMessageSenderId', 'typingUids', 'activeCallType', 'activeCallHostId',
           'activeCallStatus', 'activeCallId', 'activeCallStartedAt',
@@ -753,7 +756,7 @@ service cloud.firestore {
         (request.auth.uid in existing().memberUids) &&
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'folder', 'themeName', 'quickEmoji', 'nicknames', 'seenByUids',
+          'title', 'folder', 'themeName', 'quickEmoji', 'nicknames', 'deliveredToUids', 'seenByUids',
           'lastMessageId', 'vanishMode', 'pinnedByUids', 'mutedByUids',
           'lastMessageText', 'lastMessageSenderId', 'typingUids', 'activeCallType',
           'activeCallHostId', 'activeCallStatus', 'activeCallId', 'activeCallStartedAt',
@@ -772,7 +775,8 @@ service cloud.firestore {
           incoming().keys().hasOnly([
             'chatId', 'memberUids', 'senderId', 'senderUsername', 'text', 'messageType',
             'mediaData', 'voiceDurationSec', 'sharedPostId', 'replyToPreview',
-            'reactionEmoji', 'edited', 'unsent', 'forwarded', 'vanish', 'createdAt', 'updatedAt'
+            'reactionEmoji', 'edited', 'unsent', 'forwarded', 'vanish',
+            'deliveredToUids', 'seenByUids', 'createdAt', 'updatedAt'
           ]) &&
           isValidChatMessage(incoming(), chatId) &&
           exists(/databases/$(database)/documents/chats/$(chatId));
@@ -787,7 +791,7 @@ service cloud.firestore {
               incoming().diff(existing()).affectedKeys().hasOnly(['text', 'edited', 'unsent', 'updatedAt'])
             ) ||
             (
-              incoming().diff(existing()).affectedKeys().hasOnly(['reactionEmoji', 'updatedAt'])
+              incoming().diff(existing()).affectedKeys().hasOnly(['reactionEmoji', 'deliveredToUids', 'seenByUids', 'updatedAt'])
             )
           );
         allow delete: if isSignedIn() && isValidId(chatId) && isValidId(messageId) &&

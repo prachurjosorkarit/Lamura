@@ -59,6 +59,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -158,6 +160,8 @@ import com.example.ui.theme.AuroraMagenta
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.LumoraBlue
 import com.example.ui.theme.LumoraGreen
+import com.example.util.MessageDeliveryState
+import com.example.util.PresenceUtils
 import com.example.ui.theme.LumoraHeartRed
 import com.example.viewmodel.LumoraViewModel
 import kotlinx.coroutines.Dispatchers
@@ -660,18 +664,22 @@ fun DirectMessagesScreen(
                     val isMuted = viewModel.currentUserId in chat.mutedByUids
                     val isUnread = chat.isUnreadFor(viewModel.currentUserId)
                     val otherTyping = (chat.typingUids - viewModel.currentUserId).isNotEmpty()
+                    val isPeerOnline = PresenceUtils.isProfileOnline(peerProfile)
+                    val peerPresenceCompact = if (!chat.groupChat) PresenceUtils.formatCompactOfflineBadge(peerProfile) else ""
                     val peerSeenLastMine = chat.lastMessageSenderId == viewModel.currentUserId &&
                         chat.seenByUids.any { it != viewModel.currentUserId }
+                    val peerDeliveredLastMine = chat.lastMessageSenderId == viewModel.currentUserId &&
+                        chat.deliveredToUids.any { it != viewModel.currentUserId }
 
                     val displayName = when {
                         chat.groupChat -> chat.title.ifBlank { "Group Chat" }
                         peerUid != null && !chat.nicknames[peerUid].isNullOrBlank() -> chat.nicknames[peerUid].orEmpty()
                         peerProfile != null -> peerProfile.displayName.ifBlank { peerProfile.username }
-                        else -> chat.title.ifBlank { "Lumora Chat" }
+                        else -> chat.title.ifBlank { "BanglaTok Chat" }
                     }
                     val subtitleText = when {
                         otherTyping -> "Typing..."
-                        chat.lastMessageText.isBlank() -> "Tap to say hi"
+                        chat.lastMessageText.isBlank() -> if (!chat.groupChat) PresenceUtils.formatPresenceLabel(peerProfile) else "Tap to say hi"
                         chat.lastMessageSenderId == viewModel.currentUserId -> "You: ${chat.lastMessageText}"
                         else -> chat.lastMessageText
                     }
@@ -708,7 +716,7 @@ fun DirectMessagesScreen(
                                     otherTyping || isUnread -> StoryRingState.UNSEEN
                                     else -> StoryRingState.NONE
                                 },
-                                showOnlineDot = peerProfile?.onlineStatus == true,
+                                showOnlineDot = isPeerOnline,
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
@@ -798,12 +806,47 @@ fun DirectMessagesScreen(
                                                 .clip(CircleShape)
                                                 .background(MessengerBlue),
                                         )
-                                    } else if (peerSeenLastMine && peerProfile != null) {
-                                        StoryRingAvatar(
-                                            avatarData = peerProfile.avatarData,
-                                            fallbackInitial = peerProfile.username,
-                                            size = 16.dp,
-                                            ringState = StoryRingState.NONE,
+                                    } else if (chat.lastMessageSenderId == viewModel.currentUserId) {
+                                        when {
+                                            peerSeenLastMine && peerProfile != null -> {
+                                                StoryRingAvatar(
+                                                    avatarData = peerProfile.avatarData,
+                                                    fallbackInitial = peerProfile.username,
+                                                    size = 16.dp,
+                                                    ringState = StoryRingState.NONE,
+                                                )
+                                            }
+                                            peerSeenLastMine -> {
+                                                Icon(
+                                                    imageVector = Icons.Filled.DoneAll,
+                                                    contentDescription = "Seen",
+                                                    tint = AuroraCyan,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                            peerDeliveredLastMine -> {
+                                                Icon(
+                                                    imageVector = Icons.Filled.DoneAll,
+                                                    contentDescription = "Delivered",
+                                                    tint = ext.secondaryText,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                            else -> {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Done,
+                                                    contentDescription = "Sent",
+                                                    tint = ext.secondaryText,
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                        }
+                                    } else if (peerPresenceCompact.isNotBlank() && !isPeerOnline) {
+                                        Text(
+                                            text = peerPresenceCompact,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ext.secondaryText,
+                                            fontSize = 10.sp,
                                         )
                                     }
                                 }
@@ -1054,10 +1097,19 @@ fun ChatDetailScreen(
         (chat?.typingUids.orEmpty() - viewModel.currentUserId).isNotEmpty()
     }
 
-    // Real Seen Receipt Sync: mark conversation seen when opened or new message arrives
-    LaunchedEffect(chat?.id, chat?.lastMessageId, chat?.seenByUids) {
-        if (chat != null && viewModel.currentUserId !in chat.seenByUids) {
-            viewModel.markChatSeen(chat)
+    // Real Delivery & Seen Receipt Sync: acknowledge incoming messages as Delivered & Seen when chat is open
+    LaunchedEffect(chat?.id, chat?.lastMessageId, chat?.seenByUids, chat?.deliveredToUids, messages.size) {
+        if (chat != null) {
+            if (viewModel.currentUserId !in chat.deliveredToUids) {
+                viewModel.markChatDelivered(chat)
+            }
+            if (viewModel.currentUserId !in chat.seenByUids) {
+                viewModel.markChatSeen(chat)
+            }
+            if (messages.isNotEmpty()) {
+                viewModel.markMessagesDelivered(chat.id, messages)
+                viewModel.markMessagesSeen(chat.id, messages)
+            }
         }
     }
 
@@ -1304,12 +1356,22 @@ fun ChatDetailScreen(
                             .testTag("chat_header_identity"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        val isPeerOnline = PresenceUtils.isProfileOnline(peerProfile)
+                        val presenceSubtitle = remember(peerProfile, isPeerOnline, otherTyping, chat?.vanishMode, chat?.groupChat, chat?.memberUids?.size) {
+                            when {
+                                otherTyping -> "Typing..."
+                                chat?.vanishMode == true -> "Vanish Mode"
+                                chat?.groupChat == true -> "${chat.memberUids.size} members"
+                                peerProfile != null -> PresenceUtils.formatPresenceLabel(peerProfile)
+                                else -> "Tap for info"
+                            }
+                        }
                         StoryRingAvatar(
                             avatarData = peerProfile?.avatarData.orEmpty(),
                             fallbackInitial = resolvedTitle,
                             size = 38.dp,
                             ringState = if (otherTyping) StoryRingState.UNSEEN else StoryRingState.NONE,
-                            showOnlineDot = peerProfile?.onlineStatus == true,
+                            showOnlineDot = isPeerOnline,
                         )
                         Spacer(Modifier.width(9.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -1332,18 +1394,12 @@ fun ChatDetailScreen(
                                 }
                             }
                             Text(
-                                text = when {
-                                    otherTyping -> "Typing..."
-                                    chat?.vanishMode == true -> "Vanish Mode"
-                                    peerProfile?.onlineStatus == true -> "Active now"
-                                    chat?.groupChat == true -> "${chat.memberUids.size} members"
-                                    else -> "Messenger · Tap for info"
-                                },
+                                text = presenceSubtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = when {
                                     otherTyping -> activeTheme.accent
                                     chat?.vanishMode == true -> AuroraMagenta
-                                    peerProfile?.onlineStatus == true -> LumoraGreen
+                                    isPeerOnline -> LumoraGreen
                                     else -> ext.secondaryText
                                 },
                                 maxLines = 1,
@@ -1951,45 +2007,85 @@ fun ChatDetailScreen(
                                     }
                                     if (!groupedWithNext) {
                                         Text(
-                                            text = formatMessageClockTime(msg.createdAt).ifBlank { formatRelativeTime(msg.createdAt) },
+                                            text = PresenceUtils.formatMessageClock(msg.createdAt),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = ext.secondaryText,
                                             fontSize = 10.sp,
                                         )
+                                        if (isMine && !msg.unsent) {
+                                            val delivery = PresenceUtils.resolveMessageDeliveryState(msg, chat, viewModel.currentUserId)
+                                            Icon(
+                                                imageVector = if (delivery == MessageDeliveryState.SENT) Icons.Filled.Done else Icons.Filled.DoneAll,
+                                                contentDescription = delivery.name,
+                                                tint = if (delivery == MessageDeliveryState.SEEN) activeTheme.accent else ext.secondaryText,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            // Real Messenger Seen Mini-Avatar Receipt beneath our latest message
+                            // Real Sent / Delivered / Seen Status & Mini-Avatar Receipt beneath our latest message
                             if (isMine && msg.id == lastMyMessageId) {
+                                val latestDelivery = PresenceUtils.resolveMessageDeliveryState(msg, chat, viewModel.currentUserId)
                                 Row(
                                     modifier = Modifier.padding(top = 3.dp, end = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
-                                    if (seenByPeers.isNotEmpty()) {
-                                        seenByPeers.take(3).forEach { reader ->
-                                            StoryRingAvatar(
-                                                avatarData = reader.avatarData,
-                                                fallbackInitial = reader.username,
-                                                size = 16.dp,
-                                                ringState = StoryRingState.NONE,
+                                    when (latestDelivery) {
+                                        MessageDeliveryState.SEEN -> {
+                                            seenByPeers.take(3).forEach { reader ->
+                                                StoryRingAvatar(
+                                                    avatarData = reader.avatarData,
+                                                    fallbackInitial = reader.username,
+                                                    size = 15.dp,
+                                                    ringState = StoryRingState.NONE,
+                                                )
+                                            }
+                                            Icon(
+                                                imageVector = Icons.Filled.DoneAll,
+                                                contentDescription = "Seen",
+                                                tint = activeTheme.accent,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Text(
+                                                text = "Seen",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = activeTheme.accent,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                             )
                                         }
-                                        Text(
-                                            text = "Seen",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = activeTheme.accent,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    } else {
-                                        Text(
-                                            text = "Delivered",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = ext.secondaryText,
-                                            fontSize = 10.sp,
-                                        )
+                                        MessageDeliveryState.DELIVERED -> {
+                                            Icon(
+                                                imageVector = Icons.Filled.DoneAll,
+                                                contentDescription = "Delivered",
+                                                tint = ext.secondaryText,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Text(
+                                                text = "Delivered",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ext.secondaryText,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                        }
+                                        MessageDeliveryState.SENT -> {
+                                            Icon(
+                                                imageVector = Icons.Filled.Done,
+                                                contentDescription = "Sent",
+                                                tint = ext.secondaryText,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Text(
+                                                text = "Sent",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = ext.secondaryText,
+                                                fontSize = 10.sp,
+                                            )
+                                        }
                                     }
                                 }
                             }

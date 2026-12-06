@@ -1176,10 +1176,59 @@ class LumoraViewModel(
         }
     }
 
+    fun setUserPresence(isOnline: Boolean) {
+        val allowActivity = privateSettings.value?.activityStatusEnabled ?: true
+        val effectiveOnline = isOnline && allowActivity
+        viewModelScope.launch {
+            repo.updatePresence(effectiveOnline)
+        }
+    }
+
+    fun markChatDelivered(chat: ChatThread) {
+        if (currentUserId.isBlank() || currentUserId in chat.deliveredToUids) return
+        if (chat.lastMessageSenderId == currentUserId) return
+        viewModelScope.launch {
+            communityRepo.markChatDelivered(chat.id)
+        }
+    }
+
     fun markChatSeen(chat: ChatThread) {
-        if (currentUserId in chat.seenByUids) return
+        if (currentUserId.isBlank()) return
+        val allowReadReceipts = privateSettings.value?.readReceiptsEnabled ?: true
+        if (!allowReadReceipts) {
+            markChatDelivered(chat)
+            return
+        }
+        if (currentUserId in chat.seenByUids && currentUserId in chat.deliveredToUids) return
         viewModelScope.launch {
             communityRepo.markChatSeen(chat.id)
+        }
+    }
+
+    fun markMessagesDelivered(chatId: String, messages: List<ChatMessage>) {
+        if (currentUserId.isBlank() || chatId.isBlank()) return
+        val pendingIds = messages
+            .filter { it.senderId != currentUserId && currentUserId !in it.deliveredToUids && it.id.isNotBlank() }
+            .map { it.id }
+        if (pendingIds.isEmpty()) return
+        viewModelScope.launch {
+            communityRepo.markMessagesDelivered(chatId, pendingIds)
+        }
+    }
+
+    fun markMessagesSeen(chatId: String, messages: List<ChatMessage>) {
+        if (currentUserId.isBlank() || chatId.isBlank()) return
+        val allowReadReceipts = privateSettings.value?.readReceiptsEnabled ?: true
+        if (!allowReadReceipts) {
+            markMessagesDelivered(chatId, messages)
+            return
+        }
+        val unseenIds = messages
+            .filter { it.senderId != currentUserId && currentUserId !in it.seenByUids && it.id.isNotBlank() }
+            .map { it.id }
+        if (unseenIds.isEmpty()) return
+        viewModelScope.launch {
+            communityRepo.markMessagesSeen(chatId, unseenIds)
         }
     }
 

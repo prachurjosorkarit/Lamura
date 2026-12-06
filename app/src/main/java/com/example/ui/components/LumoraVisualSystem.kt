@@ -149,17 +149,13 @@ fun LumoraDualToneIcon(
 
     val resolvedInactive = inactiveTint ?: tint
     val strokeColor = if (selected) activeTint else resolvedInactive
-    val fillAlpha = if (selected) 0.34f else 0.14f
+    // Crisp modern SF-Symbol / TikTok-style rendering: solid clean fill when selected, refined minimal outline when inactive
     val fillBrush = if (selected) {
-        Brush.linearGradient(listOf(secondaryTint.copy(alpha = 0.85f), activeTint.copy(alpha = 0.92f)))
+        Brush.linearGradient(listOf(activeTint, activeTint.copy(alpha = 0.90f)))
     } else {
-        Brush.linearGradient(listOf(resolvedInactive.copy(alpha = fillAlpha), resolvedInactive.copy(alpha = fillAlpha * 0.65f)))
+        Brush.linearGradient(listOf(resolvedInactive.copy(alpha = 0.06f), resolvedInactive.copy(alpha = 0.02f)))
     }
-    val strokeBrush = if (selected) {
-        Brush.linearGradient(listOf(Color(0xFF0066FF), activeTint))
-    } else {
-        Brush.linearGradient(listOf(strokeColor, strokeColor))
-    }
+    val strokeBrush = Brush.linearGradient(listOf(strokeColor, strokeColor))
 
     Canvas(
         modifier = modifier
@@ -173,21 +169,21 @@ fun LumoraDualToneIcon(
     ) {
         val w = this.size.width
         val h = this.size.height
-        val sw = (w * 0.082f).coerceIn(1.5f, 5.2f)
+        val sw = (w * 0.078f).coerceIn(1.55f, 4.6f)
         val stroke = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
         when (type) {
-            LumoraIconType.HOME -> drawHomeIcon(w, h, fillBrush, strokeBrush, stroke, selected)
-            LumoraIconType.EXPLORE -> drawExploreIcon(w, h, fillBrush, strokeBrush, stroke)
+            LumoraIconType.HOME -> drawHomeIcon(w, h, fillBrush, strokeBrush, stroke, selected, activeTint)
+            LumoraIconType.EXPLORE -> drawExploreIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.CREATE -> drawCreateIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.REELS -> drawReelsIcon(w, h, fillBrush, strokeBrush, stroke, selected)
-            LumoraIconType.PROFILE -> drawProfileIcon(w, h, fillBrush, strokeBrush, stroke)
+            LumoraIconType.PROFILE -> drawProfileIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.HEART -> drawHeartIcon(w, h, fillBrush, strokeBrush, stroke, selected, activeTint)
-            LumoraIconType.COMMENT -> drawCommentIcon(w, h, fillBrush, strokeBrush, stroke)
+            LumoraIconType.COMMENT -> drawCommentIcon(w, h, fillBrush, strokeBrush, stroke, selected, activeTint)
             LumoraIconType.REPOST -> drawRepostIcon(w, h, fillBrush, strokeBrush, stroke)
-            LumoraIconType.SHARE -> drawShareIcon(w, h, fillBrush, strokeBrush, stroke)
+            LumoraIconType.SHARE -> drawShareIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.BOOKMARK -> drawBookmarkIcon(w, h, fillBrush, strokeBrush, stroke, selected)
-            LumoraIconType.MESSAGES -> drawMessagesIcon(w, h, fillBrush, strokeBrush, stroke)
+            LumoraIconType.MESSAGES -> drawMessagesIcon(w, h, fillBrush, strokeBrush, stroke, selected, activeTint)
             LumoraIconType.NOTIFICATIONS -> drawBellIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.AUDIO_CALL -> drawPhoneIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.VIDEO_CALL -> drawVideoCallIcon(w, h, fillBrush, strokeBrush, stroke)
@@ -203,7 +199,7 @@ fun LumoraDualToneIcon(
             LumoraIconType.BOOST_BOLT, LumoraIconType.BOOST -> drawBoltIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.SHIELD -> drawShieldIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.SEARCH -> drawSearchIcon(w, h, fillBrush, strokeBrush, stroke)
-            LumoraIconType.SEND -> drawShareIcon(w, h, fillBrush, strokeBrush, stroke)
+            LumoraIconType.SEND -> drawShareIcon(w, h, fillBrush, strokeBrush, stroke, selected)
             LumoraIconType.PLAY -> drawPlayIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.PAUSE -> drawPauseIcon(w, h, fillBrush, strokeBrush, stroke)
             LumoraIconType.SPEED -> drawSpeedIcon(w, h, fillBrush, strokeBrush, stroke)
@@ -219,42 +215,81 @@ fun LumoraDualToneIcon(
     }
 }
 
-private fun DrawScope.drawHomeIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke, selected: Boolean) {
-    val p = Path().apply {
-        moveTo(w * 0.16f, h * 0.44f)
-        lineTo(w * 0.50f, h * 0.15f)
-        lineTo(w * 0.84f, h * 0.44f)
-        lineTo(w * 0.84f, h * 0.80f)
-        quadraticTo(w * 0.84f, h * 0.87f, w * 0.76f, h * 0.87f)
-        lineTo(w * 0.24f, h * 0.87f)
-        quadraticTo(w * 0.16f, h * 0.87f, w * 0.16f, h * 0.80f)
+private fun DrawScope.drawHomeIcon(
+    w: Float,
+    h: Float,
+    fill: Brush,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    selected: Boolean,
+    activeTint: Color,
+) {
+    val house = Path().apply {
+        moveTo(w * 0.15f, h * 0.46f)
+        quadraticTo(w * 0.15f, h * 0.40f, w * 0.21f, h * 0.35f)
+        lineTo(w * 0.44f, h * 0.17f)
+        quadraticTo(w * 0.50f, h * 0.12f, w * 0.56f, h * 0.17f)
+        lineTo(w * 0.79f, h * 0.35f)
+        quadraticTo(w * 0.85f, h * 0.40f, w * 0.85f, h * 0.46f)
+        lineTo(w * 0.85f, h * 0.79f)
+        quadraticTo(w * 0.85f, h * 0.88f, w * 0.76f, h * 0.88f)
+        lineTo(w * 0.24f, h * 0.88f)
+        quadraticTo(w * 0.15f, h * 0.88f, w * 0.15f, h * 0.79f)
         close()
     }
-    drawPath(p, brush = fill, style = Fill)
-    drawPath(p, brush = strokeBrush, style = stroke)
-    // Door pill
-    drawLine(
-        brush = if (selected) Brush.linearGradient(listOf(Color.White, Color.White)) else strokeBrush,
-        start = Offset(w * 0.42f, h * 0.72f),
-        end = Offset(w * 0.58f, h * 0.72f),
-        strokeWidth = stroke.width,
-        cap = StrokeCap.Round,
-    )
+    if (selected) {
+        drawPath(house, brush = fill, style = Fill)
+        val cutoutColor = if (activeTint.red + activeTint.green + activeTint.blue > 1.8f) Color(0xFF0E1015) else Color.White
+        drawRoundRect(
+            color = cutoutColor,
+            topLeft = Offset(w * 0.41f, h * 0.58f),
+            size = Size(w * 0.18f, h * 0.30f),
+            cornerRadius = CornerRadius(w * 0.08f, w * 0.08f),
+        )
+    } else {
+        drawPath(house, brush = strokeBrush, style = stroke)
+        drawLine(
+            brush = strokeBrush,
+            start = Offset(w * 0.41f, h * 0.72f),
+            end = Offset(w * 0.59f, h * 0.72f),
+            strokeWidth = stroke.width,
+            cap = StrokeCap.Round,
+        )
+    }
 }
 
-private fun DrawScope.drawExploreIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
+private fun DrawScope.drawExploreIcon(
+    w: Float,
+    h: Float,
+    fill: Brush,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    selected: Boolean,
+) {
+    // Sleek SF-Symbol style compass/discover lens
     val c = Offset(w * 0.5f, h * 0.5f)
-    val r = w * 0.38f
-    drawCircle(brush = fill, radius = r, center = c)
-    drawCircle(brush = strokeBrush, radius = r, center = c, style = stroke)
-    val needle = Path().apply {
-        moveTo(w * 0.65f, h * 0.35f)
-        lineTo(w * 0.54f, h * 0.56f)
-        lineTo(w * 0.35f, h * 0.65f)
-        lineTo(w * 0.46f, h * 0.44f)
-        close()
+    val r = w * 0.37f
+    if (selected) {
+        drawCircle(brush = fill, radius = r, center = c)
+        val needle = Path().apply {
+            moveTo(w * 0.65f, h * 0.35f)
+            lineTo(w * 0.56f, h * 0.56f)
+            lineTo(w * 0.35f, h * 0.65f)
+            lineTo(w * 0.44f, h * 0.44f)
+            close()
+        }
+        drawPath(needle, color = Color.White, style = Fill)
+    } else {
+        drawCircle(brush = strokeBrush, radius = r, center = c, style = stroke)
+        val needle = Path().apply {
+            moveTo(w * 0.64f, h * 0.36f)
+            lineTo(w * 0.55f, h * 0.55f)
+            lineTo(w * 0.36f, h * 0.64f)
+            lineTo(w * 0.45f, h * 0.45f)
+            close()
+        }
+        drawPath(needle, brush = strokeBrush, style = stroke)
     }
-    drawPath(needle, brush = strokeBrush, style = Fill)
 }
 
 private fun DrawScope.drawCreateIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke, selected: Boolean) {
@@ -283,17 +318,30 @@ private fun DrawScope.drawReelsIcon(w: Float, h: Float, fill: Brush, strokeBrush
     drawPath(play, brush = playBrush, style = Fill)
 }
 
-private fun DrawScope.drawProfileIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
-    drawCircle(brush = fill, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.33f))
-    drawCircle(brush = strokeBrush, radius = w * 0.18f, center = Offset(w * 0.5f, h * 0.33f), style = stroke)
+private fun DrawScope.drawProfileIcon(
+    w: Float,
+    h: Float,
+    fill: Brush,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    selected: Boolean,
+) {
     val body = Path().apply {
-        moveTo(w * 0.20f, h * 0.84f)
-        quadraticTo(w * 0.22f, h * 0.60f, w * 0.50f, h * 0.60f)
-        quadraticTo(w * 0.78f, h * 0.60f, w * 0.80f, h * 0.84f)
+        moveTo(w * 0.18f, h * 0.84f)
+        cubicTo(w * 0.18f, h * 0.60f, w * 0.34f, h * 0.57f, w * 0.50f, h * 0.57f)
+        cubicTo(w * 0.66f, h * 0.57f, w * 0.82f, h * 0.60f, w * 0.82f, h * 0.84f)
+        quadraticTo(w * 0.82f, h * 0.88f, w * 0.76f, h * 0.88f)
+        lineTo(w * 0.24f, h * 0.88f)
+        quadraticTo(w * 0.18f, h * 0.88f, w * 0.18f, h * 0.84f)
         close()
     }
-    drawPath(body, brush = fill, style = Fill)
-    drawPath(body, brush = strokeBrush, style = stroke)
+    if (selected) {
+        drawCircle(brush = fill, radius = w * 0.175f, center = Offset(w * 0.5f, h * 0.31f))
+        drawPath(body, brush = fill, style = Fill)
+    } else {
+        drawCircle(brush = strokeBrush, radius = w * 0.17f, center = Offset(w * 0.5f, h * 0.31f), style = stroke)
+        drawPath(body, brush = strokeBrush, style = stroke)
+    }
 }
 
 private fun DrawScope.drawHeartIcon(
@@ -307,118 +355,154 @@ private fun DrawScope.drawHeartIcon(
 ) {
     val heart = Path().apply {
         moveTo(w * 0.50f, h * 0.84f)
-        cubicTo(w * 0.18f, h * 0.62f, w * 0.10f, h * 0.38f, w * 0.24f, h * 0.23f)
-        cubicTo(w * 0.34f, h * 0.13f, w * 0.47f, h * 0.20f, w * 0.50f, h * 0.30f)
-        cubicTo(w * 0.53f, h * 0.20f, w * 0.66f, h * 0.13f, w * 0.76f, h * 0.23f)
-        cubicTo(w * 0.90f, h * 0.38f, w * 0.82f, h * 0.62f, w * 0.50f, h * 0.84f)
+        cubicTo(w * 0.17f, h * 0.63f, w * 0.09f, h * 0.38f, w * 0.23f, h * 0.22f)
+        cubicTo(w * 0.33f, h * 0.12f, w * 0.46f, h * 0.19f, w * 0.50f, h * 0.29f)
+        cubicTo(w * 0.54f, h * 0.19f, w * 0.67f, h * 0.12f, w * 0.77f, h * 0.22f)
+        cubicTo(w * 0.91f, h * 0.38f, w * 0.83f, h * 0.63f, w * 0.50f, h * 0.84f)
         close()
     }
     if (selected) {
         drawPath(
             heart,
-            brush = Brush.linearGradient(listOf(activeTint, Color(0xFFFF2E63))),
+            brush = Brush.linearGradient(listOf(activeTint, Color(0xFFFE2C55))),
             style = Fill,
         )
     } else {
-        drawPath(heart, brush = fill, style = Fill)
         drawPath(heart, brush = strokeBrush, style = stroke)
     }
 }
 
-private fun DrawScope.drawCommentIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
+private fun DrawScope.drawCommentIcon(
+    w: Float,
+    h: Float,
+    fill: Brush,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    selected: Boolean,
+    activeTint: Color,
+) {
     val p = Path().apply {
-        moveTo(w * 0.50f, h * 0.16f)
-        cubicTo(w * 0.74f, h * 0.16f, w * 0.86f, h * 0.31f, w * 0.86f, h * 0.49f)
-        cubicTo(w * 0.86f, h * 0.67f, w * 0.72f, h * 0.80f, w * 0.49f, h * 0.80f)
-        lineTo(w * 0.34f, h * 0.80f)
-        lineTo(w * 0.19f, h * 0.87f)
-        lineTo(w * 0.24f, h * 0.72f)
-        cubicTo(w * 0.17f, h * 0.66f, w * 0.14f, h * 0.58f, w * 0.14f, h * 0.49f)
-        cubicTo(w * 0.14f, h * 0.31f, w * 0.27f, h * 0.16f, w * 0.50f, h * 0.16f)
+        moveTo(w * 0.50f, h * 0.15f)
+        cubicTo(w * 0.75f, h * 0.15f, w * 0.87f, h * 0.30f, w * 0.87f, h * 0.49f)
+        cubicTo(w * 0.87f, h * 0.68f, w * 0.72f, h * 0.81f, w * 0.49f, h * 0.81f)
+        lineTo(w * 0.33f, h * 0.81f)
+        lineTo(w * 0.17f, h * 0.88f)
+        lineTo(w * 0.22f, h * 0.72f)
+        cubicTo(w * 0.16f, h * 0.65f, w * 0.13f, h * 0.58f, w * 0.13f, h * 0.49f)
+        cubicTo(w * 0.13f, h * 0.30f, w * 0.26f, h * 0.15f, w * 0.50f, h * 0.15f)
         close()
     }
-    drawPath(p, brush = fill, style = Fill)
-    drawPath(p, brush = strokeBrush, style = stroke)
-    drawCircle(brush = strokeBrush, radius = w * 0.042f, center = Offset(w * 0.38f, h * 0.49f))
-    drawCircle(brush = strokeBrush, radius = w * 0.042f, center = Offset(w * 0.50f, h * 0.49f))
-    drawCircle(brush = strokeBrush, radius = w * 0.042f, center = Offset(w * 0.62f, h * 0.49f))
+    if (selected) {
+        drawPath(p, brush = fill, style = Fill)
+        val dotColor = if (activeTint.red + activeTint.green + activeTint.blue > 1.8f) Color(0xFF0E1015) else Color.White
+        drawCircle(color = dotColor, radius = w * 0.044f, center = Offset(w * 0.37f, h * 0.49f))
+        drawCircle(color = dotColor, radius = w * 0.044f, center = Offset(w * 0.50f, h * 0.49f))
+        drawCircle(color = dotColor, radius = w * 0.044f, center = Offset(w * 0.63f, h * 0.49f))
+    } else {
+        drawPath(p, brush = strokeBrush, style = stroke)
+        drawCircle(brush = strokeBrush, radius = w * 0.038f, center = Offset(w * 0.37f, h * 0.49f))
+        drawCircle(brush = strokeBrush, radius = w * 0.038f, center = Offset(w * 0.50f, h * 0.49f))
+        drawCircle(brush = strokeBrush, radius = w * 0.038f, center = Offset(w * 0.63f, h * 0.49f))
+    }
 }
 
 private fun DrawScope.drawRepostIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
-    drawRoundRect(
-        brush = fill,
-        topLeft = Offset(w * 0.16f, h * 0.24f),
-        size = Size(w * 0.68f, h * 0.52f),
-        cornerRadius = CornerRadius(w * 0.18f, w * 0.18f),
-    )
     val topArc = Path().apply {
-        moveTo(w * 0.22f, h * 0.46f)
-        lineTo(w * 0.22f, h * 0.32f)
-        quadraticTo(w * 0.22f, h * 0.24f, w * 0.32f, h * 0.24f)
-        lineTo(w * 0.76f, h * 0.24f)
+        moveTo(w * 0.20f, h * 0.45f)
+        lineTo(w * 0.20f, h * 0.33f)
+        quadraticTo(w * 0.20f, h * 0.23f, w * 0.31f, h * 0.23f)
+        lineTo(w * 0.77f, h * 0.23f)
     }
     drawPath(topArc, brush = strokeBrush, style = stroke)
-    drawLine(strokeBrush, Offset(w * 0.67f, h * 0.15f), Offset(w * 0.78f, h * 0.24f), stroke.width, StrokeCap.Round)
-    drawLine(strokeBrush, Offset(w * 0.67f, h * 0.33f), Offset(w * 0.78f, h * 0.24f), stroke.width, StrokeCap.Round)
+    drawLine(strokeBrush, Offset(w * 0.67f, h * 0.13f), Offset(w * 0.79f, h * 0.23f), stroke.width, StrokeCap.Round)
+    drawLine(strokeBrush, Offset(w * 0.67f, h * 0.33f), Offset(w * 0.79f, h * 0.23f), stroke.width, StrokeCap.Round)
 
     val botArc = Path().apply {
-        moveTo(w * 0.78f, h * 0.54f)
-        lineTo(w * 0.78f, h * 0.68f)
-        quadraticTo(w * 0.78f, h * 0.76f, w * 0.68f, h * 0.76f)
-        lineTo(w * 0.24f, h * 0.76f)
+        moveTo(w * 0.80f, h * 0.55f)
+        lineTo(w * 0.80f, h * 0.67f)
+        quadraticTo(w * 0.80f, h * 0.77f, w * 0.69f, h * 0.77f)
+        lineTo(w * 0.23f, h * 0.77f)
     }
     drawPath(botArc, brush = strokeBrush, style = stroke)
-    drawLine(strokeBrush, Offset(w * 0.33f, h * 0.67f), Offset(w * 0.22f, h * 0.76f), stroke.width, StrokeCap.Round)
-    drawLine(strokeBrush, Offset(w * 0.33f, h * 0.85f), Offset(w * 0.22f, h * 0.76f), stroke.width, StrokeCap.Round)
+    drawLine(strokeBrush, Offset(w * 0.33f, h * 0.67f), Offset(w * 0.21f, h * 0.77f), stroke.width, StrokeCap.Round)
+    drawLine(strokeBrush, Offset(w * 0.33f, h * 0.87f), Offset(w * 0.21f, h * 0.77f), stroke.width, StrokeCap.Round)
 }
 
-private fun DrawScope.drawShareIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
+private fun DrawScope.drawShareIcon(
+    w: Float,
+    h: Float,
+    fill: Brush,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    selected: Boolean,
+) {
     val p = Path().apply {
         moveTo(w * 0.86f, h * 0.16f)
-        lineTo(w * 0.14f, h * 0.44f)
-        lineTo(w * 0.45f, h * 0.56f)
-        lineTo(w * 0.57f, h * 0.86f)
+        lineTo(w * 0.14f, h * 0.43f)
+        lineTo(w * 0.46f, h * 0.55f)
+        lineTo(w * 0.58f, h * 0.86f)
         close()
     }
-    drawPath(p, brush = fill, style = Fill)
-    drawPath(p, brush = strokeBrush, style = stroke)
-    drawLine(strokeBrush, Offset(w * 0.84f, h * 0.18f), Offset(w * 0.45f, h * 0.56f), stroke.width, StrokeCap.Round)
+    if (selected) {
+        drawPath(p, brush = fill, style = Fill)
+    } else {
+        drawPath(p, brush = strokeBrush, style = stroke)
+        drawLine(strokeBrush, Offset(w * 0.84f, h * 0.18f), Offset(w * 0.46f, h * 0.55f), stroke.width, StrokeCap.Round)
+    }
 }
 
 private fun DrawScope.drawBookmarkIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke, selected: Boolean) {
     val p = Path().apply {
-        moveTo(w * 0.25f, h * 0.15f)
-        lineTo(w * 0.75f, h * 0.15f)
-        lineTo(w * 0.75f, h * 0.85f)
+        moveTo(w * 0.24f, h * 0.21f)
+        quadraticTo(w * 0.24f, h * 0.14f, w * 0.31f, h * 0.14f)
+        lineTo(w * 0.69f, h * 0.14f)
+        quadraticTo(w * 0.76f, h * 0.14f, w * 0.76f, h * 0.21f)
+        lineTo(w * 0.76f, h * 0.86f)
         lineTo(w * 0.50f, h * 0.68f)
-        lineTo(w * 0.25f, h * 0.85f)
+        lineTo(w * 0.24f, h * 0.86f)
         close()
     }
-    drawPath(p, brush = if (selected) strokeBrush else fill, style = Fill)
-    drawPath(p, brush = strokeBrush, style = stroke)
+    if (selected) {
+        drawPath(p, brush = fill, style = Fill)
+    } else {
+        drawPath(p, brush = strokeBrush, style = stroke)
+    }
 }
 
-private fun DrawScope.drawMessagesIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
+private fun DrawScope.drawMessagesIcon(
+    w: Float,
+    h: Float,
+    fill: Brush,
+    strokeBrush: Brush,
+    stroke: Stroke,
+    selected: Boolean,
+    activeTint: Color,
+) {
     val bubble = Path().apply {
         moveTo(w * 0.50f, h * 0.14f)
-        cubicTo(w * 0.74f, h * 0.14f, w * 0.86f, h * 0.29f, w * 0.86f, h * 0.48f)
-        cubicTo(w * 0.86f, h * 0.67f, w * 0.72f, h * 0.82f, w * 0.49f, h * 0.82f)
-        lineTo(w * 0.35f, h * 0.82f)
-        lineTo(w * 0.18f, h * 0.88f)
-        lineTo(w * 0.23f, h * 0.71f)
-        cubicTo(w * 0.17f, h * 0.64f, w * 0.14f, h * 0.57f, w * 0.14f, h * 0.48f)
-        cubicTo(w * 0.14f, h * 0.29f, w * 0.27f, h * 0.14f, w * 0.50f, h * 0.14f)
+        cubicTo(w * 0.75f, h * 0.14f, w * 0.87f, h * 0.29f, w * 0.87f, h * 0.48f)
+        cubicTo(w * 0.87f, h * 0.67f, w * 0.72f, h * 0.82f, w * 0.49f, h * 0.82f)
+        lineTo(w * 0.34f, h * 0.82f)
+        lineTo(w * 0.17f, h * 0.89f)
+        lineTo(w * 0.22f, h * 0.71f)
+        cubicTo(w * 0.16f, h * 0.64f, w * 0.13f, h * 0.57f, w * 0.13f, h * 0.48f)
+        cubicTo(w * 0.13f, h * 0.29f, w * 0.26f, h * 0.14f, w * 0.50f, h * 0.14f)
         close()
     }
-    drawPath(bubble, brush = fill, style = Fill)
-    drawPath(bubble, brush = strokeBrush, style = stroke)
+    val boltColor = if (selected && activeTint.red + activeTint.green + activeTint.blue < 1.8f) Color.White else Color(0xFF0E1015)
     val bolt = Path().apply {
-        moveTo(w * 0.34f, h * 0.54f)
-        lineTo(w * 0.47f, h * 0.41f)
-        lineTo(w * 0.54f, h * 0.51f)
-        lineTo(w * 0.67f, h * 0.39f)
+        moveTo(w * 0.33f, h * 0.54f)
+        lineTo(w * 0.46f, h * 0.41f)
+        lineTo(w * 0.54f, h * 0.50f)
+        lineTo(w * 0.67f, h * 0.38f)
     }
-    drawPath(bolt, brush = strokeBrush, style = stroke)
+    if (selected) {
+        drawPath(bubble, brush = fill, style = Fill)
+        drawPath(bolt, color = boltColor, style = stroke)
+    } else {
+        drawPath(bubble, brush = strokeBrush, style = stroke)
+        drawPath(bolt, brush = strokeBrush, style = stroke)
+    }
 }
 
 private fun DrawScope.drawBellIcon(w: Float, h: Float, fill: Brush, strokeBrush: Brush, stroke: Stroke) {
@@ -731,82 +815,55 @@ fun LumoraJewelVerifiedBadge(
         val h = this.size.height
         val cx = w / 2f
         val cy = h / 2f
-        val outerR = w * 0.49f
-        val innerR = w * 0.39f
-        val points = 10
+        val radius = w * 0.44f
 
-        val sealPath = Path()
-        for (i in 0 until points * 2) {
-            val angle = (i * PI / points) - PI / 2.0
-            val r = if (i % 2 == 0) outerR else innerR
-            val x = cx + (r * cos(angle)).toFloat()
-            val y = cy + (r * sin(angle)).toFloat()
-            if (i == 0) sealPath.moveTo(x, y) else sealPath.lineTo(x, y)
-        }
-        sealPath.close()
-
-        // Outer neon cyan soft halo
+        // YouTube-style Obsidian Black Verified Badge with crisp pure-white ring outline
         drawCircle(
-            brush = Brush.radialGradient(
-                listOf(Color(0xFF00E5FF).copy(alpha = 0.36f), Color.Transparent),
-                center = Offset(cx, cy),
-                radius = w * 0.62f,
-            ),
-            radius = w * 0.56f,
+            color = Color(0xFF0B0B0D),
+            radius = radius,
             center = Offset(cx, cy),
         )
-
-        // Primary sapphire-to-neon-cyan jewel gradient seal
-        drawPath(
-            path = sealPath,
-            brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF00E5FF), Color(0xFF0066FF), Color(0xFF003BCE)),
-                start = Offset(w * 0.1f, h * 0.05f),
-                end = Offset(w * 0.9f, h * 0.95f),
-            ),
-        )
-
-        // Inner specular glass highlight rim
+        // Subtle glossy upper dark sheen for depth
         drawCircle(
-            brush = Brush.linearGradient(
-                listOf(
-                    Color.White.copy(alpha = 0.58f),
-                    Color.White.copy(alpha = 0.08f),
-                    Color.Transparent,
-                ),
-                start = Offset(0f, 0f),
-                end = Offset(w * 0.7f, h * 0.7f),
+            brush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
             ),
-            radius = w * 0.34f,
+            radius = radius * 0.88f,
+            center = Offset(cx, cy - radius * 0.06f),
+        )
+        // Crisp white outer ring so the black badge pops sharply on dark video overlays AND light surfaces
+        drawCircle(
+            color = Color.White.copy(alpha = 0.94f),
+            radius = radius,
             center = Offset(cx, cy),
-            style = Stroke(width = (w * 0.055f).coerceAtLeast(1f)),
+            style = Stroke(width = (w * 0.085f).coerceIn(1.1f, 2.2f)),
         )
 
-        // Optional moving crystal glint
+        // Optional subtle light sheen on showcase profiles
         if (shimmer) {
             val glintX = w * (-0.2f + sheenPhase * 1.4f)
             drawLine(
                 brush = Brush.linearGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.45f), Color.Transparent),
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.26f), Color.Transparent),
                 ),
-                start = Offset(glintX, h * 0.15f),
-                end = Offset(glintX - w * 0.25f, h * 0.85f),
-                strokeWidth = w * 0.10f,
+                start = Offset(glintX, h * 0.20f),
+                end = Offset(glintX - w * 0.22f, h * 0.80f),
+                strokeWidth = w * 0.08f,
                 cap = StrokeCap.Round,
             )
         }
 
-        // Crisp rounded checkmark
+        // Bold crisp geometric white YouTube-proportion checkmark
         val check = Path().apply {
-            moveTo(w * 0.30f, h * 0.51f)
-            lineTo(w * 0.45f, h * 0.66f)
-            lineTo(w * 0.72f, h * 0.36f)
+            moveTo(w * 0.29f, h * 0.51f)
+            lineTo(w * 0.44f, h * 0.66f)
+            lineTo(w * 0.72f, h * 0.35f)
         }
         drawPath(
             path = check,
             color = Color.White,
             style = Stroke(
-                width = (w * 0.125f).coerceAtLeast(1.8f),
+                width = (w * 0.135f).coerceAtLeast(1.9f),
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round,
             ),

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1140,7 +1141,8 @@ private fun BanglaTokVideoPage(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(0.78f)
-                .padding(start = 14.dp, bottom = 84.dp),
+                .navigationBarsPadding()
+                .padding(start = 14.dp, bottom = 100.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             // Context Badges (Trending / Category / Duet / Stitch / Effect)
@@ -1252,7 +1254,8 @@ private fun BanglaTokVideoPage(
         Column(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 84.dp),
+                .navigationBarsPadding()
+                .padding(end = 10.dp, bottom = 100.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
@@ -1371,8 +1374,9 @@ private fun BanglaTokVideoPage(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-                    .padding(bottom = 58.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 82.dp)
                     .height(18.dp),
             )
         } else {
@@ -1388,8 +1392,11 @@ private fun BanglaTokVideoPage(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(bottom = 66.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 86.dp)
                     .height(2.5.dp)
+                    .clip(RoundedCornerShape(999.dp))
                     .background(Color.White.copy(alpha = 0.16f)),
             ) {
                 Box(

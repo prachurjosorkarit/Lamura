@@ -63,6 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.example.util.PresenceUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -535,12 +536,13 @@ fun MessengerChatInfoSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                val isPeerOnline = PresenceUtils.isProfileOnline(peerProfile)
                 StoryRingAvatar(
                     avatarData = peerProfile?.avatarData.orEmpty(),
                     fallbackInitial = resolvedTitle,
                     size = 76.dp,
-                    ringState = if (peerProfile?.onlineStatus == true) StoryRingState.UNSEEN else StoryRingState.NONE,
-                    showOnlineDot = peerProfile?.onlineStatus == true,
+                    ringState = if (isPeerOnline) StoryRingState.UNSEEN else StoryRingState.NONE,
+                    showOnlineDot = isPeerOnline,
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(
@@ -566,12 +568,11 @@ fun MessengerChatInfoSheet(
                 Text(
                     text = when {
                         chat.groupChat -> "${chat.memberUids.size} members · Group Chat"
-                        peerProfile?.onlineStatus == true -> "Active now · @${peerProfile.username}"
-                        peerProfile != null -> "@${peerProfile.username}"
-                        else -> "Lumora Messenger"
+                        peerProfile != null -> "${PresenceUtils.formatPresenceLabel(peerProfile)} · @${peerProfile.username}"
+                        else -> "BanglaTok Messenger"
                     },
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (peerProfile?.onlineStatus == true) LumoraGreen else ext.secondaryText,
+                    color = if (isPeerOnline) LumoraGreen else ext.secondaryText,
                 )
             }
 
