@@ -782,15 +782,18 @@ private fun DrawScope.drawMoreIcon(w: Float, h: Float, color: Color) {
 // ==================== 2. JEWEL-CRAFTED LUMORA VERIFIED BADGE & ADMIN CROWN SHIELD ====================
 
 /**
- * Multi-layered scalloped starburst Lumora Verified Badge with Electric Blue -> Neon Cyan prism
- * gradient, top specular glass rim, crisp white checkmark, and optional subtle sheen.
+ * Dual-theme YouTube-style Verified Badge that automatically adapts to Light & Dark modes:
+ * - Light theme: Obsidian Jet-Black circle (#0B0B0D) with crisp Pure-White checkmark.
+ * - Dark theme (or over dark video/media overlays): Pure Pearl-White circle (#FFFFFF) with bold Jet-Black checkmark.
  */
 @Composable
 fun LumoraJewelVerifiedBadge(
     modifier: Modifier = Modifier,
     size: Dp = 17.dp,
     shimmer: Boolean = false,
+    onDarkMedia: Boolean = false,
 ) {
+    val useLightOnDarkVariant = onDarkMedia || LocalLumoraColors.current.isDark
     val sheenPhase = if (shimmer) {
         val transition = rememberInfiniteTransition(label = "verifiedSheen")
         transition.animateFloat(
@@ -809,7 +812,7 @@ fun LumoraJewelVerifiedBadge(
     Canvas(
         modifier = modifier
             .size(size)
-            .semantics { contentDescription = "Verified Lumora Creator" },
+            .semantics { contentDescription = "Verified BanglaTok Creator" },
     ) {
         val w = this.size.width
         val h = this.size.height
@@ -817,26 +820,45 @@ fun LumoraJewelVerifiedBadge(
         val cy = h / 2f
         val radius = w * 0.44f
 
-        // YouTube-style Obsidian Black Verified Badge with crisp pure-white ring outline
+        val circleColor = if (useLightOnDarkVariant) Color(0xFFFDFDFF) else Color(0xFF0B0B0D)
+        val checkColor = if (useLightOnDarkVariant) Color(0xFF09090B) else Color.White
+        val rimColor = if (useLightOnDarkVariant) Color.Black.copy(alpha = 0.22f) else Color(0xFF27272A)
+
+        // Subtle outer contrast halo so badge always stays crisp over complex backgrounds
+        if (useLightOnDarkVariant) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.22f),
+                radius = radius * 1.12f,
+                center = Offset(cx, cy),
+            )
+        }
+
+        // Main circular badge fill
         drawCircle(
-            color = Color(0xFF0B0B0D),
+            color = circleColor,
             radius = radius,
             center = Offset(cx, cy),
         )
-        // Subtle glossy upper dark sheen for depth
+
+        // Subtle upper specular depth sheen
         drawCircle(
             brush = Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
+                if (useLightOnDarkVariant) {
+                    listOf(Color.White, Color(0xFFE6E8EE))
+                } else {
+                    listOf(Color.White.copy(alpha = 0.18f), Color.Transparent)
+                },
             ),
-            radius = radius * 0.88f,
-            center = Offset(cx, cy - radius * 0.06f),
+            radius = radius * 0.90f,
+            center = Offset(cx, cy - radius * 0.04f),
         )
-        // Crisp white outer ring so the black badge pops sharply on dark video overlays AND light surfaces
+
+        // Crisp hairline rim
         drawCircle(
-            color = Color.White.copy(alpha = 0.94f),
+            color = rimColor,
             radius = radius,
             center = Offset(cx, cy),
-            style = Stroke(width = (w * 0.085f).coerceIn(1.1f, 2.2f)),
+            style = Stroke(width = (w * 0.065f).coerceIn(0.9f, 1.8f)),
         )
 
         // Optional subtle light sheen on showcase profiles
@@ -844,7 +866,11 @@ fun LumoraJewelVerifiedBadge(
             val glintX = w * (-0.2f + sheenPhase * 1.4f)
             drawLine(
                 brush = Brush.linearGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.26f), Color.Transparent),
+                    listOf(
+                        Color.Transparent,
+                        if (useLightOnDarkVariant) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.28f),
+                        Color.Transparent,
+                    ),
                 ),
                 start = Offset(glintX, h * 0.20f),
                 end = Offset(glintX - w * 0.22f, h * 0.80f),
@@ -853,7 +879,7 @@ fun LumoraJewelVerifiedBadge(
             )
         }
 
-        // Bold crisp geometric white YouTube-proportion checkmark
+        // Bold crisp geometric YouTube-proportion checkmark
         val check = Path().apply {
             moveTo(w * 0.29f, h * 0.51f)
             lineTo(w * 0.44f, h * 0.66f)
@@ -861,9 +887,9 @@ fun LumoraJewelVerifiedBadge(
         }
         drawPath(
             path = check,
-            color = Color.White,
+            color = checkColor,
             style = Stroke(
-                width = (w * 0.135f).coerceAtLeast(1.9f),
+                width = (w * 0.14f).coerceAtLeast(1.9f),
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round,
             ),

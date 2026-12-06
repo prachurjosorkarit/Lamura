@@ -243,7 +243,7 @@ fun StoryViewerScreen(
                         )
                         if (story.authorVerified) {
                             Spacer(Modifier.width(4.dp))
-                            VerifiedBadge(size = 13.dp)
+                            VerifiedBadge(size = 13.dp, onDarkMedia = true)
                         }
                         Spacer(Modifier.width(6.dp))
                         Text(

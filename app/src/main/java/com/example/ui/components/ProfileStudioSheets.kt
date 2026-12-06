@@ -273,7 +273,7 @@ fun CoverPhotoStudioSheet(
                             .background(Color.Black.copy(alpha = 0.55f)),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(color = activeTheme.primary, modifier = Modifier.size(30.dp))
+                        BanglaTokInlineLoader(dotSize = 10.dp)
                     }
                 }
             }

@@ -144,6 +144,7 @@ import com.example.data.model.DraftItem
 import com.example.data.model.LumoraFilterPreset
 import com.example.data.model.Post
 import com.example.data.model.UiState
+import com.example.ui.components.BanglaTokInlineLoader
 import com.example.ui.components.LumoraMediaSurface
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
@@ -1227,11 +1228,7 @@ fun CreateStudioScreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (isProcessingMedia) {
-                                            CircularProgressIndicator(
-                                                color = Color.White,
-                                                strokeWidth = 2.dp,
-                                                modifier = Modifier.size(20.dp),
-                                            )
+                                            BanglaTokInlineLoader(dotSize = 7.dp)
                                         } else {
                                             Icon(
                                                 imageVector = Icons.Filled.PhotoLibrary,
@@ -1733,11 +1730,7 @@ fun CreateStudioScreen(
                                 .testTag("create_share_button"),
                         ) {
                             if (isProcessingMedia) {
-                                CircularProgressIndicator(
-                                    color = Color.White,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                BanglaTokInlineLoader(dotSize = 8.dp)
                             } else {
                                 Text("Post", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                             }

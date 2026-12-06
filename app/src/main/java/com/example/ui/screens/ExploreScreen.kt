@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +28,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -49,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -258,60 +268,135 @@ fun ExploreScreen(
                 contentPadding = PaddingValues(bottom = 104.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // 1. Promo Banner Carousel (Admin-Controlled Live Banner + Curated BanglaTok Challenge Banner)
+                // 1. Auto-Sliding Hero Banner Carousel with iOS Pill Indicators
                 item(key = "promo_banners") {
-                    val banners = buildList {
-                        if (platformConfig.broadcastBannerEnabled && platformConfig.broadcastBannerText.isNotBlank()) {
-                            add(
-                                Triple(
-                                    platformConfig.broadcastBannerText,
-                                    platformConfig.bannerActionTag.ifBlank { "#BanglaTok" },
-                                    listOf(TikTokHotPink, Color(0xFF0066FF)),
-                                ),
-                            )
+                    val banners = remember(platformConfig.broadcastBannerEnabled, platformConfig.broadcastBannerText, platformConfig.bannerActionTag) {
+                        buildList {
+                            if (platformConfig.broadcastBannerEnabled && platformConfig.broadcastBannerText.isNotBlank()) {
+                                add(
+                                    Triple(
+                                        platformConfig.broadcastBannerText,
+                                        platformConfig.bannerActionTag.ifBlank { "#BanglaTok" },
+                                        listOf(TikTokHotPink, Color(0xFF0066FF)),
+                                    ),
+                                )
+                            }
+                            add(Triple("BanglaTok Creator Challenge 🎬 Win Official Verified Badge!", "#BanglaTok", listOf(Color(0xFF0066FF), AuroraCyan)))
+                            add(Triple("Trending Acoustic & Lo-Fi Sounds in Dhaka 🎵", "#DhakaMusic", listOf(Color(0xFF7B2CBF), TikTokHotPink)))
+                            add(Triple("Late-Night Dhaka Street Food & Travel Reels 🍜", "#DhakaFood", listOf(Color(0xFF0E9F6E), Color(0xFF0066FF))))
                         }
-                        add(Triple("BanglaTok Creator Challenge 🎬 Win Verified Badge!", "#BanglaTok", listOf(Color(0xFF0066FF), AuroraCyan)))
-                        add(Triple("Trending Acoustic & Lo-Fi Sounds in Dhaka 🎵", "#DhakaMusic", listOf(Color(0xFF7B2CBF), TikTokHotPink)))
                     }
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    val pagerState = rememberPagerState(pageCount = { banners.size })
+                    LaunchedEffect(banners.size) {
+                        if (banners.size > 1) {
+                            while (true) {
+                                delay(4200L)
+                                val nextPage = (pagerState.currentPage + 1) % banners.size
+                                pagerState.animateScrollToPage(nextPage)
+                            }
+                        }
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        items(banners) { (title, actionTag, gradient) ->
+                        HorizontalPager(
+                            state = pagerState,
+                            contentPadding = PaddingValues(horizontal = 14.dp),
+                            pageSpacing = 10.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("discover_hero_carousel"),
+                        ) { page ->
+                            val (title, actionTag, gradient) = banners[page]
                             Box(
                                 modifier = Modifier
-                                    .width(308.dp)
-                                    .height(112.dp)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .fillMaxWidth()
+                                    .height(132.dp)
+                                    .clip(RoundedCornerShape(22.dp))
                                     .background(Brush.linearGradient(gradient))
+                                    .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(22.dp))
                                     .clickable {
                                         rawQuery = actionTag
                                         viewModel.recordRecentSearch(actionTag)
                                     }
-                                    .padding(16.dp),
+                                    .padding(18.dp),
                             ) {
+                                // Decorative subtle glass orb in corner
+                                Box(
+                                    modifier = Modifier
+                                        .size(110.dp)
+                                        .align(Alignment.TopEnd)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.12f)),
+                                )
                                 Column(
                                     modifier = Modifier.fillMaxSize(),
                                     verticalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Filled.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("FEATURED", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold)
+                                        Surface(
+                                            color = Color.Black.copy(alpha = 0.26f),
+                                            shape = RoundedCornerShape(999.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Icon(Icons.Filled.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                                Spacer(Modifier.width(5.dp))
+                                                Text(
+                                                    "SPOTLIGHT",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    letterSpacing = 0.6.sp,
+                                                )
+                                            }
+                                        }
                                     }
                                     Text(
                                         text = title,
                                         color = Color.White,
-                                        style = MaterialTheme.typography.titleSmall,
+                                        style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
-                                    Text(
-                                        text = "Explore $actionTag →",
-                                        color = Color.White.copy(alpha = 0.9f),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "Explore $actionTag →",
+                                            color = Color.White.copy(alpha = 0.94f),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // iOS Animated Pill Dots
+                        if (banners.size > 1) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                repeat(banners.size) { index ->
+                                    val active = pagerState.currentPage == index
+                                    val dotWidth by animateDpAsState(
+                                        targetValue = if (active) 22.dp else 6.dp,
+                                        label = "discover_dot_width_$index",
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .height(6.dp)
+                                            .width(dotWidth)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(
+                                                if (active) TikTokHotPink
+                                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                                            ),
                                     )
                                 }
                             }
@@ -533,7 +618,19 @@ fun ExploreScreen(
                     }
                 }
 
-                if (filteredVideos.isEmpty()) {
+                if (feedState is UiState.Loading && realPosts.isEmpty()) {
+                    items(2, key = { "shimmer_row_$it" }) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            DiscoverVideoShimmerCard916(modifier = Modifier.weight(1f))
+                            DiscoverVideoShimmerCard916(modifier = Modifier.weight(1f))
+                        }
+                    }
+                } else if (filteredVideos.isEmpty()) {
                     item {
                         Box(
                             modifier = Modifier
@@ -545,7 +642,20 @@ fun ExploreScreen(
                         }
                     }
                 } else {
-                    val rows = filteredVideos.chunked(2)
+                    // #1 Featured Trending Video Hero Card
+                    val topVideo = filteredVideos.first()
+                    item(key = "hero_trending_${topVideo.id}") {
+                        DiscoverFeaturedNumberOneCard(
+                            post = topVideo,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp),
+                            onClick = { onOpenVideo(topVideo.id) },
+                        )
+                    }
+
+                    val remainingVideos = filteredVideos.drop(1)
+                    val rows = remainingVideos.chunked(2)
                     items(rows.size) { rowIndex ->
                         val rowItems = rows[rowIndex]
                         Row(
@@ -885,6 +995,200 @@ private fun DiscoverVideoCard916(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverFeaturedNumberOneCard(
+    post: Post,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = modifier
+            .height(220.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF0E111A))
+            .border(
+                width = 1.2.dp,
+                brush = Brush.linearGradient(listOf(TikTokHotPink.copy(alpha = 0.72f), AuroraCyan.copy(alpha = 0.65f))),
+                shape = RoundedCornerShape(22.dp),
+            )
+            .clickable(onClick = onClick)
+            .testTag("discover_featured_number_one"),
+    ) {
+        LumoraMediaSurface(
+            mediaUrl = post.videoCoverData.ifBlank { post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id } },
+            filterName = post.filterName,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = 0.30f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.88f),
+                        ),
+                    ),
+                ),
+        )
+
+        // Top-left #1 Trending in BD Pill
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = TikTokHotPink,
+                shape = RoundedCornerShape(999.dp),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.LocalFireDepartment,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "#1 TRENDING IN BD",
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp,
+                    )
+                }
+            }
+        }
+
+        // Top-right play pill
+        Surface(
+            color = Color.Black.copy(alpha = 0.56f),
+            shape = CircleShape,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(12.dp)
+                .size(36.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.PlayArrow,
+                    contentDescription = "Play featured video",
+                    tint = Color.White,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        // Bottom metadata
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = post.caption.ifBlank { "Featured Trending Reel" },
+                color = Color.White,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Text(
+                        text = "@${post.authorUsername}",
+                        color = Color.White.copy(alpha = 0.9f),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    if (post.authorVerified) {
+                        VerifiedBadge(size = 13.dp, onDarkMedia = true)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(2.dp))
+                    Text(
+                        text = "${formatCompactCount(post.viewsCount)} views",
+                        color = Color.White,
+                        style = TabularCounterStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoverVideoShimmerCard916(modifier: Modifier = Modifier) {
+    val ext = LocalLumoraColors.current
+    val transition = rememberInfiniteTransition(label = "discover_shimmer")
+    val shimmerX by transition.animateFloat(
+        initialValue = -320f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shimmer_translate",
+    )
+    val baseColor = if (ext.isDark) Color(0xFF1A1D26) else Color(0xFFE7E9EF)
+    val highlightColor = if (ext.isDark) Color(0xFF2B3040) else Color(0xFFF6F7FA)
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(baseColor, highlightColor, baseColor),
+        start = Offset(shimmerX - 240f, 0f),
+        end = Offset(shimmerX + 240f, 360f),
+    )
+
+    Box(
+        modifier = modifier
+            .aspectRatio(9f / 16f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(shimmerBrush)
+            .border(0.8.dp, ext.hairlineBorder, RoundedCornerShape(16.dp)),
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.78f)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.White.copy(alpha = if (ext.isDark) 0.14f else 0.55f)),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.45f)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.White.copy(alpha = if (ext.isDark) 0.10f else 0.45f)),
+            )
         }
     }
 }

@@ -4,7 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,7 +19,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -86,6 +93,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,6 +107,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -878,8 +887,10 @@ private fun BanglaTokVideoPage(
     val density = LocalDensity.current
 
     var isPaused by remember(video.id) { mutableStateOf(false) }
+    var clearDisplayMode by remember(video.id) { mutableStateOf(false) }
     var playbackSpeed by remember(video.id) { mutableFloatStateOf(1f) }
     var tapHeartOffset by remember { mutableStateOf<Offset?>(null) }
+    var tapHeartSeq by remember { mutableIntStateOf(0) }
     var expandedCaption by remember(video.id) { mutableStateOf(false) }
     var currentPositionMs by remember(video.id) { mutableLongStateOf(0L) }
     var totalDurationMs by remember(video.id) { mutableLongStateOf(0L) }
@@ -887,12 +898,20 @@ private fun BanglaTokVideoPage(
     var scrubFraction by remember(video.id) { mutableFloatStateOf(0f) }
     var activeExoPlayer by remember(video.id) { mutableStateOf<ExoPlayer?>(null) }
 
-    LaunchedEffect(tapHeartOffset) {
-        if (tapHeartOffset != null) {
-            delay(760)
+    val burstProgress = remember { Animatable(0f) }
+    LaunchedEffect(tapHeartSeq) {
+        if (tapHeartSeq > 0 && tapHeartOffset != null) {
+            burstProgress.snapTo(0f)
+            burstProgress.animateTo(1f, tween(820, easing = FastOutSlowInEasing))
             tapHeartOffset = null
         }
     }
+
+    val overlayAlpha by animateFloatAsState(
+        targetValue = if (clearDisplayMode) 0f else 1f,
+        animationSpec = tween(220),
+        label = "clear_display_alpha",
+    )
 
     val mediaUrl = video.mediaUrls.firstOrNull().orEmpty()
     val isPlayableVideo = remember(mediaUrl, video.postType) {
@@ -922,12 +941,6 @@ private fun BanglaTokVideoPage(
         label = "vinyl_angle",
     )
 
-    val heartBurstScale by animateFloatAsState(
-        targetValue = if (tapHeartOffset != null) 1.25f else 0.2f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-        label = "tap_heart_scale",
-    )
-
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -937,14 +950,22 @@ private fun BanglaTokVideoPage(
                     onDoubleTap = { offset ->
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         tapHeartOffset = offset
+                        tapHeartSeq += 1
                         onDoubleTapLike()
                     },
                     onTap = {
-                        isPaused = !isPaused
+                        if (clearDisplayMode) {
+                            clearDisplayMode = false
+                        } else {
+                            isPaused = !isPaused
+                        }
                     },
                     onLongPress = { offset ->
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (offset.x > size.width * 0.72f) {
                             playbackSpeed = if (playbackSpeed >= 2f) 1f else 2f
+                        } else {
+                            clearDisplayMode = !clearDisplayMode
                         }
                     },
                 )
@@ -1059,18 +1080,60 @@ private fun BanglaTokVideoPage(
             }
         }
 
-        // Animated Hot-Pink Heart Burst at Exact Double-Tap Point
+        // Multi-Heart Kinetic Burst Cluster at Exact Double-Tap Point
         tapHeartOffset?.let { pt ->
-            val halfPx = with(density) { 52.dp.toPx() }
-            Icon(
-                imageVector = Icons.Filled.Favorite,
-                contentDescription = null,
-                tint = TikTokPink,
-                modifier = Modifier
-                    .offset { IntOffset((pt.x - halfPx).roundToInt(), (pt.y - halfPx).roundToInt()) }
-                    .size(104.dp)
-                    .scale(heartBurstScale),
+            val p = burstProgress.value
+            val fadeAlpha = if (p < 0.65f) 1f else ((1f - p) / 0.35f).coerceIn(0f, 1f)
+            val mainScale = if (p < 0.22f) (0.35f + (p / 0.22f) * 1.0f) else (1.35f - (p - 0.22f) * 0.25f)
+            val hearts = listOf(
+                Triple(0f, 0f, 102.dp to -10f),
+                Triple(-56f, -34f, 46.dp to -24f),
+                Triple(62f, -44f, 40.dp to 20f),
+                Triple(12f, -82f, 34.dp to 8f),
             )
+            hearts.forEachIndexed { idx, (dx, dy, sizeRot) ->
+                val (heartDp, rotDeg) = sizeRot
+                val halfPx = with(density) { (heartDp / 2f).toPx() }
+                val driftY = with(density) { (dy - p * (64f + idx * 24f)).dp.toPx() }
+                val driftX = with(density) { (dx * (0.4f + 0.8f * p)).dp.toPx() }
+                val tint = if (idx == 2) TikTokTeal else TikTokPink
+                Icon(
+                    imageVector = Icons.Filled.Favorite,
+                    contentDescription = null,
+                    tint = tint.copy(alpha = fadeAlpha),
+                    modifier = Modifier
+                        .offset { IntOffset((pt.x + driftX - halfPx).roundToInt(), (pt.y + driftY - halfPx).roundToInt()) }
+                        .size(heartDp)
+                        .rotate(rotDeg)
+                        .scale(if (idx == 0) mainScale else (0.55f + 0.65f * p)),
+                )
+            }
+        }
+
+        // Clear Display Mode floating restore chip
+        AnimatedVisibility(
+            visible = clearDisplayMode,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(140)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = 96.dp),
+        ) {
+            Surface(
+                onClick = { clearDisplayMode = false },
+                color = Color.Black.copy(alpha = 0.52f),
+                shape = RoundedCornerShape(999.dp),
+                modifier = Modifier.border(0.8.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(999.dp)),
+            ) {
+                Text(
+                    text = "Clear Display · Tap to restore",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                )
+            }
         }
 
         // Quick Controls Pill Row below Header (Quality · Speed · Mute)
@@ -1078,7 +1141,8 @@ private fun BanglaTokVideoPage(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
-                .padding(top = 56.dp, end = 12.dp),
+                .padding(top = 56.dp, end = 12.dp)
+                .graphicsLayer { alpha = overlayAlpha },
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1142,7 +1206,8 @@ private fun BanglaTokVideoPage(
                 .align(Alignment.BottomStart)
                 .fillMaxWidth(0.78f)
                 .navigationBarsPadding()
-                .padding(start = 14.dp, bottom = 100.dp),
+                .padding(start = 14.dp, bottom = 100.dp)
+                .graphicsLayer { alpha = overlayAlpha },
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             // Context Badges (Trending / Category / Duet / Stitch / Effect)
@@ -1164,7 +1229,7 @@ private fun BanglaTokVideoPage(
                 }
             }
 
-            // Creator @username + Verified Badge
+            // Creator @username + Dual-Theme Verified Badge (Dark-media variant)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.clickable(onClick = onOpenProfile),
@@ -1177,7 +1242,7 @@ private fun BanglaTokVideoPage(
                 )
                 if (video.authorVerified) {
                     Spacer(Modifier.width(5.dp))
-                    VerifiedBadge(size = 15.dp)
+                    VerifiedBadge(size = 15.dp, onDarkMedia = true)
                 }
             }
 
@@ -1218,34 +1283,32 @@ private fun BanglaTokVideoPage(
                 )
             }
 
-            // Music + SFX Pill
+            // Scrolling TikTok Sound Marquee Pill + Animated 3-Bar Equalizer
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .border(0.7.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.48f))
+                    .border(0.7.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(999.dp))
                     .clickable(onClick = onOpenAudio)
                     .padding(horizontal = 10.dp, vertical = 5.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Filled.MusicNote,
-                    contentDescription = null,
-                    tint = TikTokTeal,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(5.dp))
+                AnimatedSoundEqualizer(isPlaying = isActive && !isPaused)
+                Spacer(Modifier.width(6.dp))
                 Text(
                     text = buildString {
                         append(video.musicTitle.ifBlank { "Original Sound · ${video.authorUsername}" })
                         if (video.soundEffectName.isNotBlank() && video.soundEffectName != "None") {
                             append(" · SFX: ${video.soundEffectName}")
                         }
+                        append("     •     ")
                     },
                     color = Color.White,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .width(172.dp)
+                        .basicMarquee(iterations = Int.MAX_VALUE),
                 )
             }
         }
@@ -1255,7 +1318,8 @@ private fun BanglaTokVideoPage(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 10.dp, bottom = 100.dp),
+                .padding(end = 10.dp, bottom = 100.dp)
+                .graphicsLayer { alpha = overlayAlpha },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(15.dp),
         ) {
@@ -1476,6 +1540,45 @@ private fun BanglaTokRichVerticalPoster(video: Post, isPaused: Boolean) {
 }
 
 @Composable
+private fun AnimatedSoundEqualizer(isPlaying: Boolean) {
+    val infinite = rememberInfiniteTransition(label = "sound_eq")
+    val b1 by infinite.animateFloat(
+        initialValue = 0.28f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(tween(420, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "eq1",
+    )
+    val b2 by infinite.animateFloat(
+        initialValue = 0.95f,
+        targetValue = 0.25f,
+        animationSpec = infiniteRepeatable(tween(340, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "eq2",
+    )
+    val b3 by infinite.animateFloat(
+        initialValue = 0.40f,
+        targetValue = 0.92f,
+        animationSpec = infiniteRepeatable(tween(480, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "eq3",
+    )
+    val heights = if (isPlaying) listOf(b1, b2, b3) else listOf(0.45f, 0.72f, 0.38f)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
+        modifier = Modifier.height(13.dp),
+    ) {
+        heights.forEachIndexed { idx, frac ->
+            Box(
+                modifier = Modifier
+                    .width(2.5.dp)
+                    .height((13.dp * frac).coerceAtLeast(3.dp))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(if (idx == 1) TikTokPink else TikTokTeal),
+            )
+        }
+    }
+}
+
+@Composable
 private fun TikTokRailAction(
     type: LumoraIconType,
     selected: Boolean,
@@ -1485,31 +1588,73 @@ private fun TikTokRailAction(
     onClick: () -> Unit,
 ) {
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.14f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        targetValue = if (selected) 1.18f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "rail_scale_$tag",
     )
+    val sparkle = remember { Animatable(0f) }
+    LaunchedEffect(selected) {
+        if (selected) {
+            sparkle.snapTo(0f)
+            sparkle.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+        }
+    }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .testTag(tag)
             .clickable(onClick = onClick),
     ) {
-        LumoraDualToneIcon(
-            type = type,
-            contentDescription = count,
-            size = 30.dp,
-            selected = selected,
-            activeTint = activeTint,
-            inactiveTint = Color.White,
-            modifier = Modifier.scale(scale),
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = count,
-            color = Color.White,
-            style = TabularCounterStyle.copy(fontSize = 12.sp),
-        )
+        Box(
+            modifier = Modifier.size(38.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected && sparkle.value in 0.02f..0.98f) {
+                val p = sparkle.value
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val rOuter = size.minDimension * (0.28f + 0.36f * p)
+                    val dotAlpha = (1f - p).coerceIn(0f, 1f)
+                    for (i in 0 until 6) {
+                        val rad = Math.toRadians(i * 60.0 + 18.0)
+                        val px = cx + (rOuter * kotlin.math.cos(rad)).toFloat()
+                        val py = cy + (rOuter * kotlin.math.sin(rad)).toFloat()
+                        drawCircle(
+                            color = (if (i % 2 == 0) activeTint else TikTokTeal).copy(alpha = dotAlpha),
+                            radius = 2.4.dp.toPx() * (1f - p * 0.45f),
+                            center = Offset(px, py),
+                        )
+                    }
+                }
+            }
+            LumoraDualToneIcon(
+                type = type,
+                contentDescription = count,
+                size = 30.dp,
+                selected = selected,
+                activeTint = activeTint,
+                inactiveTint = Color.White,
+                modifier = Modifier.scale(scale),
+            )
+        }
+        Spacer(Modifier.height(1.dp))
+        AnimatedContent(
+            targetState = count,
+            transitionSpec = {
+                (slideInVertically(tween(180)) { -it / 2 } + fadeIn(tween(180))) togetherWith
+                    (slideOutVertically(tween(160)) { it / 2 } + fadeOut(tween(140)))
+            },
+            label = "rail_count_$tag",
+        ) { animatedCount ->
+            Text(
+                text = animatedCount,
+                color = Color.White,
+                style = TabularCounterStyle.copy(fontSize = 12.sp),
+                fontWeight = FontWeight.Bold,
+            )
+        }
     }
 }
 

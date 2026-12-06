@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -117,10 +119,12 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.BanglaTokShowcaseData
 import com.example.data.MediaCodecUtil
 import com.example.data.VoiceNotePlayer
 import com.example.data.VoiceNoteRecorder
@@ -129,14 +133,17 @@ import com.example.data.model.ChatThread
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.ui.components.AdminBadge
+import com.example.ui.components.BanglaTokInlineLoader
 import com.example.ui.components.GlossyEmojiPill
 import com.example.ui.components.GlossyIosReactionBar
+import com.example.ui.components.InstagramFollowButton
 import com.example.ui.components.IosStyleEmojiPickerSheet
 import com.example.ui.components.LUMORA_POST_REACTIONS
 import com.example.ui.components.LiquidGlassSurface
 import com.example.ui.components.LumoraDualToneIcon
 import com.example.ui.components.LumoraIconType
 import com.example.ui.components.LumoraMediaSurface
+import kotlin.math.roundToInt
 import com.example.ui.components.MessengerBlue
 import com.example.ui.components.MessengerChatInfoSheet
 import com.example.ui.components.MessengerClassicBrush
@@ -472,26 +479,39 @@ fun DirectMessagesScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .width(82.dp)
+                        .width(86.dp)
                         .testTag("dm_your_note_button")
                         .clickable { showNoteDialog = true },
                 ) {
-                    LiquidGlassSurface(shape = RoundedCornerShape(14.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (ext.isDark) Color(0xFF1F222C) else Color.White,
+                        shadowElevation = 4.dp,
+                        border = androidx.compose.foundation.BorderStroke(0.8.dp, ext.hairlineBorder),
+                    ) {
                         Text(
-                            text = myProfile.activeNoteText.ifBlank { "Share note" },
+                            text = myProfile.activeNoteText.ifBlank { "Drop a note..." },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (myProfile.activeNoteText.isBlank()) ext.secondaryText else MaterialTheme.colorScheme.onBackground,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         )
                     }
-                    Spacer(Modifier.height(5.dp))
+                    // Instagram-style mini thought-bubble trail dots
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 2.dp, end = 24.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(if (ext.isDark) Color(0xFF282C38) else Color(0xFFE9ECF2)),
+                    )
+                    Spacer(Modifier.height(2.dp))
                     StoryRingAvatar(
                         avatarData = myProfile.avatarData,
                         fallbackInitial = myProfile.username,
-                        size = 54.dp,
+                        size = 56.dp,
                         ringState = StoryRingState.NONE,
                         showAddBadge = myProfile.activeNoteText.isBlank(),
                     )
@@ -501,43 +521,61 @@ fun DirectMessagesScreen(
             }
 
             items(activeRailUsers, key = { it.userId }) { friend ->
+                val friendOnline = PresenceUtils.isProfileOnline(friend)
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
-                        .width(82.dp)
+                        .width(86.dp)
                         .clickable {
                             viewModel.openOrCreateChat(listOf(friend)) { chatId -> onOpenChat(chatId) }
                         },
                 ) {
                     if (friend.activeNoteText.isNotBlank()) {
-                        LiquidGlassSurface(shape = RoundedCornerShape(14.dp)) {
-                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (ext.isDark) Color(0xFF1F222C) else Color.White,
+                            shadowElevation = 4.dp,
+                            border = androidx.compose.foundation.BorderStroke(0.8.dp, ext.hairlineBorder),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
                                 Text(
                                     text = friend.activeNoteText,
                                     style = MaterialTheme.typography.labelSmall,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
                                 )
                                 if (friend.activeNoteMusic.isNotBlank()) {
                                     Text("♪ ${friend.activeNoteMusic}", fontSize = 9.sp, color = MessengerBlue, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
-                        Spacer(Modifier.height(5.dp))
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 2.dp, end = 24.dp)
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (ext.isDark) Color(0xFF282C38) else Color(0xFFE9ECF2)),
+                        )
+                        Spacer(Modifier.height(2.dp))
                     } else {
-                        Spacer(Modifier.height(26.dp))
+                        Spacer(Modifier.height(30.dp))
                     }
                     StoryRingAvatar(
                         avatarData = friend.avatarData,
                         fallbackInitial = friend.username,
-                        size = 54.dp,
+                        size = 56.dp,
                         ringState = StoryRingState.NONE,
-                        showOnlineDot = friend.onlineStatus,
+                        showOnlineDot = friendOnline,
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
                         text = friend.displayName.ifBlank { friend.username },
                         style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (friendOnline) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -1330,10 +1368,17 @@ fun ChatDetailScreen(
             .navigationBarsPadding()
             .imePadding(),
     ) {
+        val glassTint = if (ext.isDark) Color(0xFF10131C).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.84f)
+        val glassBorder = if (ext.isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+
+        // Messages Stream sits full-bleed so messages smoothly glide beneath iOS frosted glass header & composer
         Column(modifier = Modifier.fillMaxSize()) {
-            // Floating Liquid Glass Messenger Header
-            LiquidGlassSurface(
+            // Floating iOS Frosted Glass Messenger Header
+            Surface(
+                color = glassTint,
                 shape = RoundedCornerShape(24.dp),
+                border = androidx.compose.foundation.BorderStroke(0.9.dp, glassBorder),
+                shadowElevation = 6.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1641,30 +1686,79 @@ fun ChatDetailScreen(
                             ?: senderProfile?.displayName?.ifBlank { senderProfile.username }
                             ?: msg.senderUsername
 
-                        var dragAccumulated by remember(msg.id) { mutableFloatStateOf(0f) }
+                        val swipeOffset = remember(msg.id) { Animatable(0f) }
+                        val swipeProgress = (swipeOffset.value / 78f).coerceIn(0f, 1f)
 
-                        Column(
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(
                                     top = if (groupedWithPrev) 2.dp else 8.dp,
                                     bottom = if (groupedWithNext) 1.dp else 4.dp,
                                 )
-                                .pointerInput(msg.id) {
+                                .pointerInput(msg.id, msg.unsent) {
+                                    if (msg.unsent) return@pointerInput
                                     detectHorizontalDragGestures(
-                                        onDragEnd = { dragAccumulated = 0f },
-                                        onDragCancel = { dragAccumulated = 0f },
+                                        onDragEnd = {
+                                            if (swipeOffset.value >= 64f) {
+                                                replyPreview = msg.text.ifBlank { msg.messageType }.take(60)
+                                                editingMessage = null
+                                            }
+                                            scope.launch {
+                                                swipeOffset.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = 0.62f,
+                                                        stiffness = Spring.StiffnessMediumLow,
+                                                    ),
+                                                )
+                                            }
+                                        },
+                                        onDragCancel = {
+                                            scope.launch {
+                                                swipeOffset.animateTo(
+                                                    targetValue = 0f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = 0.65f,
+                                                        stiffness = Spring.StiffnessMediumLow,
+                                                    ),
+                                                )
+                                            }
+                                        },
                                     ) { _, dragAmount ->
-                                        dragAccumulated += dragAmount
-                                        if (dragAccumulated > 72f && !msg.unsent) {
-                                            replyPreview = msg.text.ifBlank { msg.messageType }.take(60)
-                                            editingMessage = null
-                                            dragAccumulated = 0f
-                                        }
+                                        val nextVal = (swipeOffset.value + dragAmount * 0.72f).coerceIn(0f, 94f)
+                                        scope.launch { swipeOffset.snapTo(nextVal) }
                                     }
                                 },
-                            horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
                         ) {
+                            // Elastic Swipe-to-Reply Indicator Icon revealed on right-drag
+                            if (swipeProgress > 0.04f) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.CenterStart)
+                                        .padding(start = 6.dp)
+                                        .size(30.dp)
+                                        .scale(0.6f + swipeProgress * 0.45f)
+                                        .alpha(swipeProgress)
+                                        .clip(CircleShape)
+                                        .background(activeTheme.accent.copy(alpha = 0.2f)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Reply,
+                                        contentDescription = "Swipe to reply",
+                                        tint = activeTheme.accent,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .offset { IntOffset(swipeOffset.value.roundToInt(), 0) },
+                                horizontalAlignment = if (isMine) Alignment.End else Alignment.Start,
+                            ) {
                             // Sender Name in Group Chats (on first message of a cluster)
                             if (!isMine && chat?.groupChat == true && !groupedWithPrev) {
                                 Text(
@@ -2089,6 +2183,7 @@ fun ChatDetailScreen(
                                     }
                                 }
                             }
+                            }
                         }
                     }
                 }
@@ -2148,9 +2243,12 @@ fun ChatDetailScreen(
                 }
             }
 
-            // Floating Liquid Glass Composer OR Real Live Voice Recording Bar
-            LiquidGlassSurface(
+            // Floating iOS Frosted Glass Composer OR Real Live Voice Recording Bar
+            Surface(
+                color = glassTint,
                 shape = RoundedCornerShape(26.dp),
+                border = androidx.compose.foundation.BorderStroke(0.9.dp, glassBorder),
+                shadowElevation = 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -2296,12 +2394,9 @@ fun ChatDetailScreen(
 
                         Spacer(Modifier.width(4.dp))
                         if (isSendingMedia) {
-                            CircularProgressIndicator(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .padding(6.dp),
-                                strokeWidth = 2.5.dp,
-                                color = activeTheme.accent,
+                            BanglaTokInlineLoader(
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                                dotSize = 9.dp,
                             )
                         } else {
                             IconButton(
@@ -2612,8 +2707,14 @@ fun NotificationsScreen(
     val notifications by viewModel.notifications.collectAsStateWithLifecycle()
     val followers by viewModel.followers.collectAsStateWithLifecycle()
     val following by viewModel.following.collectAsStateWithLifecycle()
+    val feedState by viewModel.feedPostsState.collectAsStateWithLifecycle()
+    val ownPosts by viewModel.ownPosts.collectAsStateWithLifecycle()
     val followingIds = remember(following) { following.map { it.targetId }.toSet() }
     val pendingRequests = remember(followers) { followers.filter { it.status == "REQUESTED" } }
+    val postById = remember(feedState, ownPosts) {
+        val feedPosts = (feedState as? UiState.Success)?.data.orEmpty()
+        (feedPosts + ownPosts + BanglaTokShowcaseData.demoVideos).associateBy { it.id }
+    }
 
     var hasNotifPermission by remember {
         mutableStateOf(
@@ -2662,6 +2763,31 @@ fun NotificationsScreen(
         val filteredNotifications = remember(notifications, selectedNotifFilter) {
             if (selectedNotifFilter == "ALL") notifications
             else notifications.filter { it.type.equals(selectedNotifFilter, ignoreCase = true) }
+        }
+        val groupedSections = remember(filteredNotifications) {
+            val nowMs = System.currentTimeMillis()
+            val dayMs = 24L * 60L * 60L * 1000L
+            val weekMs = 7L * dayMs
+            val newItems = filteredNotifications.filter { !it.read }
+            val readItems = filteredNotifications.filter { it.read }
+            val todayItems = readItems.filter {
+                val t = it.createdAt?.toDate()?.time ?: 0L
+                (nowMs - t) < dayMs
+            }
+            val weekItems = readItems.filter {
+                val t = it.createdAt?.toDate()?.time ?: 0L
+                (nowMs - t) in dayMs until weekMs
+            }
+            val earlierItems = readItems.filter {
+                val t = it.createdAt?.toDate()?.time ?: 0L
+                (nowMs - t) >= weekMs
+            }
+            listOf(
+                "New" to newItems,
+                "Today" to todayItems,
+                "This Week" to weekItems,
+                "Earlier" to earlierItems,
+            ).filter { it.second.isNotEmpty() }
         }
 
         LazyRow(
@@ -2760,42 +2886,110 @@ fun NotificationsScreen(
                     }
                 }
             } else {
-                items(filteredNotifications, key = { it.id }) { item ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (!item.read) com.example.ui.theme.TikTokHotPink.copy(alpha = 0.08f) else Color.Transparent)
-                            .clickable { onOpenProfile(item.actorId) }
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        StoryRingAvatar(item.actorAvatar, item.actorUsername, size = 42.dp, ringState = StoryRingState.NONE)
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                groupedSections.forEach { (sectionTitle, sectionItems) ->
+                    item(key = "notif_header_$sectionTitle") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 2.dp, start = 4.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                             Text(
-                                text = "@${item.actorUsername} ${item.message}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (!item.read) FontWeight.SemiBold else FontWeight.Normal,
+                                text = sectionTitle,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (sectionTitle == "New") com.example.ui.theme.TikTokHotPink else MaterialTheme.colorScheme.onBackground,
                             )
-                            Text(formatRelativeTime(item.createdAt), style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                            Text(
+                                text = "${sectionItems.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ext.secondaryText,
+                            )
                         }
-                        if (item.type == "FOLLOW" && item.actorId !in followingIds) {
-                            Button(
-                                onClick = {
-                                    viewModel.toggleFollow(
-                                        PublicProfile(
-                                            id = item.actorId,
-                                            userId = item.actorId,
-                                            username = item.actorUsername,
-                                            avatarData = item.actorAvatar,
-                                        ),
+                    }
+
+                    items(sectionItems, key = { it.id }) { item ->
+                        val targetPost = item.targetPostId.takeIf { it.isNotBlank() }?.let { postById[it] }
+                        val isFollowNotif = item.type.equals("FOLLOW", ignoreCase = true) ||
+                            item.type.equals("FOLLOW_REQUEST", ignoreCase = true)
+                        val isFollowingActor = item.actorId in followingIds
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (!item.read) com.example.ui.theme.TikTokHotPink.copy(alpha = 0.08f)
+                                    else Color.Transparent,
+                                )
+                                .clickable { onOpenProfile(item.actorId) }
+                                .padding(horizontal = 8.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StoryRingAvatar(item.actorAvatar, item.actorUsername, size = 44.dp, ringState = StoryRingState.NONE)
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "@${item.actorUsername} ${item.message}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (!item.read) FontWeight.SemiBold else FontWeight.Normal,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = formatRelativeTime(item.createdAt),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.secondaryText,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            if (isFollowNotif) {
+                                InstagramFollowButton(
+                                    isFollowing = isFollowingActor,
+                                    isFollowedByPeer = true,
+                                    isRequested = false,
+                                    username = item.actorUsername,
+                                    onFollowClick = {
+                                        viewModel.toggleFollow(
+                                            PublicProfile(
+                                                id = item.actorId,
+                                                userId = item.actorId,
+                                                username = item.actorUsername,
+                                                avatarData = item.actorAvatar,
+                                            ),
+                                        )
+                                    },
+                                    onUnfollowClick = {
+                                        viewModel.toggleFollow(
+                                            PublicProfile(
+                                                id = item.actorId,
+                                                userId = item.actorId,
+                                                username = item.actorUsername,
+                                                avatarData = item.actorAvatar,
+                                            ),
+                                        )
+                                    },
+                                    compact = true,
+                                )
+                            } else if (targetPost != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(38.dp)
+                                        .height(54.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xFF141720))
+                                        .border(0.7.dp, ext.hairlineBorder, RoundedCornerShape(8.dp)),
+                                ) {
+                                    LumoraMediaSurface(
+                                        mediaUrl = targetPost.videoCoverData.ifBlank {
+                                            targetPost.mediaUrls.firstOrNull().orEmpty().ifBlank { targetPost.id }
+                                        },
+                                        filterName = targetPost.filterName,
+                                        modifier = Modifier.fillMaxSize(),
                                     )
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = com.example.ui.theme.TikTokHotPink, contentColor = Color.White),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                            ) {
-                                Text("Follow Back", fontSize = 12.sp)
+                                }
                             }
                         }
                     }

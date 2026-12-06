@@ -158,7 +158,7 @@ fun IncomingCallBanner(
                     )
                     if (callerProfile?.verified == true) {
                         Spacer(Modifier.width(4.dp))
-                        VerifiedBadge(size = 14.dp)
+                        VerifiedBadge(size = 14.dp, onDarkMedia = true)
                     }
                 }
                 Spacer(Modifier.height(2.dp))

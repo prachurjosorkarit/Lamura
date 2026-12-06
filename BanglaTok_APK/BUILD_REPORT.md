@@ -1,17 +1,22 @@
 # BanglaTok APK Build Report
 
 - **App Name:** BanglaTok
-- **Version:** `v2.0` (`versionCode = 2`)
+- **Version:** `v2.1` (`versionCode = 3`)
 - **Package ID:** `com.lumora.social`
-- **APK Path:** `BanglaTok_APK/BanglaTok-v2.0.apk`
+- **APK Path:** `BanglaTok_APK/BanglaTok-v2.1.apk`
 - **APK Size:** 39 MB
-- **SHA-256:** `483a80c62fae74fda30013f7de0f23a025985cc61c6eda0f236659c87ba79aa5`
+- **SHA-256:** `1e259d5fb4b80e484b7b01550db49b7d32622de3f1630c602c9e7180298ffb18`
 - **Firestore Rules:** Deployed & synced
 
-## What's New in v2.0
-1. **Upgraded Icons & YouTube-Style Black Verified Badge:** Crisp SF-Symbol-inspired vector icons across the app and obsidian black circle (`#0B0B0D`) verified badge with bold white checkmark and crisp outline.
-2. **Pure White iOS Frosted Floating Navigation Bar:** Floating white glass pill with smooth spring-sliding active indicator and live horizontal long-press drag gesture with floating tooltip & haptic ticks.
-3. **Clean Minimalist Profile Redesign:** Deleted the cluttered layout and rebuilt centered avatar, 3-column stats (`Following / Followers / Likes`), Instagram-style `Follow / Following ▾` & `Message` buttons, and a crisp 3-column 9:16 video grid.
-4. **Instagram-Style Follow System, Comments & Share Sheets:** `Follow / Follow Back / Requested / Following ▾` management sheet, collapsible threaded replies with spring heart bounce & keyboard inset handling, and Instagram-style friend-grid Share sheet.
-5. **TikTok-Identical 2-Step Create & Upload Studio:** Full-bleed CameraX canvas with Add Sound pill, right tool rail (Flip/Speed/Filters/Effects/Timer/Flash), double-ring red shutter, zero-permission gallery Upload, and TikTok Post Details composer.
-6. **Full Messaging Presence, Delivery Receipts & Phone Notifications:** Live online/offline presence heartbeat with exact offline times (`Active now`, `Active Xm ago`, `Offline · Yesterday ...`), real `✓ Sent` / `✓✓ Delivered` / `✓✓ Seen` receipts, and multi-channel Android system notifications (`Messages`, `Likes/Comments/Follows`, `Calls & Live`) for all social events.
+## What's New in v2.1
+1. **Dual-Theme YouTube Verified Badge:** Automatically adapts to match Light Mode (obsidian black circle with crisp white checkmark) and Dark Mode / dark video & story overlays (pearl-white circle with jet-black checkmark).
+2. **Signature Custom BanglaTok Loading Animation:** Replaced every generic spinner across splash, buttons, uploads, and feeds with a custom kinetic BanglaTok Cyan + Hot-Pink fusion brand loader.
+3. **Strict Online-Only Guard:** Real-time `NetworkConnectivityObserver` monitors validated internet connectivity and blocks app usage with a sleek "No Internet Connection" screen and retry button whenever offline.
+4. **Home Feed Micro-Animations & Clear Display Mode:** Multi-heart kinetic burst on double-tap, spring sparkle counters on Like/Save/Repost, smooth scrolling Sound Marquee with animated 3-bar audio equalizer, and long-press Clear Display Mode to watch clean video without overlays.
+5. **Custom Sora + Inter Typography:** Bundled local `Sora` (headings & tabular counters) and `Inter` (body) fonts across the app.
+6. **Profile Ambient Glow & Sticky Tab Bar:** Dual-tone ambient glow backdrop behind the centered avatar and a smooth sticky-pinned Videos/Reposts/Saved/Liked tab bar while scrolling.
+7. **Discover Auto-Sliding Hero Carousel, #1 Trending Card & 9:16 Shimmers:** Auto-sliding hero banner pager with iOS animated pill indicators, a large `#1 Trending in BD` featured video card, and 9:16 shimmer loading skeletons.
+8. **Inbox 24h Notes, iOS Frosted Glass Chat & Smart-Grouped Notifications:** Active Friends & Instagram-style 24h Notes row with live green online dots, floating iOS frosted glass chat header/composer with elastic swipe-to-reply animation, and Notifications grouped into `New · Today · This Week · Earlier` with 9:16 mini video thumbnails and inline `Follow Back` buttons.
+
+## Previous Releases
+- `v2.0` (`versionCode = 2`): `BanglaTok_APK/BanglaTok-v2.0.apk`

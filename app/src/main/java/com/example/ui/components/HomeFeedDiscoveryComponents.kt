@@ -650,7 +650,7 @@ fun InlineFeedVideoPlayer(
                 contentAlignment = Alignment.Center,
             ) {
                 if (isResolving) {
-                    CircularProgressIndicator(color = AuroraCyan, strokeWidth = 2.5.dp, modifier = Modifier.size(34.dp))
+                    BanglaTokInlineLoader(dotSize = 11.dp)
                 } else {
                     Surface(
                         color = Color(0xAA060918),

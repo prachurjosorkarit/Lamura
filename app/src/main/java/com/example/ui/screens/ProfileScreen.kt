@@ -11,6 +11,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -107,6 +108,7 @@ import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
 import com.example.ui.components.VerifiedBadge
 import com.example.ui.components.formatCompactCount
+import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.LumoraGreen
 import com.example.ui.theme.TikTokHotPink
@@ -124,7 +126,7 @@ private enum class CleanProfileTab(val label: String, val icon: ImageVector) {
     PRIVATE("Private", Icons.Rounded.Lock),
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun ProfileScreen(
     viewModel: LumoraViewModel,
@@ -361,20 +363,37 @@ fun ProfileScreen(
                         .padding(horizontal = 24.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    StoryRingAvatar(
-                        avatarData = profile.avatarData,
-                        fallbackInitial = profile.displayName.ifBlank { profile.username },
-                        size = 92.dp,
-                        ringState = if (activeStories.isNotEmpty()) StoryRingState.UNSEEN else StoryRingState.NONE,
-                        showOnlineDot = !isOwner && isPeerOnline,
-                        onClick = {
-                            if (activeStories.isNotEmpty()) {
-                                onOpenStories(activeStories, 0)
-                            } else if (isOwner) {
-                                showEditSheet = true
-                            }
-                        },
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        // Subtle dual-tone ambient glow backdrop behind avatar
+                        Box(
+                            modifier = Modifier
+                                .size(144.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            TikTokHotPink.copy(alpha = if (ext.isDark) 0.28f else 0.16f),
+                                            AuroraCyan.copy(alpha = if (ext.isDark) 0.15f else 0.10f),
+                                            Color.Transparent,
+                                        ),
+                                    ),
+                                ),
+                        )
+                        StoryRingAvatar(
+                            avatarData = profile.avatarData,
+                            fallbackInitial = profile.displayName.ifBlank { profile.username },
+                            size = 92.dp,
+                            ringState = if (activeStories.isNotEmpty()) StoryRingState.UNSEEN else StoryRingState.NONE,
+                            showOnlineDot = !isOwner && isPeerOnline,
+                            onClick = {
+                                if (activeStories.isNotEmpty()) {
+                                    onOpenStories(activeStories, 0)
+                                } else if (isOwner) {
+                                    showEditSheet = true
+                                }
+                            },
+                        )
+                    }
 
                     Spacer(Modifier.height(12.dp))
 
@@ -609,9 +628,13 @@ fun ProfileScreen(
                 }
             }
 
-            // 2. Clean Animated Underline Icon Tab Bar
-            item(key = "clean_tabs") {
-                Column(modifier = Modifier.fillMaxWidth()) {
+            // 2. Sticky Pinned Animated Underline Icon Tab Bar
+            stickyHeader(key = "clean_tabs") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
                     HorizontalDivider(thickness = 0.6.dp, color = ext.hairlineBorder)
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val tabW = maxWidth / visibleTabs.size

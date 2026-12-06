@@ -407,18 +407,21 @@ fun StoryRingAvatar(
 }
 
 /**
- * Original Lumora Crystal Aurora Prism Seal — faceted 8-point iridescent starlight seal
- * with a crisp geometric spark check inside (distinctive Lumora identity).
+ * Dual-theme YouTube-style Verified Badge:
+ * - Light theme: Jet-black circle with pure-white checkmark.
+ * - Dark theme / dark video overlays: Pure-white circle with bold jet-black checkmark.
  */
 @Composable
 fun VerifiedBadge(
     modifier: Modifier = Modifier,
     size: Dp = 17.dp,
+    onDarkMedia: Boolean = false,
 ) {
     LumoraJewelVerifiedBadge(
         modifier = modifier,
         size = size,
         shimmer = false,
+        onDarkMedia = onDarkMedia,
     )
 }
 
@@ -832,32 +835,58 @@ fun LiquidGlassSurface(
 }
 
 /**
- * Animated Aurora Jewel orbital loading indicator with breathing pulse and smooth rotating ring.
+ * Signature BanglaTok Brand Loading Animation:
+ * Combines a breathing BanglaTok logo crest with expanding dual-color sonar pulse rings
+ * and BanglaTok's iconic 3D counter-orbiting Cyan (#25F4EE) + Hot-Pink (#FE2C55) fusion orbs.
  */
 @Composable
 fun LumoraAuroraLoader(
     modifier: Modifier = Modifier,
-    size: Dp = 64.dp,
+    size: Dp = 68.dp,
     label: String? = null,
 ) {
-    val infinite = rememberInfiniteTransition(label = "aurora_loader")
-    val rotation by infinite.animateFloat(
+    BanglaTokBrandLoader(
+        modifier = modifier,
+        size = size,
+        label = label,
+        showLogo = true,
+    )
+}
+
+@Composable
+fun BanglaTokBrandLoader(
+    modifier: Modifier = Modifier,
+    size: Dp = 72.dp,
+    label: String? = null,
+    showLogo: Boolean = true,
+) {
+    val infinite = rememberInfiniteTransition(label = "banglatok_brand_loader")
+    val orbitAngle by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = LinearEasing),
+            animation = tween(1500, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
-        label = "aurora_spin",
+        label = "bt_orbit_angle",
     )
-    val pulse by infinite.animateFloat(
-        initialValue = 0.92f,
+    val sonarPhase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "bt_sonar",
+    )
+    val logoBreath by infinite.animateFloat(
+        initialValue = 0.93f,
         targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
-            animation = tween(850, easing = FastOutSlowInEasing),
+            animation = tween(820, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "aurora_pulse",
+        label = "bt_logo_breath",
     )
 
     Column(
@@ -865,47 +894,156 @@ fun LumoraAuroraLoader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(
-            modifier = Modifier.size(size),
-            contentAlignment = Alignment.Center,
-        ) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .rotate(rotation),
+        if (showLogo) {
+            Box(
+                modifier = Modifier.size(size),
+                contentAlignment = Alignment.Center,
             ) {
-                val strokeWidth = this.size.width * 0.075f
-                val inset = strokeWidth / 2f
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        listOf(
-                            Color.Transparent,
-                            AuroraCyan,
-                            AuroraIndigo,
-                            AuroraMagenta,
-                            AuroraCoral,
-                            AuroraGoldSpark,
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = this.size.width / 2f
+                    val cy = this.size.height / 2f
+                    val maxR = this.size.minDimension / 2f
+
+                    // Expanding dual-tone sonar ripple rings
+                    val r1 = maxR * (0.45f + 0.52f * sonarPhase)
+                    val a1 = (1f - sonarPhase).coerceIn(0f, 1f) * 0.45f
+                    drawCircle(
+                        color = Color(0xFF25F4EE).copy(alpha = a1),
+                        radius = r1,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+                    val secondPhase = (sonarPhase + 0.5f) % 1f
+                    val r2 = maxR * (0.45f + 0.52f * secondPhase)
+                    val a2 = (1f - secondPhase).coerceIn(0f, 1f) * 0.42f
+                    drawCircle(
+                        color = Color(0xFFFE2C55).copy(alpha = a2),
+                        radius = r2,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 2.dp.toPx()),
+                    )
+
+                    // Counter-rotating kinetic Cyan + Hot-Pink energy arcs around crest
+                    val strokeW = (this.size.width * 0.068f).coerceAtLeast(2.6.dp.toPx())
+                    val inset = strokeW * 1.4f
+                    val arcSize = Size(this.size.width - inset * 2f, this.size.height - inset * 2f)
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            listOf(Color.Transparent, Color(0xFF25F4EE), Color.White.copy(alpha = 0.9f), Color.Transparent),
                         ),
-                    ),
-                    startAngle = 0f,
-                    sweepAngle = 300f,
-                    useCenter = false,
-                    topLeft = Offset(inset, inset),
-                    size = Size(this.size.width - strokeWidth, this.size.height - strokeWidth),
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                        startAngle = orbitAngle,
+                        sweepAngle = 128f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            listOf(Color.Transparent, Color(0xFFFE2C55), Color(0xFFFF6B8B), Color.Transparent),
+                        ),
+                        startAngle = orbitAngle + 180f,
+                        sweepAngle = 128f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                }
+
+                // Breathing custom BanglaTok logo crest at the core
+                LumoraLogoMark(
+                    size = size * 0.54f,
+                    modifier = Modifier.scale(logoBreath),
                 )
             }
-            LumoraLogoMark(
-                size = size * 0.56f,
-                modifier = Modifier.scale(pulse),
-            )
-        }
-        if (!label.isNullOrBlank()) {
             Spacer(Modifier.height(10.dp))
+        }
+
+        // Iconic BanglaTok 3D dual-orb Cyan + Hot-Pink crossing kinetic pulse
+        BanglaTokInlineLoader(
+            dotSize = if (showLogo) 9.dp else 8.dp,
+            travelWidth = if (showLogo) 34.dp else 28.dp,
+        )
+
+        if (!label.isNullOrBlank()) {
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = LocalLumoraColors.current.secondaryText,
+            )
+        }
+    }
+}
+
+/**
+ * Compact signature BanglaTok kinetic dual-orb loader (Cyan #25F4EE & Hot-Pink #FE2C55)
+ * with 3D orbital depth scaling and luminous center crossing fusion glow.
+ * Replaces generic Material CircularProgressIndicator spinners across buttons, uploads & feeds.
+ */
+@Composable
+fun BanglaTokInlineLoader(
+    modifier: Modifier = Modifier,
+    dotSize: Dp = 8.dp,
+    travelWidth: Dp = 28.dp,
+) {
+    val infinite = rememberInfiniteTransition(label = "bt_inline_loader")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = (2.0 * kotlin.math.PI).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(920, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "bt_orb_phase",
+    )
+
+    Canvas(
+        modifier = modifier
+            .width(travelWidth + dotSize * 1.4f)
+            .height(dotSize * 1.65f),
+    ) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val baseR = dotSize.toPx() / 2f
+        val amp = (size.width - dotSize.toPx() * 1.4f) / 2f
+
+        val cosP = kotlin.math.cos(phase.toDouble()).toFloat()
+        val sinP = kotlin.math.sin(phase.toDouble()).toFloat()
+
+        // Cyan orb orbits left <-> right; Pink orb orbits in exact opposite 3D phase
+        val cyanX = cx - amp * cosP
+        val pinkX = cx + amp * cosP
+        val cyanScale = 1f + 0.24f * sinP
+        val pinkScale = 1f - 0.24f * sinP
+
+        val cyanR = baseR * cyanScale
+        val pinkR = baseR * pinkScale
+        val cyanColor = Color(0xFF25F4EE)
+        val pinkColor = Color(0xFFFE2C55)
+
+        // Draw back orb first, then front orb for authentic 3D depth crossing
+        if (sinP >= 0f) {
+            drawCircle(color = pinkColor.copy(alpha = 0.26f), radius = pinkR * 1.55f, center = Offset(pinkX, cy))
+            drawCircle(color = pinkColor, radius = pinkR, center = Offset(pinkX, cy))
+            drawCircle(color = cyanColor.copy(alpha = 0.30f), radius = cyanR * 1.55f, center = Offset(cyanX, cy))
+            drawCircle(color = cyanColor, radius = cyanR, center = Offset(cyanX, cy))
+        } else {
+            drawCircle(color = cyanColor.copy(alpha = 0.26f), radius = cyanR * 1.55f, center = Offset(cyanX, cy))
+            drawCircle(color = cyanColor, radius = cyanR, center = Offset(cyanX, cy))
+            drawCircle(color = pinkColor.copy(alpha = 0.30f), radius = pinkR * 1.55f, center = Offset(pinkX, cy))
+            drawCircle(color = pinkColor, radius = pinkR, center = Offset(pinkX, cy))
+        }
+
+        // Luminous fusion flare when the two orbs intersect at center
+        val overlap = (1f - kotlin.math.abs(cosP) / 0.38f).coerceIn(0f, 1f)
+        if (overlap > 0f) {
+            drawCircle(
+                color = Color.White.copy(alpha = overlap * 0.92f),
+                radius = baseR * (0.55f + 0.35f * overlap),
+                center = Offset(cx, cy),
             )
         }
     }

@@ -12,6 +12,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,6 +25,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,14 +43,21 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,8 +72,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,7 +94,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.util.BanglaTokNotificationHelper
+import com.example.util.NetworkConnectivityObserver
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -92,6 +115,7 @@ import com.example.data.model.StoryItem
 import com.example.data.model.UiState
 import com.example.data.signOutLumora
 import com.example.ui.components.BanglaTokBannerLogo
+import com.example.ui.components.BanglaTokInlineLoader
 import com.example.ui.components.IncomingCallBanner
 import com.example.ui.components.LumoraBottomNavBar
 import com.example.ui.components.LumoraDualToneIcon
@@ -187,6 +211,24 @@ private fun BanglaTokRootApp(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
+
+    // Strict Online-Only Policy: block the entire app whenever internet connectivity is unavailable
+    val observedOnline by remember(context) { NetworkConnectivityObserver.observeOnlineState(context) }
+        .collectAsStateWithLifecycle(initialValue = NetworkConnectivityObserver.isCurrentlyOnline(context))
+    var manualOnlineOverride by remember { mutableStateOf<Boolean?>(null) }
+    val isOnline = manualOnlineOverride ?: observedOnline
+    LaunchedEffect(observedOnline) {
+        manualOnlineOverride = null
+    }
+
+    if (!isOnline) {
+        BanglaTokOfflineScreen(
+            onRetry = {
+                manualOnlineOverride = NetworkConnectivityObserver.isCurrentlyOnline(context)
+            },
+        )
+        return
+    }
 
     val authUser by remember { Firebase.auth.authStateFlow() }
         .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
@@ -343,7 +385,140 @@ private fun BanglaTokRootApp(
 }
 
 @Composable
+private fun BanglaTokOfflineScreen(
+    onRetry: () -> Unit,
+) {
+    var checking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val infinite = rememberInfiniteTransition(label = "offline_pulse")
+    val ringScale by infinite.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "offline_ring_scale",
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 32.dp)
+            .testTag("offline_blocker_screen"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier.size(118.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = TikTokHotPink.copy(alpha = 0.12f),
+                    border = BorderStroke(1.2.dp, TikTokHotPink.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .size(110.dp)
+                        .scale(ringScale),
+                ) {}
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.size(78.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.WifiOff,
+                            contentDescription = "No internet connection",
+                            tint = TikTokHotPink,
+                            modifier = Modifier.size(36.dp),
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "No Internet Connection",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "BanglaTok requires an active internet connection. Connect to Wi-Fi or mobile data to watch videos, chat, and receive updates.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = LocalLumoraColors.current.secondaryText,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(Modifier.height(6.dp))
+
+            Button(
+                onClick = {
+                    if (!checking) {
+                        checking = true
+                        scope.launch {
+                            delay(550L)
+                            onRetry()
+                            checking = false
+                        }
+                    }
+                },
+                shape = RoundedCornerShape(999.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TikTokHotPink,
+                    contentColor = Color.White,
+                ),
+                modifier = Modifier
+                    .height(50.dp)
+                    .fillMaxWidth(0.72f)
+                    .testTag("offline_retry_button"),
+            ) {
+                if (checking) {
+                    BanglaTokInlineLoader(dotSize = 7.dp, travelWidth = 24.dp)
+                } else {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(8.dp))
+                    Text("Try Again", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            LumoraLogoMark(size = 26.dp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "BanglaTok · Online Only",
+                style = MaterialTheme.typography.labelSmall,
+                color = LocalLumoraColors.current.secondaryText,
+            )
+        }
+    }
+}
+
+@Composable
 private fun BanglaTokSplashLoading() {
+    val infinite = rememberInfiniteTransition(label = "bt_splash_anim")
+    val orbit by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart),
+        label = "splash_orbit",
+    )
+    val breath by infinite.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.05f,
+        animationSpec = infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "splash_breath",
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -351,9 +526,46 @@ private fun BanglaTokSplashLoading() {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LumoraPrimaryBrandLogo(size = 180.dp)
+            Box(
+                modifier = Modifier.size(214.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val strokeW = 3.2.dp.toPx()
+                    val inset = strokeW * 2f
+                    val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            listOf(Color.Transparent, AuroraCyan, Color.White.copy(alpha = 0.85f), Color.Transparent),
+                        ),
+                        startAngle = orbit,
+                        sweepAngle = 120f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                    drawArc(
+                        brush = Brush.sweepGradient(
+                            listOf(Color.Transparent, TikTokHotPink, Color(0xFFFF7597), Color.Transparent),
+                        ),
+                        startAngle = orbit + 180f,
+                        sweepAngle = 120f,
+                        useCenter = false,
+                        topLeft = Offset(inset, inset),
+                        size = arcSize,
+                        style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                    )
+                }
+                LumoraPrimaryBrandLogo(
+                    size = 176.dp,
+                    modifier = Modifier.scale(breath),
+                )
+            }
             Spacer(Modifier.height(14.dp))
             BanglaTokBannerLogo(height = 46.dp)
+            Spacer(Modifier.height(22.dp))
+            BanglaTokInlineLoader(dotSize = 10.dp, travelWidth = 38.dp)
         }
         Column(
             modifier = Modifier

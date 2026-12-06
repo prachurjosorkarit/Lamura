@@ -89,6 +89,7 @@ import com.example.data.model.AccountType
 import com.example.data.onGoogleSignInClicked
 import com.example.ui.components.BanglaTokBannerLogo
 import com.example.ui.components.LiquidGlassSurface
+import com.example.ui.components.BanglaTokInlineLoader
 import com.example.ui.components.LumoraAuroraLoader
 import com.example.ui.components.LumoraLogoMark
 import com.example.ui.components.LumoraPrimaryBrandLogo
@@ -211,12 +212,8 @@ fun LumoraAuthScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         LumoraPrimaryBrandLogo(size = 188.dp)
-                        Spacer(Modifier.height(14.dp))
-                        CircularProgressIndicator(
-                            color = AuroraCyan,
-                            strokeWidth = 2.5.dp,
-                            modifier = Modifier.size(28.dp),
-                        )
+                        Spacer(Modifier.height(16.dp))
+                        BanglaTokInlineLoader(dotSize = 9.dp, travelWidth = 34.dp)
                     }
                 }
             } else {
@@ -394,11 +391,7 @@ fun LumoraAuthScreen(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (isLoading) {
-                                        CircularProgressIndicator(
-                                            color = Color.White,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(20.dp),
-                                        )
+                                        BanglaTokInlineLoader(dotSize = 7.dp, travelWidth = 24.dp)
                                         Spacer(Modifier.width(10.dp))
                                         Text(
                                             text = "Connecting...",
@@ -733,7 +726,7 @@ fun LumoraOnboardingScreen(
             contentAlignment = Alignment.Center,
         ) {
             if (isSaving) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                BanglaTokInlineLoader(dotSize = 9.dp)
             } else {
                 Text(
                     text = "Launch BanglaTok",
