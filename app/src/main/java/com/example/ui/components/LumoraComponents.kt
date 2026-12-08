@@ -135,9 +135,10 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /**
- * Pure transparent frameless BanglaTok monochrome "B" play crest drawn directly on Compose Canvas.
- * Zero background box, zero square frame — adapts ink color automatically to Light (#0B0B0D)
- * and Dark (#FFFFFF) surfaces, with optional smooth breathing, neon purple/blue bloom, and shimmer.
+ * Signature Frameless BanglaTok Sculpted Kinetic "B" Play Crest.
+ * Zero background box or square frame — adapts crisp ink automatically to Light (#0B0C14)
+ * and Dark (#FFFFFF) surfaces, with subtle chromatic Cyan/Purple optical depth on dark/glowing
+ * surfaces, continuous diagonal diamond shimmer when animated, and a pulsing signal spark.
  */
 @Composable
 fun BanglaTokFramelessLogo(
@@ -149,38 +150,48 @@ fun BanglaTokFramelessLogo(
     tintOverride: Color? = null,
 ) {
     val isDark = onDarkSurface || LocalLumoraColors.current.isDark
-    val inkColor = tintOverride ?: if (isDark) Color.White else Color(0xFF0B0B0D)
+    val inkColor = tintOverride ?: if (isDark) Color.White else Color(0xFF0B0C14)
 
     val motion = if (animated || glowing) rememberInfiniteTransition(label = "bt_crest_anim") else null
     val breathScale = motion?.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.045f,
+        initialValue = 0.965f,
+        targetValue = 1.04f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1750, easing = FastOutSlowInEasing),
+            animation = tween(1850, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "bt_crest_breath",
     )?.value ?: 1f
 
     val glowPulse = motion?.animateFloat(
-        initialValue = 0.52f,
+        initialValue = 0.56f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
             animation = tween(2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
         label = "bt_crest_glow",
-    )?.value ?: 0.75f
+    )?.value ?: 0.78f
 
     val shimmerShift = motion?.animateFloat(
-        initialValue = -0.5f,
-        targetValue = 1.6f,
+        initialValue = -0.45f,
+        targetValue = 1.55f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = FastOutSlowInEasing),
+            animation = tween(2500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "bt_crest_shimmer",
     )?.value ?: -1f
+
+    val sparkPulse = motion?.animateFloat(
+        initialValue = 0.86f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "bt_crest_spark",
+    )?.value ?: 1f
 
     Canvas(
         modifier = modifier
@@ -202,58 +213,75 @@ fun BanglaTokFramelessLogo(
         fun x(v: Float) = ox + v * s
         fun y(v: Float) = oy + v * s
 
-        // Optional atmospheric Neon Purple + Electric Blue aura (strictly frameless radial light, no box)
+        // Frameless radial atmospheric Neon Purple + Electric Blue bloom (zero box)
         if (glowing) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFA855F7).copy(alpha = 0.44f * glowPulse),
+                        Color(0xFFA855F7).copy(alpha = 0.42f * glowPulse),
                         Color(0xFF3987FF).copy(alpha = 0.22f * glowPulse),
                         Color.Transparent,
                     ),
                     center = Offset(x(46f), y(44f)),
-                    radius = 64f * s,
+                    radius = 66f * s,
                 ),
-                radius = 64f * s,
+                radius = 66f * s,
                 center = Offset(x(46f), y(44f)),
             )
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFF3987FF).copy(alpha = 0.34f * glowPulse),
+                        Color(0xFF25F4EE).copy(alpha = 0.24f * glowPulse),
+                        Color(0xFF3987FF).copy(alpha = 0.28f * glowPulse),
                         Color.Transparent,
                     ),
-                    center = Offset(x(62f), y(64f)),
-                    radius = 50f * s,
+                    center = Offset(x(64f), y(64f)),
+                    radius = 52f * s,
                 ),
-                radius = 50f * s,
-                center = Offset(x(62f), y(64f)),
+                radius = 52f * s,
+                center = Offset(x(64f), y(64f)),
             )
         }
 
         val ribbonStroke = Stroke(
-            width = 11.4f * s,
+            width = 11.2f * s,
             cap = StrokeCap.Round,
             join = StrokeJoin.Round,
         )
 
-        // Sculpted kinetic "B" outer silhouette matching the official BanglaTok crest
-        val bOutline = Path().apply {
-            moveTo(x(27f), y(16f))
-            lineTo(x(27f), y(84f))
-            lineTo(x(54f), y(84f))
-            cubicTo(x(74f), y(84f), x(82f), y(73f), x(82f), y(62f))
-            cubicTo(x(82f), y(53f), x(75f), y(47f), x(65f), y(46.5f))
-            cubicTo(x(73.5f), y(44.5f), x(78.5f), y(38f), x(78.5f), y(30.5f))
-            cubicTo(x(78.5f), y(21f), x(70f), y(16f), x(53f), y(16f))
+        fun buildBOutline(dx: Float = 0f, dy: Float = 0f): Path = Path().apply {
+            moveTo(x(26.5f + dx), y(15.5f + dy))
+            lineTo(x(26.5f + dx), y(84.5f + dy))
+            lineTo(x(54.5f + dx), y(84.5f + dy))
+            cubicTo(x(75f + dx), y(84.5f + dy), x(83f + dx), y(73.5f + dy), x(83f + dx), y(62f + dy))
+            cubicTo(x(83f + dx), y(53f + dy), x(75.5f + dx), y(47f + dy), x(65f + dx), y(46.2f + dy))
+            cubicTo(x(74f + dx), y(44.2f + dy), x(79f + dx), y(37.8f + dy), x(79f + dx), y(30.2f + dy))
+            cubicTo(x(79f + dx), y(20.5f + dy), x(70.5f + dx), y(15.5f + dy), x(53.5f + dx), y(15.5f + dy))
             close()
+        }
+
+        val bOutline = buildBOutline()
+
+        // Signature subtle chromatic parallax edge (electric cyan left-up / neon purple right-down)
+        if (tintOverride == null && (isDark || glowing)) {
+            val offsetAmt = if (glowing) 2.2f else 1.4f
+            drawPath(
+                path = buildBOutline(dx = -offsetAmt, dy = -offsetAmt * 0.6f),
+                color = Color(0xFF25F4EE).copy(alpha = if (glowing) 0.42f * glowPulse else 0.24f),
+                style = ribbonStroke,
+            )
+            drawPath(
+                path = buildBOutline(dx = offsetAmt, dy = offsetAmt * 0.7f),
+                color = Color(0xFFA855F7).copy(alpha = if (glowing) 0.46f * glowPulse else 0.26f),
+                style = ribbonStroke,
+            )
         }
 
         // Dynamic sweeping specular shimmer brush when animated
         val crestBrush = if (animated && tintOverride == null) {
-            val sheenPeak = if (isDark) Color(0xFFD8E4FF) else Color(0xFF3A3F54)
-            val startX = x(shimmerShift * 100f - 32f)
-            val endX = x(shimmerShift * 100f + 32f)
+            val sheenPeak = if (isDark) Color(0xFFDCEBFF) else Color(0xFF3987FF)
+            val startX = x(shimmerShift * 100f - 30f)
+            val endX = x(shimmerShift * 100f + 30f)
             Brush.linearGradient(
                 colors = listOf(inkColor, sheenPeak, inkColor),
                 start = Offset(startX, y(10f)),
@@ -263,43 +291,69 @@ fun BanglaTokFramelessLogo(
             Brush.linearGradient(listOf(inkColor, inkColor))
         }
 
-        // Draw crisp outer B ribbon
+        // Crisp sculpted primary B ribbon
         drawPath(path = bOutline, brush = crestBrush, style = ribbonStroke)
 
-        // Center divider notch giving the B its bold modern ribbon waist
+        // Precision tapered center divider waist
         val waistPath = Path().apply {
-            moveTo(x(27f), y(47f))
-            lineTo(x(57f), y(47f))
+            moveTo(x(26.5f), y(46.8f))
+            lineTo(x(57.5f), y(46.8f))
         }
         drawPath(
             path = waistPath,
             brush = crestBrush,
-            style = Stroke(width = 7.4f * s, cap = StrokeCap.Round),
+            style = Stroke(width = 7.2f * s, cap = StrokeCap.Round),
         )
 
-        // Signature inner rounded Play Triangle nestled in the lower-right counter
+        // Signature inner rounded Play Triangle nestled cleanly in the lower counter
         val playTriangle = Path().apply {
-            moveTo(x(42.5f), y(56.5f))
-            lineTo(x(62.5f), y(65.5f))
-            lineTo(x(42.5f), y(74.5f))
+            moveTo(x(42.5f), y(56.2f))
+            lineTo(x(63.2f), y(65.5f))
+            lineTo(x(42.5f), y(74.8f))
             close()
         }
-        drawPath(path = playTriangle, brush = crestBrush)
+        val playBrush = if (tintOverride == null) {
+            Brush.linearGradient(
+                colors = if (isDark) {
+                    listOf(Color.White, Color(0xFFD6E6FF))
+                } else {
+                    listOf(Color(0xFF0B0C14), Color(0xFF282C44))
+                },
+            )
+        } else {
+            crestBrush
+        }
+        drawPath(path = playTriangle, brush = playBrush)
         drawPath(
             path = playTriangle,
-            brush = crestBrush,
+            brush = playBrush,
             style = Stroke(width = 3.2f * s, join = StrokeJoin.Round, cap = StrokeCap.Round),
         )
 
-        // Upper-chamber kinetic signal spark dot
+        // Upper-chamber kinetic brand jewel spark dot
+        val sparkCenter = Offset(x(47.2f), y(31.2f))
+        if (tintOverride == null) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFA855F7).copy(alpha = 0.45f * glowPulse),
+                        Color.Transparent,
+                    ),
+                    center = sparkCenter,
+                    radius = 10f * s * sparkPulse,
+                ),
+                radius = 10f * s * sparkPulse,
+                center = sparkCenter,
+            )
+        }
         drawCircle(
-            brush = if (glowing) {
-                Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF3987FF)))
+            brush = if (tintOverride == null) {
+                Brush.linearGradient(listOf(Color(0xFF25F4EE), Color(0xFF3987FF), Color(0xFFA855F7)))
             } else {
                 crestBrush
             },
-            radius = 4.6f * s,
-            center = Offset(x(47f), y(31.5f)),
+            radius = 4.9f * s * (if (animated) (0.94f + 0.08f * sparkPulse) else 1f),
+            center = sparkCenter,
         )
     }
 }
@@ -345,7 +399,8 @@ fun LumoraPrimaryBrandLogo(
 }
 
 /**
- * Crisp Sora-styled typographic BanglaTok wordmark matching the minimalist monochrome B crest.
+ * Precision Sora-styled typographic BanglaTok wordmark with signature Electric Blue -> Neon Purple
+ * accent on "Tok" and a subtly pulsing radiant spark dot.
  */
 @Composable
 fun BanglaTokBannerLogo(
@@ -355,7 +410,25 @@ fun BanglaTokBannerLogo(
 ) {
     val isDark = onDarkSurface || LocalLumoraColors.current.isDark
     val fontSize = (height.value * 0.72f).coerceIn(18f, 36f).sp
-    val primaryColor = if (isDark) Color.White else Color(0xFF0B0B0D)
+    val primaryColor = if (isDark) Color.White else Color(0xFF0B0C14)
+    val tokBrush = Brush.linearGradient(
+        colors = if (isDark) {
+            listOf(Color(0xFF93C5FD), Color(0xFF3987FF), Color(0xFFA855F7))
+        } else {
+            listOf(Color(0xFF2563EB), Color(0xFF7C3AED))
+        },
+    )
+    val sparkAnim = rememberInfiniteTransition(label = "bt_wordmark_spark")
+    val dotScale by sparkAnim.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "wordmark_dot_scale",
+    )
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
@@ -366,7 +439,7 @@ fun BanglaTokBannerLogo(
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontSize = fontSize,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.8).sp,
+                letterSpacing = (-0.9).sp,
             ),
             color = primaryColor,
         )
@@ -375,18 +448,19 @@ fun BanglaTokBannerLogo(
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontSize = fontSize,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.8).sp,
+                letterSpacing = (-0.9).sp,
+                brush = tokBrush,
             ),
-            color = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF262730),
         )
         Spacer(Modifier.width(3.dp))
         Box(
             modifier = Modifier
                 .offset(y = (-6).dp)
-                .size((height.value * 0.19f).coerceIn(5f, 9f).dp)
+                .scale(dotScale)
+                .size((height.value * 0.20f).coerceIn(5.5f, 9.5f).dp)
                 .clip(CircleShape)
                 .background(
-                    Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF3987FF))),
+                    Brush.linearGradient(listOf(Color(0xFF25F4EE), Color(0xFF3987FF), Color(0xFFA855F7))),
                 ),
         )
     }
@@ -550,20 +624,21 @@ fun StoryRingAvatar(
 }
 
 /**
- * Dual-theme YouTube-style Verified Badge:
- * - Light theme: Jet-black circle with pure-white checkmark.
- * - Dark theme / dark video overlays: Pure-white circle with bold jet-black checkmark.
+ * Animated BanglaTok Official Verified Badge:
+ * 12-petal scalloped rosette with orbiting Cyan -> Electric Blue -> Neon Purple gradient,
+ * diagonal diamond light-sheen sweep, and soft breathing aura.
  */
 @Composable
 fun VerifiedBadge(
     modifier: Modifier = Modifier,
     size: Dp = 17.dp,
     onDarkMedia: Boolean = false,
+    animated: Boolean = true,
 ) {
     LumoraJewelVerifiedBadge(
         modifier = modifier,
         size = size,
-        shimmer = false,
+        shimmer = animated,
         onDarkMedia = onDarkMedia,
     )
 }
@@ -1309,8 +1384,38 @@ fun LumoraBottomNavBar(
         label = "upload_orb_rotation",
     )
 
-    val activeInk = Color(0xFF0E1015)
-    val inactiveInk = Color(0xFF6B7280)
+    val isDarkDock = LocalLumoraColors.current.isDark || currentTab == LumoraTab.HOME
+    val activeInk = if (isDarkDock) Color.White else Color(0xFF0B0C14)
+    val inactiveInk = if (isDarkDock) Color(0xFF9399B2) else Color(0xFF6B7085)
+
+    val dockGradient = if (isDarkDock) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xEB151726),
+                Color(0xF20C0D16),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFAFFFFFF),
+                Color(0xF2F3F5FA),
+            ),
+        )
+    }
+    val dockBorderBrush = if (isDarkDock) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = 0.22f),
+                Color(0xFFA855F7).copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.06f),
+            ),
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(Color.White, Color(0xFFDDE1EC)),
+        )
+    }
 
     Column(
         modifier = modifier
@@ -1319,7 +1424,7 @@ fun LumoraBottomNavBar(
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Finger-tracking floating iOS frosted white glass tooltip pill during long-press drag scrub
+        // Finger-tracking floating frosted glass tooltip pill during long-press drag scrub
         AnimatedVisibility(
             visible = isDraggingPill,
             enter = fadeIn(tween(110)) + androidx.compose.animation.scaleIn(initialScale = 0.82f, animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f)),
@@ -1329,10 +1434,13 @@ fun LumoraBottomNavBar(
                 .coerceIn(-dockWidthPx * 0.34f, dockWidthPx * 0.34f)
             val tooltipOffsetDp = with(density) { normalizedCenter.toDp() }
             Surface(
-                color = Color(0xFAFFFFFF),
+                color = if (isDarkDock) Color(0xF2151726) else Color(0xFAFFFFFF),
                 shape = RoundedCornerShape(999.dp),
                 shadowElevation = 14.dp,
-                border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.08f)),
+                border = BorderStroke(
+                    1.dp,
+                    if (isDarkDock) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.08f),
+                ),
                 modifier = Modifier
                     .padding(bottom = 8.dp)
                     .offset(x = tooltipOffsetDp),
@@ -1346,7 +1454,9 @@ fun LumoraBottomNavBar(
                         modifier = Modifier
                             .size(6.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFFE2C55)),
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF3987FF))),
+                            ),
                     )
                     Text(
                         text = tabs.getOrElse(activeIndex) { currentTab }.label,
@@ -1358,7 +1468,7 @@ fun LumoraBottomNavBar(
             }
         }
 
-        // Pure White Frosted iOS Liquid-Glass Floating Capsule Dock
+        // Theme-Adaptive Frosted Liquid-Glass Floating Capsule Dock
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1366,23 +1476,14 @@ fun LumoraBottomNavBar(
                 .shadow(
                     elevation = 22.dp,
                     shape = RoundedCornerShape(34.dp),
-                    ambientColor = Color.Black.copy(alpha = 0.28f),
-                    spotColor = Color.Black.copy(alpha = 0.30f),
+                    ambientColor = if (isDarkDock) Color(0xFF3987FF).copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.18f),
+                    spotColor = if (isDarkDock) Color(0xFFA855F7).copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.22f),
                 )
                 .clip(RoundedCornerShape(34.dp))
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color(0xFCFFFFFF),
-                            Color(0xF4F5F7FA),
-                        ),
-                    ),
-                )
+                .background(dockGradient)
                 .border(
                     width = 1.dp,
-                    brush = Brush.verticalGradient(
-                        listOf(Color.White, Color(0xFFE2E5EC)),
-                    ),
+                    brush = dockBorderBrush,
                     shape = RoundedCornerShape(34.dp),
                 )
                 .padding(horizontal = 6.dp, vertical = 5.dp)
@@ -1433,39 +1534,53 @@ fun LumoraBottomNavBar(
                     .clip(RoundedCornerShape(26.dp))
                     .background(
                         Brush.verticalGradient(
-                            if (isDraggingPill) {
-                                listOf(
-                                    Color(0xFFFE2C55).copy(alpha = 0.13f),
-                                    Color(0xFF0E1015).copy(alpha = 0.10f),
+                            when {
+                                isDraggingPill && isDarkDock -> listOf(
+                                    Color(0xFFA855F7).copy(alpha = 0.28f),
+                                    Color(0xFF3987FF).copy(alpha = 0.20f),
                                 )
-                            } else {
-                                listOf(
-                                    Color(0xFF0E1015).copy(alpha = 0.055f),
-                                    Color(0xFF0E1015).copy(alpha = 0.095f),
+                                isDraggingPill -> listOf(
+                                    Color(0xFFA855F7).copy(alpha = 0.16f),
+                                    Color(0xFF3987FF).copy(alpha = 0.12f),
+                                )
+                                isDarkDock -> listOf(
+                                    Color.White.copy(alpha = 0.13f),
+                                    Color.White.copy(alpha = 0.06f),
+                                )
+                                else -> listOf(
+                                    Color(0xFF0B0C14).copy(alpha = 0.055f),
+                                    Color(0xFF0B0C14).copy(alpha = 0.095f),
                                 )
                             },
                         ),
                     )
                     .border(
-                        width = if (isDraggingPill) 1.2.dp else 0.8.dp,
+                        width = if (isDraggingPill) 1.15.dp else 0.75.dp,
                         brush = Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = 0.95f),
-                                if (isDraggingPill) Color(0xFFFE2C55).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.06f),
-                            ),
+                            if (isDarkDock) {
+                                listOf(
+                                    Color.White.copy(alpha = 0.30f),
+                                    if (isDraggingPill) Color(0xFFA855F7).copy(alpha = 0.45f) else Color.White.copy(alpha = 0.08f),
+                                )
+                            } else {
+                                listOf(
+                                    Color.White.copy(alpha = 0.95f),
+                                    if (isDraggingPill) Color(0xFF3987FF).copy(alpha = 0.32f) else Color.Black.copy(alpha = 0.06f),
+                                )
+                            },
                         ),
                         shape = RoundedCornerShape(26.dp),
                     ),
             ) {
-                // Glossy Apple liquid-glass top specular crescent inside moving pill
+                // Glossy top specular crescent inside moving pill
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(0.72f)
-                        .height(3.dp)
+                        .fillMaxWidth(0.68f)
+                        .height(2.5.dp)
                         .align(Alignment.TopCenter)
                         .padding(top = 2.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color.White.copy(alpha = 0.80f)),
+                        .background(Color.White.copy(alpha = if (isDarkDock) 0.36f else 0.80f)),
                 )
             }
 
@@ -1514,7 +1629,7 @@ fun LumoraBottomNavBar(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (tab == LumoraTab.CREATE) {
-                            // Floating Obsidian-to-Pink Glowing Circular Plus Orb (Signature BanglaTok Create Button)
+                            // Signature BanglaTok Neon Purple -> Electric Blue Glowing Circular Plus Orb
                             Box(
                                 modifier = Modifier
                                     .offset(y = itemLiftY)
@@ -1522,7 +1637,7 @@ fun LumoraBottomNavBar(
                                     .size(48.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                // Ambient coral-pink glow halo behind orb
+                                // Soft ambient luminous halo
                                 Box(
                                     modifier = Modifier
                                         .size(48.dp)
@@ -1530,37 +1645,36 @@ fun LumoraBottomNavBar(
                                         .background(
                                             Brush.radialGradient(
                                                 colors = listOf(
-                                                    Color(0xFFFE2C55).copy(alpha = if (selected) 0.44f else 0.28f),
-                                                    Color(0xFF0E1015).copy(alpha = 0.08f),
+                                                    Color(0xFFA855F7).copy(alpha = if (selected) 0.48f else 0.32f),
+                                                    Color(0xFF3987FF).copy(alpha = 0.14f),
                                                     Color.Transparent,
                                                 ),
                                             ),
                                         ),
                                 )
-                                // Main glossy obsidian-to-hot-pink circular orb
+                                // Glossy gradient circular orb
                                 Box(
                                     modifier = Modifier
                                         .size(40.dp)
                                         .shadow(
                                             elevation = 10.dp,
                                             shape = CircleShape,
-                                            ambientColor = Color(0xFFFE2C55).copy(alpha = 0.45f),
-                                            spotColor = Color(0xFFFE2C55).copy(alpha = 0.55f),
+                                            ambientColor = Color(0xFF3987FF).copy(alpha = 0.45f),
+                                            spotColor = Color(0xFFA855F7).copy(alpha = 0.55f),
                                         )
                                         .clip(CircleShape)
                                         .background(
                                             Brush.linearGradient(
                                                 colors = listOf(
-                                                    Color(0xFF101116),
-                                                    Color(0xFF3E1023),
-                                                    Color(0xFFFE2C55),
+                                                    Color(0xFFA855F7),
+                                                    Color(0xFF3987FF),
                                                 ),
                                             ),
                                         )
                                         .border(
                                             width = 1.2.dp,
                                             brush = Brush.verticalGradient(
-                                                listOf(Color.White.copy(alpha = 0.65f), Color(0xFFFE2C55).copy(alpha = 0.35f)),
+                                                listOf(Color.White.copy(alpha = 0.72f), Color(0xFF3987FF).copy(alpha = 0.35f)),
                                             ),
                                             shape = CircleShape,
                                         ),
@@ -1622,7 +1736,11 @@ fun LumoraBottomNavBar(
                                                         .offset(x = 6.dp, y = (-4).dp)
                                                         .clip(RoundedCornerShape(999.dp))
                                                         .background(Color(0xFFFE2C55))
-                                                        .border(1.2.dp, Color.White, RoundedCornerShape(999.dp))
+                                                        .border(
+                                                            1.2.dp,
+                                                            if (isDarkDock) Color(0xFF10111A) else Color.White,
+                                                            RoundedCornerShape(999.dp),
+                                                        )
                                                         .padding(horizontal = if (unreadCount > 0) 4.dp else 0.dp),
                                                     contentAlignment = Alignment.Center,
                                                 ) {

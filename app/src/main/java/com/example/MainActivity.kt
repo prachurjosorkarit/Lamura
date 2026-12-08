@@ -494,8 +494,8 @@ private fun BanglaTokOfflineScreen(
                 .padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LumoraLogoMark(size = 32.dp)
-            Spacer(Modifier.height(4.dp))
+            LumoraLogoMark(size = 34.dp, animated = true, glowing = true)
+            Spacer(Modifier.height(6.dp))
             Text(
                 text = "BanglaTok · Online Only",
                 style = MaterialTheme.typography.labelSmall,
@@ -515,55 +515,55 @@ private fun BanglaTokSplashLoading() {
         label = "splash_orbit",
     )
     val breath by infinite.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 0.95f,
+        targetValue = 1.045f,
+        animationSpec = infiniteRepeatable(tween(1250, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "splash_breath",
     )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF080811)),
+            .background(Color(0xFF07070D)),
         contentAlignment = Alignment.Center,
     ) {
-        // Soft ambient Neon Purple + Electric Blue glow
+        // Soft atmospheric Neon Purple + Electric Blue + Cyan ambient lighting
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(Color(0xFFA855F7).copy(alpha = 0.24f), Color.Transparent),
-                    center = Offset(size.width * 0.25f, size.height * 0.28f),
-                    radius = size.width * 0.72f,
+                    center = Offset(size.width * 0.24f, size.height * 0.26f),
+                    radius = size.width * 0.74f,
                 ),
-                radius = size.width * 0.72f,
-                center = Offset(size.width * 0.25f, size.height * 0.28f),
+                radius = size.width * 0.74f,
+                center = Offset(size.width * 0.24f, size.height * 0.26f),
             )
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(Color(0xFF3987FF).copy(alpha = 0.22f), Color.Transparent),
                     center = Offset(size.width * 0.78f, size.height * 0.72f),
-                    radius = size.width * 0.72f,
+                    radius = size.width * 0.74f,
                 ),
-                radius = size.width * 0.72f,
+                radius = size.width * 0.74f,
                 center = Offset(size.width * 0.78f, size.height * 0.72f),
             )
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.size(152.dp),
+                modifier = Modifier.size(156.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeW = 2.8.dp.toPx()
-                    val inset = strokeW * 2.2f
+                    val strokeW = 2.6.dp.toPx()
+                    val inset = strokeW * 2.4f
                     val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                     drawArc(
                         brush = Brush.sweepGradient(
-                            listOf(Color.Transparent, Color(0xFFA855F7), Color.White.copy(alpha = 0.9f), Color.Transparent),
+                            listOf(Color.Transparent, Color(0xFFA855F7), Color.White.copy(alpha = 0.92f), Color.Transparent),
                         ),
                         startAngle = orbit,
-                        sweepAngle = 128f,
+                        sweepAngle = 126f,
                         useCenter = false,
                         topLeft = Offset(inset, inset),
                         size = arcSize,
@@ -571,10 +571,10 @@ private fun BanglaTokSplashLoading() {
                     )
                     drawArc(
                         brush = Brush.sweepGradient(
-                            listOf(Color.Transparent, Color(0xFF3987FF), Color(0xFF93C5FD), Color.Transparent),
+                            listOf(Color.Transparent, Color(0xFF3987FF), Color(0xFF25F4EE), Color.Transparent),
                         ),
                         startAngle = orbit + 180f,
-                        sweepAngle = 128f,
+                        sweepAngle = 126f,
                         useCenter = false,
                         topLeft = Offset(inset, inset),
                         size = arcSize,
@@ -590,33 +590,48 @@ private fun BanglaTokSplashLoading() {
                 )
             }
             Spacer(Modifier.height(14.dp))
-            BanglaTokBannerLogo(height = 40.dp, onDarkSurface = true)
-            Spacer(Modifier.height(20.dp))
+            BanglaTokBannerLogo(height = 42.dp, onDarkSurface = true)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "তোমার ভিডিও, তোমার গল্প।",
+                fontFamily = com.example.ui.theme.NotoSansBengaliFontFamily,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFB4BCD6),
+            )
+            Spacer(Modifier.height(22.dp))
             BanglaTokInlineLoader(dotSize = 9.dp, travelWidth = 36.dp)
         }
 
-        Column(
+        Surface(
+            color = Color(0x66151726),
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.12f)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(bottom = 30.dp),
         ) {
-            Text(
-                text = "BanglaTok",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
-                letterSpacing = 1.8.sp,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = "By Prachurjo",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFA855F7).copy(alpha = 0.92f),
-                letterSpacing = 1.4.sp,
-            )
+            Column(
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = "BanglaTok",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White,
+                    letterSpacing = 1.6.sp,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "By Prachurjo",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFC084FC),
+                    letterSpacing = 1.3.sp,
+                )
+            }
         }
     }
 }

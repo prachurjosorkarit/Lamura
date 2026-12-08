@@ -391,45 +391,56 @@ fun BanglaTokHomeScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.56f),
+                            Color.Black.copy(alpha = 0.22f),
+                            Color.Transparent,
+                        ),
+                    ),
+                )
                 .statusBarsPadding()
                 .align(Alignment.TopCenter),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // LIVE button
+                // Sleek Frosted Glass LIVE pill
                 Surface(
-                    color = TikTokPink.copy(alpha = 0.88f),
-                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Black.copy(alpha = 0.36f),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier
+                        .border(0.9.dp, TikTokPink.copy(alpha = 0.72f), RoundedCornerShape(999.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .testTag("home_live_button")
                         .clickable(onClick = onOpenLive),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.LiveTv,
-                            contentDescription = "Go Live",
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp),
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(TikTokPink),
                         )
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text(
                             text = "LIVE",
                             color = Color.White,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.6.sp,
+                            letterSpacing = 0.7.sp,
                         )
                     }
                 }
 
-                // Center TikTok Feed Tabs: Following | Friends | For You
+                // Center Feed Tabs: Following | Friends | For You
                 Row(
                     modifier = Modifier.weight(1f),
                     horizontalArrangement = Arrangement.Center,
@@ -441,44 +452,55 @@ fun BanglaTokHomeScreen(
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .testTag("feed_tab_${tab.name.lowercase()}")
                                 .clickable { viewModel.setFeedFilter(tab) }
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
                             Text(
                                 text = tab.label,
-                                color = if (active) Color.White else Color.White.copy(alpha = 0.62f),
-                                fontSize = if (active) 15.sp else 14.sp,
+                                color = if (active) Color.White else Color.White.copy(alpha = 0.64f),
+                                fontSize = if (active) 15.5.sp else 14.sp,
                                 fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                letterSpacing = (-0.2).sp,
                             )
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(4.dp))
                             Box(
                                 modifier = Modifier
-                                    .width(if (active) 24.dp else 0.dp)
-                                    .height(2.5.dp)
+                                    .width(if (active) 26.dp else 0.dp)
+                                    .height(3.dp)
                                     .clip(RoundedCornerShape(999.dp))
-                                    .background(Color.White),
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFFA855F7), Color(0xFF3987FF), Color(0xFF25F4EE)),
+                                        ),
+                                    ),
                             )
                         }
                     }
                 }
 
-                // Custom SF-Symbol Search Icon -> Discover
-                IconButton(
-                    onClick = { onOpenDiscover("") },
+                // Frosted Glass Search Circle -> Discover
+                Surface(
+                    color = Color.Black.copy(alpha = 0.34f),
+                    shape = CircleShape,
                     modifier = Modifier
-                        .size(40.dp)
-                        .testTag("home_search_button"),
+                        .size(38.dp)
+                        .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                        .clip(CircleShape)
+                        .testTag("home_search_button")
+                        .clickable { onOpenDiscover("") },
                 ) {
-                    LumoraDualToneIcon(
-                        type = LumoraIconType.SEARCH,
-                        contentDescription = "Search BanglaTok",
-                        size = 24.dp,
-                        selected = false,
-                        tint = Color.White,
-                        inactiveTint = Color.White,
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        LumoraDualToneIcon(
+                            type = LumoraIconType.SEARCH,
+                            contentDescription = "Search BanglaTok",
+                            size = 20.dp,
+                            selected = false,
+                            tint = Color.White,
+                            inactiveTint = Color.White,
+                        )
+                    }
                 }
             }
 

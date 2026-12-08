@@ -221,11 +221,14 @@ fun ExploreScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            LumoraLogoMark(size = 32.dp)
+            LumoraLogoMark(size = 34.dp, animated = true, glowing = true)
             Surface(
                 shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (ext.isDark) 0.78f else 0.92f),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (rawQuery.isNotBlank()) Color(0xFF3987FF).copy(alpha = 0.55f) else ext.hairlineBorder,
+                ),
                 modifier = Modifier
                     .weight(1f)
                     .height(44.dp),

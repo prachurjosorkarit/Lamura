@@ -883,114 +883,196 @@ private fun DrawScope.drawMoreIcon(w: Float, h: Float, color: Color) {
 // ==================== 2. JEWEL-CRAFTED LUMORA VERIFIED BADGE & ADMIN CROWN SHIELD ====================
 
 /**
- * Dual-theme YouTube-style Verified Badge that automatically adapts to Light & Dark modes:
- * - Light theme: Obsidian Jet-Black circle (#0B0B0D) with crisp Pure-White checkmark.
- * - Dark theme (or over dark video/media overlays): Pure Pearl-White circle (#FFFFFF) with bold Jet-Black checkmark.
+ * Signature Animated BanglaTok Official Verified Badge:
+ * - Precision 12-petal scalloped rosette seal with rotating Electric Blue (#3987FF) ->
+ *   Sky Cyan (#25F4EE) -> Neon Purple (#A855F7) jewel gradient.
+ * - Soft breathing ambient aura ring + continuous diagonal diamond light-sheen sweep.
+ * - Crisp pure-white high-contrast checkmark that stays razor-sharp from 12dp to 28dp.
  */
 @Composable
 fun LumoraJewelVerifiedBadge(
     modifier: Modifier = Modifier,
     size: Dp = 17.dp,
-    shimmer: Boolean = false,
+    shimmer: Boolean = true,
     onDarkMedia: Boolean = false,
 ) {
-    val useLightOnDarkVariant = onDarkMedia || LocalLumoraColors.current.isDark
-    val sheenPhase = if (shimmer) {
-        val transition = rememberInfiniteTransition(label = "verifiedSheen")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "sheen",
-        ).value
-    } else {
-        0.35f
-    }
+    val isDarkSurface = onDarkMedia || LocalLumoraColors.current.isDark
+    val infinite = if (shimmer) rememberInfiniteTransition(label = "bt_verified_badge_anim") else null
+
+    val sheenPhase = infinite?.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2300, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "verified_sheen_sweep",
+    )?.value ?: 0.35f
+
+    val gradientAngle = infinite?.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(5200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "verified_grad_orbit",
+    )?.value ?: 45f
+
+    val haloPulse = infinite?.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "verified_halo_pulse",
+    )?.value ?: 1f
+
+    val badgeBreath = infinite?.animateFloat(
+        initialValue = 0.97f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "verified_scale_breath",
+    )?.value ?: 1f
 
     Canvas(
         modifier = modifier
             .size(size)
+            .graphicsLayer {
+                if (shimmer) {
+                    scaleX = badgeBreath
+                    scaleY = badgeBreath
+                }
+            }
             .semantics { contentDescription = "Verified BanglaTok Creator" },
     ) {
         val w = this.size.width
         val h = this.size.height
         val cx = w / 2f
         val cy = h / 2f
-        val radius = w * 0.44f
+        val outerR = w * 0.48f
+        val innerR = w * 0.385f
 
-        val circleColor = if (useLightOnDarkVariant) Color(0xFFFDFDFF) else Color(0xFF0B0B0D)
-        val checkColor = if (useLightOnDarkVariant) Color(0xFF09090B) else Color.White
-        val rimColor = if (useLightOnDarkVariant) Color.Black.copy(alpha = 0.22f) else Color(0xFF27272A)
-
-        // Subtle outer contrast halo so badge always stays crisp over complex backgrounds
-        if (useLightOnDarkVariant) {
-            drawCircle(
-                color = Color.White.copy(alpha = 0.22f),
-                radius = radius * 1.12f,
-                center = Offset(cx, cy),
-            )
-        }
-
-        // Main circular badge fill
+        // 1. Soft breathing luminous outer aura
+        val auraAlpha = if (isDarkSurface) 0.36f else 0.24f
         drawCircle(
-            color = circleColor,
-            radius = radius,
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF3987FF).copy(alpha = auraAlpha),
+                    Color(0xFFA855F7).copy(alpha = auraAlpha * 0.55f),
+                    Color.Transparent,
+                ),
+                center = Offset(cx, cy),
+                radius = outerR * 1.24f * haloPulse,
+            ),
+            radius = outerR * 1.24f * haloPulse,
             center = Offset(cx, cy),
         )
 
-        // Subtle upper specular depth sheen
+        // 2. Sculpted 12-petal official scalloped verified rosette silhouette
+        val petals = 12
+        val sealPath = Path().apply {
+            val totalSteps = petals * 2
+            for (i in 0..totalSteps) {
+                val angle = (i * PI / petals).toFloat() - (PI / 2.0).toFloat()
+                val r = if (i % 2 == 0) outerR else innerR
+                val px = cx + r * cos(angle)
+                val py = cy + r * sin(angle)
+                if (i == 0) {
+                    moveTo(px, py)
+                } else {
+                    val prevAngle = ((i - 1) * PI / petals).toFloat() - (PI / 2.0).toFloat()
+                    val midAngle = (prevAngle + angle) / 2f
+                    val ctrlR = (outerR + innerR) * 0.515f
+                    val ctrlX = cx + ctrlR * cos(midAngle)
+                    val ctrlY = cy + ctrlR * sin(midAngle)
+                    quadraticTo(ctrlX, ctrlY, px, py)
+                }
+            }
+            close()
+        }
+
+        // Orbiting jewel gradient endpoints
+        val rad = Math.toRadians(gradientAngle.toDouble())
+        val dx = (cos(rad) * outerR).toFloat()
+        val dy = (sin(rad) * outerR).toFloat()
+        val jewelBrush = Brush.linearGradient(
+            colors = listOf(
+                Color(0xFF25F4EE),
+                Color(0xFF3987FF),
+                Color(0xFFA855F7),
+            ),
+            start = Offset(cx - dx, cy - dy),
+            end = Offset(cx + dx, cy + dy),
+        )
+
+        drawPath(path = sealPath, brush = jewelBrush, style = Fill)
+
+        // Subtle inner glossy dome highlight for 3D jewel depth
         drawCircle(
             brush = Brush.verticalGradient(
-                if (useLightOnDarkVariant) {
-                    listOf(Color.White, Color(0xFFE6E8EE))
-                } else {
-                    listOf(Color.White.copy(alpha = 0.18f), Color.Transparent)
-                },
+                colors = listOf(
+                    Color.White.copy(alpha = 0.36f),
+                    Color.Transparent,
+                ),
+                startY = cy - outerR * 0.85f,
+                endY = cy + outerR * 0.15f,
             ),
-            radius = radius * 0.90f,
-            center = Offset(cx, cy - radius * 0.04f),
+            radius = innerR * 0.88f,
+            center = Offset(cx, cy - outerR * 0.08f),
         )
 
         // Crisp hairline rim
-        drawCircle(
-            color = rimColor,
-            radius = radius,
-            center = Offset(cx, cy),
-            style = Stroke(width = (w * 0.065f).coerceIn(0.9f, 1.8f)),
+        drawPath(
+            path = sealPath,
+            color = Color.White.copy(alpha = if (isDarkSurface) 0.42f else 0.55f),
+            style = Stroke(width = (w * 0.045f).coerceIn(0.65f, 1.3f)),
         )
 
-        // Optional subtle light sheen on showcase profiles
-        if (shimmer) {
-            val glintX = w * (-0.2f + sheenPhase * 1.4f)
+        // 3. Continuous diagonal diamond sheen sweep across the seal
+        if (shimmer && sheenPhase in -0.1f..1.2f) {
+            val glintX = w * sheenPhase
             drawLine(
                 brush = Brush.linearGradient(
-                    listOf(
+                    colors = listOf(
                         Color.Transparent,
-                        if (useLightOnDarkVariant) Color.Black.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.28f),
+                        Color.White.copy(alpha = 0.58f),
                         Color.Transparent,
                     ),
+                    start = Offset(glintX - w * 0.18f, h * 0.16f),
+                    end = Offset(glintX + w * 0.18f, h * 0.84f),
                 ),
-                start = Offset(glintX, h * 0.20f),
-                end = Offset(glintX - w * 0.22f, h * 0.80f),
-                strokeWidth = w * 0.08f,
+                start = Offset(glintX + w * 0.10f, h * 0.18f),
+                end = Offset(glintX - w * 0.14f, h * 0.82f),
+                strokeWidth = (w * 0.14f).coerceAtLeast(1.8f),
                 cap = StrokeCap.Round,
             )
         }
 
-        // Bold crisp geometric YouTube-proportion checkmark
+        // 4. Crisp pure-white high-contrast checkmark
         val check = Path().apply {
-            moveTo(w * 0.29f, h * 0.51f)
-            lineTo(w * 0.44f, h * 0.66f)
-            lineTo(w * 0.72f, h * 0.35f)
+            moveTo(w * 0.30f, h * 0.51f)
+            lineTo(w * 0.44f, h * 0.655f)
+            lineTo(w * 0.71f, h * 0.355f)
         }
         drawPath(
             path = check,
-            color = checkColor,
+            color = Color.Black.copy(alpha = 0.18f),
             style = Stroke(
-                width = (w * 0.14f).coerceAtLeast(1.9f),
+                width = (w * 0.155f).coerceAtLeast(2.0f),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+            ),
+        )
+        drawPath(
+            path = check,
+            color = Color.White,
+            style = Stroke(
+                width = (w * 0.132f).coerceAtLeast(1.85f),
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round,
             ),
@@ -999,13 +1081,24 @@ fun LumoraJewelVerifiedBadge(
 }
 
 /**
- * Gold-prism hexagonal Admin Crown Shield badge.
+ * Animated Molten-Gold Hexagonal Admin Crown Shield badge with subtle gleam sweep.
  */
 @Composable
 fun LumoraAdminCrownShield(
     modifier: Modifier = Modifier,
     size: Dp = 18.dp,
 ) {
+    val infinite = rememberInfiniteTransition(label = "bt_admin_shield_anim")
+    val gleam by infinite.animateFloat(
+        initialValue = -0.4f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "admin_gleam",
+    )
+
     Canvas(
         modifier = modifier
             .size(size)
@@ -1022,16 +1115,37 @@ fun LumoraAdminCrownShield(
             lineTo(w * 0.10f, h * 0.22f)
             close()
         }
-        drawPath(
-            path = shield,
-            brush = Brush.linearGradient(
-                listOf(Color(0xFFFFE57F), Color(0xFFFFB300), Color(0xFFD97706)),
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFCA28).copy(alpha = 0.28f), Color.Transparent),
+                center = Offset(w * 0.5f, h * 0.5f),
+                radius = w * 0.58f,
             ),
+            radius = w * 0.58f,
+            center = Offset(w * 0.5f, h * 0.5f),
         )
         drawPath(
             path = shield,
-            color = Color.White.copy(alpha = 0.5f),
-            style = Stroke(width = (w * 0.06f).coerceAtLeast(1f)),
+            brush = Brush.linearGradient(
+                listOf(Color(0xFFFFF1A8), Color(0xFFFFB300), Color(0xFFD97706)),
+            ),
+        )
+        if (gleam in 0f..1.1f) {
+            val gx = w * gleam
+            drawLine(
+                brush = Brush.linearGradient(
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.65f), Color.Transparent),
+                ),
+                start = Offset(gx + w * 0.08f, h * 0.16f),
+                end = Offset(gx - w * 0.12f, h * 0.82f),
+                strokeWidth = (w * 0.12f).coerceAtLeast(1.5f),
+                cap = StrokeCap.Round,
+            )
+        }
+        drawPath(
+            path = shield,
+            color = Color.White.copy(alpha = 0.62f),
+            style = Stroke(width = (w * 0.055f).coerceAtLeast(0.9f)),
         )
         val crown = Path().apply {
             moveTo(w * 0.26f, h * 0.66f)
