@@ -1032,6 +1032,11 @@ class LumoraCommunityRepository(
             "Comedy", "Music", "Dance", "Vlog", "Tech", "Gaming", "Food", "Sports", "Education", "Travel",
         ),
         defaultVideoQuality: String = "Auto",
+        latestVersionCode: Int = 0,
+        latestVersionName: String = "",
+        updateNotes: String = "",
+        updateDownloadUrl: String = "",
+        forceUpdate: Boolean = false,
     ): Result<Unit> {
         val safeLevel = if (broadcastBannerLevel in listOf("INFO", "PROMO", "ALERT")) broadcastBannerLevel else "INFO"
         val cleanCategories = managedCategories.map { it.trim().take(32) }.filter { it.isNotBlank() }.distinct().take(24)
@@ -1049,6 +1054,11 @@ class LumoraCommunityRepository(
                     "postingEnabled" to postingEnabled,
                     "signupsEnabled" to signupsEnabled,
                     "maintenanceMessage" to maintenanceMessage.trim().take(240),
+                    "latestVersionCode" to latestVersionCode.coerceIn(0, 100000),
+                    "latestVersionName" to latestVersionName.trim().take(32),
+                    "updateNotes" to updateNotes.trim().take(500),
+                    "updateDownloadUrl" to updateDownloadUrl.trim().take(320),
+                    "forceUpdate" to forceUpdate,
                     "updatedAt" to FieldValue.serverTimestamp(),
                 ),
             ).await()

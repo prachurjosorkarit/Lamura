@@ -580,7 +580,7 @@ class LumoraViewModel(
             )
             _isBusy.value = false
             res.onSuccess {
-                showToast(if (postType == "REEL") "Reel published to Lumora" else "Post shared to Lumora")
+                showToast(if (postType == "REEL") "Reel published to BanglaTok" else "Post shared to BanglaTok")
                 onPublished()
             }.onFailure {
                 showToast(it.localizedMessage ?: "Failed to publish")
@@ -778,7 +778,7 @@ class LumoraViewModel(
         onStarted: () -> Unit = {},
     ) {
         if (!platformConfig.value.postingEnabled && !isAdminUser) {
-            showToast("Posting is currently paused by Lumora Admin")
+            showToast("Posting is currently paused by BanglaTok Admin")
             return
         }
         onStarted()
@@ -1434,7 +1434,7 @@ class LumoraViewModel(
     fun submitReport(targetType: String, targetId: String, reason: String) {
         viewModelScope.launch {
             communityRepo.submitReport(targetType, targetId, reason)
-                .onSuccess { showToast("Report submitted for Lumora review") }
+                .onSuccess { showToast("Report submitted for BanglaTok review") }
                 .onFailure { showToast(it.localizedMessage ?: "Report failed") }
         }
     }
@@ -1604,7 +1604,7 @@ class LumoraViewModel(
                 targetUid,
                 mapOf(
                     "suspended" to suspended,
-                    "suspendedReason" to if (suspended) reason.trim().ifBlank { "Suspended by Lumora Admin" }.take(200) else "",
+                    "suspendedReason" to if (suspended) reason.trim().ifBlank { "Suspended by BanglaTok Admin" }.take(200) else "",
                 ),
             ).onSuccess { showToast(if (suspended) "User suspended" else "User reinstated") }
                 .onFailure { showToast(it.localizedMessage ?: "Suspension update failed") }
@@ -1617,7 +1617,7 @@ class LumoraViewModel(
             repo.adminBoostProfile(
                 targetUid,
                 mapOf(
-                    "displayName" to displayName.trim().ifBlank { "Lumora User" }.take(64),
+                    "displayName" to displayName.trim().ifBlank { "BanglaTok User" }.take(64),
                     "bio" to bio.trim().take(220),
                     "accountType" to safeType,
                 ),
@@ -1667,6 +1667,11 @@ class LumoraViewModel(
         bannerActionTag: String = platformConfig.value.bannerActionTag,
         managedCategories: List<String> = platformConfig.value.managedCategories,
         defaultVideoQuality: String = platformConfig.value.defaultVideoQuality,
+        latestVersionCode: Int = platformConfig.value.latestVersionCode,
+        latestVersionName: String = platformConfig.value.latestVersionName,
+        updateNotes: String = platformConfig.value.updateNotes,
+        updateDownloadUrl: String = platformConfig.value.updateDownloadUrl,
+        forceUpdate: Boolean = platformConfig.value.forceUpdate,
     ) {
         viewModelScope.launch {
             communityRepo.updatePlatformConfig(
@@ -1680,9 +1685,41 @@ class LumoraViewModel(
                 bannerActionTag = bannerActionTag,
                 managedCategories = managedCategories,
                 defaultVideoQuality = defaultVideoQuality,
+                latestVersionCode = latestVersionCode,
+                latestVersionName = latestVersionName,
+                updateNotes = updateNotes,
+                updateDownloadUrl = updateDownloadUrl,
+                forceUpdate = forceUpdate,
             ).onSuccess { showToast("BanglaTok platform config saved") }
                 .onFailure { showToast(it.localizedMessage ?: "Could not save platform config") }
         }
+    }
+
+    fun publishAppReleaseUpdate(
+        latestVersionCode: Int,
+        latestVersionName: String,
+        updateNotes: String,
+        updateDownloadUrl: String,
+        forceUpdate: Boolean,
+    ) {
+        val cfg = platformConfig.value
+        updatePlatformConfig(
+            broadcastBannerEnabled = cfg.broadcastBannerEnabled,
+            broadcastBannerText = cfg.broadcastBannerText,
+            broadcastBannerLevel = cfg.broadcastBannerLevel,
+            postingEnabled = cfg.postingEnabled,
+            signupsEnabled = cfg.signupsEnabled,
+            maintenanceMessage = cfg.maintenanceMessage,
+            bannerImageUrl = cfg.bannerImageUrl,
+            bannerActionTag = cfg.bannerActionTag,
+            managedCategories = cfg.managedCategories,
+            defaultVideoQuality = cfg.defaultVideoQuality,
+            latestVersionCode = latestVersionCode,
+            latestVersionName = latestVersionName,
+            updateNotes = updateNotes,
+            updateDownloadUrl = updateDownloadUrl,
+            forceUpdate = forceUpdate,
+        )
     }
 
     fun adminUpdateCategories(categories: List<String>) {

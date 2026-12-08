@@ -137,6 +137,7 @@ import com.example.data.model.Post
 import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
 import com.example.data.model.VideoQualityOption
+import com.example.ui.components.BanglaTokPullToRefresh
 import com.example.ui.components.LumoraAuroraLoader
 import com.example.ui.components.LumoraDualToneIcon
 import com.example.ui.components.LumoraIconType
@@ -232,6 +233,7 @@ fun BanglaTokHomeScreen(
     }
 
     var isMuted by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
     var commentPost by remember { mutableStateOf<Post?>(null) }
     var shareSheetPost by remember { mutableStateOf<Post?>(null) }
     var qualitySheetOpen by remember { mutableStateOf(false) }
@@ -243,10 +245,24 @@ fun BanglaTokHomeScreen(
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        when {
-            feedState is UiState.Loading && rawLivePosts.isEmpty() && displayedVideos.isEmpty() -> {
-                BanglaTokFeedSkeleton()
-            }
+        BanglaTokPullToRefresh(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                scope.launch {
+                    isRefreshing = true
+                    delay(650L)
+                    isRefreshing = false
+                    viewModel.showToast("For You feed refreshed")
+                }
+            },
+            indicatorTopPadding = 86.dp,
+            onDarkSurface = true,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            when {
+                feedState is UiState.Loading && rawLivePosts.isEmpty() && displayedVideos.isEmpty() -> {
+                    BanglaTokFeedSkeleton()
+                }
             displayedVideos.isEmpty() -> {
                 BanglaTokEmptyTabState(
                     filter = feedFilter,
@@ -369,8 +385,9 @@ fun BanglaTokHomeScreen(
                 }
             }
         }
+        }
 
-        // Top Translucent TikTok Header + Live Upload Banner + Admin Broadcast Banner
+        // Top Translucent Header + Live Upload Banner + Admin Broadcast Banner
         Column(
             modifier = Modifier
                 .fillMaxWidth()

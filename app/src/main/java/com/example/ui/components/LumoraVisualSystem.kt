@@ -1009,7 +1009,7 @@ fun LumoraAdminCrownShield(
     Canvas(
         modifier = modifier
             .size(size)
-            .semantics { contentDescription = "Lumora Admin" },
+            .semantics { contentDescription = "BanglaTok Admin" },
     ) {
         val w = this.size.width
         val h = this.size.height

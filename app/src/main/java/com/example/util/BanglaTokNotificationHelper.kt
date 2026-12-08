@@ -27,6 +27,41 @@ object BanglaTokNotificationHelper {
     const val CHANNEL_MESSAGES = "banglatok_messages"
     const val CHANNEL_ACTIVITY = "banglatok_activity"
     const val CHANNEL_CALLS = "banglatok_calls_live"
+    private const val PREFS_NAME = "banglatok_notif_seen_v23"
+    private const val KEY_SEEN_IDS = "seen_ids"
+    private const val KEY_LAST_SYNC_MS = "last_sync_ms"
+
+    fun hasBeenNotified(context: Context, key: String): Boolean {
+        if (key.isBlank()) return false
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val set = prefs.getStringSet(KEY_SEEN_IDS, emptySet()) ?: emptySet()
+        return key in set
+    }
+
+    fun markNotified(context: Context, key: String) {
+        if (key.isBlank()) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val current = (prefs.getStringSet(KEY_SEEN_IDS, emptySet()) ?: emptySet()).toMutableSet()
+        if (current.size > 180) {
+            val trimmed = current.toList().takeLast(120).toMutableSet()
+            trimmed.add(key)
+            prefs.edit().putStringSet(KEY_SEEN_IDS, trimmed).apply()
+        } else if (current.add(key)) {
+            prefs.edit().putStringSet(KEY_SEEN_IDS, current).apply()
+        }
+    }
+
+    fun markLastBackgroundSync(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putLong(KEY_LAST_SYNC_MS, System.currentTimeMillis())
+            .apply()
+    }
+
+    fun getLastBackgroundSyncMs(context: Context): Long {
+        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getLong(KEY_LAST_SYNC_MS, 0L)
+    }
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -134,7 +169,8 @@ object BanglaTokNotificationHelper {
         )
 
         val builder = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_banglatok)
+            .setColor(0xFF0B0B0D.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -145,6 +181,7 @@ object BanglaTokNotificationHelper {
 
         runCatching {
             NotificationManagerCompat.from(context).notify(reqCode, builder.build())
+            if (notif.id.isNotBlank()) markNotified(context, "notif_${notif.id}")
         }.onFailure { err ->
             Log.w("BanglaTokNotif", "Unable to dispatch phone notification: ${err.message}")
         }
@@ -178,7 +215,8 @@ object BanglaTokNotificationHelper {
         val cleanPreview = preview.ifBlank { "Sent you a new message" }
 
         val builder = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_banglatok)
+            .setColor(0xFF0B0B0D.toInt())
             .setContentTitle(cleanSender)
             .setContentText(cleanPreview)
             .setStyle(NotificationCompat.BigTextStyle().bigText(cleanPreview))
@@ -223,7 +261,8 @@ object BanglaTokNotificationHelper {
         val body = "${callerName.ifBlank { "Someone" }} is calling you on BanglaTok"
 
         val builder = NotificationCompat.Builder(context, CHANNEL_CALLS)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_banglatok)
+            .setColor(0xFF0B0B0D.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_MAX)

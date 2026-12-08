@@ -881,7 +881,7 @@ fun MotionReelsFeedShelf(
                             )
                         }
                         Text(
-                            text = reel.caption.ifBlank { "Watch Lumora Motion" },
+                            text = reel.caption.ifBlank { "Watch on BanglaTok" },
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 10.sp,
                             maxLines = 2,

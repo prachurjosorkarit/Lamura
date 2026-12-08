@@ -31,6 +31,13 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold),
 )
 
+val NotoSansBengaliFontFamily = FontFamily(
+    Font(R.font.noto_sans_bengali, FontWeight.Normal),
+    Font(R.font.noto_sans_bengali, FontWeight.Medium),
+    Font(R.font.noto_sans_bengali, FontWeight.SemiBold),
+    Font(R.font.noto_sans_bengali, FontWeight.Bold),
+)
+
 val TabularCounterStyle = TextStyle(
     fontFamily = SoraFontFamily,
     fontWeight = FontWeight.Bold,

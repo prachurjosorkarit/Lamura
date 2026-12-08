@@ -1240,6 +1240,39 @@ test("v2.0 Social Upgrades: Polls, Reposts, Live Call Signaling, Platform Config
       updatedAt: nowPast(200),
     })
   );
+
+  // 6. v2.3 Auto & Manual App Release Update fields in platform_config
+  await assertSucceeds(
+    realAdmin.collection("platform_config").doc("global").set({
+      broadcastBannerEnabled: false,
+      broadcastBannerText: "",
+      broadcastBannerLevel: "INFO",
+      postingEnabled: true,
+      signupsEnabled: true,
+      maintenanceMessage: "",
+      latestVersionCode: 6,
+      latestVersionName: "2.4",
+      updateNotes: "Faster video playback & new Messenger themes",
+      updateDownloadUrl: "https://github.com/prachurjo/banglatok/releases/latest",
+      forceUpdate: false,
+      updatedAt: nowPast(150),
+    })
+  );
+  // Reject negative latestVersionCode
+  await assertFails(
+    realAdmin.collection("platform_config").doc("global").update({
+      latestVersionCode: -5,
+      updatedAt: nowPast(100),
+    })
+  );
+  // Non-admin cannot push fake update URL
+  await assertFails(
+    alice.collection("platform_config").doc("global").update({
+      updateDownloadUrl: "https://evil.example/apk",
+      updatedAt: nowPast(100),
+    })
+  );
 });
+
 
 

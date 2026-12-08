@@ -155,6 +155,20 @@ enum class MessengerChatTheme(
         colors = listOf(Color(0xFF059669), Color(0xFF10B981), Color(0xFF14B8A6)),
         accent = Color(0xFF10B981),
         atmosphereTint = Color(0xFF059669).copy(alpha = 0.06f),
+    ),
+    SUNSET(
+        id = "Sunset",
+        label = "Sunset",
+        colors = listOf(Color(0xFFFF6B35), Color(0xFFEC4899), Color(0xFF8B5CF6)),
+        accent = Color(0xFFFF6B35),
+        atmosphereTint = Color(0xFFFF6B35).copy(alpha = 0.06f),
+    ),
+    MONOCHROME(
+        id = "Monochrome",
+        label = "Monochrome",
+        colors = listOf(Color(0xFF27272A), Color(0xFF3F3F46), Color(0xFF52525B)),
+        accent = Color(0xFF71717A),
+        atmosphereTint = Color(0xFF27272A).copy(alpha = 0.07f),
     );
 
     val outgoingBrush: Brush

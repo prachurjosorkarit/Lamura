@@ -66,7 +66,7 @@ class CloudSqlVideoRepository(
         get() = activeCloudSqlBaseUrl.startsWith("https://")
 
     val storageBackendLabel: String
-        get() = if (isCloudSqlApiConfigured) "Cloud SQL API Active" else "Lumora Cloud Sync (Cloud SQL Ready)"
+        get() = if (isCloudSqlApiConfigured) "Cloud SQL API Active" else "BanglaTok Cloud Sync (Cloud SQL Ready)"
 
     suspend fun testCloudSqlConnection(endpointUrl: String): Result<String> = withContext(Dispatchers.IO) {
         val clean = endpointUrl.trim().trimEnd('/')

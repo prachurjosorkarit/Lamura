@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -24,6 +25,9 @@ class ThemePreferences(private val context: Context) {
     private val onboardedUidsKey = stringPreferencesKey("onboarded_uids")
     private val videoQualityKey = stringPreferencesKey("video_quality")
     private val loginHistoryKey = stringPreferencesKey("login_history")
+    private val autoCheckUpdatesKey = booleanPreferencesKey("auto_check_updates")
+    private val backgroundAlertsEnabledKey = booleanPreferencesKey("background_alerts_enabled")
+    private val autoScrollVideosKey = booleanPreferencesKey("auto_scroll_videos")
 
     val themeMode: Flow<ThemeMode> = context.lumoraPrefs.data.map { prefs ->
         val raw = prefs[themeModeKey] ?: ThemeMode.DARK.name
@@ -53,6 +57,18 @@ class ThemePreferences(private val context: Context) {
         if (raw.isBlank()) emptyList() else raw.split("|").filter { it.isNotBlank() }
     }
 
+    val autoCheckUpdates: Flow<Boolean> = context.lumoraPrefs.data.map { prefs ->
+        prefs[autoCheckUpdatesKey] ?: true
+    }
+
+    val backgroundAlertsEnabled: Flow<Boolean> = context.lumoraPrefs.data.map { prefs ->
+        prefs[backgroundAlertsEnabledKey] ?: true
+    }
+
+    val autoScrollVideos: Flow<Boolean> = context.lumoraPrefs.data.map { prefs ->
+        prefs[autoScrollVideosKey] ?: false
+    }
+
     suspend fun setThemeMode(mode: ThemeMode) {
         context.lumoraPrefs.edit { prefs ->
             prefs[themeModeKey] = mode.name
@@ -62,6 +78,24 @@ class ThemePreferences(private val context: Context) {
     suspend fun setVideoQuality(quality: String) {
         context.lumoraPrefs.edit { prefs ->
             prefs[videoQualityKey] = quality.trim().ifBlank { "Auto" }
+        }
+    }
+
+    suspend fun setAutoCheckUpdates(enabled: Boolean) {
+        context.lumoraPrefs.edit { prefs ->
+            prefs[autoCheckUpdatesKey] = enabled
+        }
+    }
+
+    suspend fun setBackgroundAlertsEnabled(enabled: Boolean) {
+        context.lumoraPrefs.edit { prefs ->
+            prefs[backgroundAlertsEnabledKey] = enabled
+        }
+    }
+
+    suspend fun setAutoScrollVideos(enabled: Boolean) {
+        context.lumoraPrefs.edit { prefs ->
+            prefs[autoScrollVideosKey] = enabled
         }
     }
 

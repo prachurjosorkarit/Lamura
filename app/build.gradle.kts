@@ -16,8 +16,8 @@ android {
     applicationId = "com.lumora.social"
     minSdk = 24
     targetSdk = 36
-    versionCode = 4
-    versionName = "2.2"
+    versionCode = 5
+    versionName = "2.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -105,6 +105,7 @@ dependencies {
   implementation(libs.androidx.navigation.compose)
   implementation(libs.androidx.media3.exoplayer)
   implementation(libs.androidx.media3.ui)
+  implementation(libs.androidx.work.runtime.ktx)
   // implementation(libs.androidx.room.ktx)
   // implementation(libs.androidx.room.runtime)
   implementation(libs.coil.compose)

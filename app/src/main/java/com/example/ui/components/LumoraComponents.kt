@@ -68,6 +68,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -133,99 +135,213 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /**
- * Theme-adaptive BanglaTok monochrome "B" play crest squircle.
- * Preserves the exact monochrome crest while ensuring crisp contrast,
- * subtle inner breathing room, and proper rim depth on both Light and Dark surfaces.
+ * Pure transparent frameless BanglaTok monochrome "B" play crest drawn directly on Compose Canvas.
+ * Zero background box, zero square frame — adapts ink color automatically to Light (#0B0B0D)
+ * and Dark (#FFFFFF) surfaces, with optional smooth breathing, neon purple/blue bloom, and shimmer.
+ */
+@Composable
+fun BanglaTokFramelessLogo(
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    onDarkSurface: Boolean = false,
+    animated: Boolean = false,
+    glowing: Boolean = false,
+    tintOverride: Color? = null,
+) {
+    val isDark = onDarkSurface || LocalLumoraColors.current.isDark
+    val inkColor = tintOverride ?: if (isDark) Color.White else Color(0xFF0B0B0D)
+
+    val motion = if (animated || glowing) rememberInfiniteTransition(label = "bt_crest_anim") else null
+    val breathScale = motion?.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.045f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "bt_crest_breath",
+    )?.value ?: 1f
+
+    val glowPulse = motion?.animateFloat(
+        initialValue = 0.52f,
+        targetValue = 1.0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "bt_crest_glow",
+    )?.value ?: 0.75f
+
+    val shimmerShift = motion?.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "bt_crest_shimmer",
+    )?.value ?: -1f
+
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .graphicsLayer {
+                if (animated) {
+                    scaleX = breathScale
+                    scaleY = breathScale
+                }
+            }
+            .semantics { contentDescription = "BanglaTok logo" },
+    ) {
+        val w = this.size.width
+        val h = this.size.height
+        val s = minOf(w, h) / 100f
+        val ox = (w - 100f * s) / 2f
+        val oy = (h - 100f * s) / 2f
+
+        fun x(v: Float) = ox + v * s
+        fun y(v: Float) = oy + v * s
+
+        // Optional atmospheric Neon Purple + Electric Blue aura (strictly frameless radial light, no box)
+        if (glowing) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFA855F7).copy(alpha = 0.44f * glowPulse),
+                        Color(0xFF3987FF).copy(alpha = 0.22f * glowPulse),
+                        Color.Transparent,
+                    ),
+                    center = Offset(x(46f), y(44f)),
+                    radius = 64f * s,
+                ),
+                radius = 64f * s,
+                center = Offset(x(46f), y(44f)),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF3987FF).copy(alpha = 0.34f * glowPulse),
+                        Color.Transparent,
+                    ),
+                    center = Offset(x(62f), y(64f)),
+                    radius = 50f * s,
+                ),
+                radius = 50f * s,
+                center = Offset(x(62f), y(64f)),
+            )
+        }
+
+        val ribbonStroke = Stroke(
+            width = 11.4f * s,
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+        )
+
+        // Sculpted kinetic "B" outer silhouette matching the official BanglaTok crest
+        val bOutline = Path().apply {
+            moveTo(x(27f), y(16f))
+            lineTo(x(27f), y(84f))
+            lineTo(x(54f), y(84f))
+            cubicTo(x(74f), y(84f), x(82f), y(73f), x(82f), y(62f))
+            cubicTo(x(82f), y(53f), x(75f), y(47f), x(65f), y(46.5f))
+            cubicTo(x(73.5f), y(44.5f), x(78.5f), y(38f), x(78.5f), y(30.5f))
+            cubicTo(x(78.5f), y(21f), x(70f), y(16f), x(53f), y(16f))
+            close()
+        }
+
+        // Dynamic sweeping specular shimmer brush when animated
+        val crestBrush = if (animated && tintOverride == null) {
+            val sheenPeak = if (isDark) Color(0xFFD8E4FF) else Color(0xFF3A3F54)
+            val startX = x(shimmerShift * 100f - 32f)
+            val endX = x(shimmerShift * 100f + 32f)
+            Brush.linearGradient(
+                colors = listOf(inkColor, sheenPeak, inkColor),
+                start = Offset(startX, y(10f)),
+                end = Offset(endX, y(90f)),
+            )
+        } else {
+            Brush.linearGradient(listOf(inkColor, inkColor))
+        }
+
+        // Draw crisp outer B ribbon
+        drawPath(path = bOutline, brush = crestBrush, style = ribbonStroke)
+
+        // Center divider notch giving the B its bold modern ribbon waist
+        val waistPath = Path().apply {
+            moveTo(x(27f), y(47f))
+            lineTo(x(57f), y(47f))
+        }
+        drawPath(
+            path = waistPath,
+            brush = crestBrush,
+            style = Stroke(width = 7.4f * s, cap = StrokeCap.Round),
+        )
+
+        // Signature inner rounded Play Triangle nestled in the lower-right counter
+        val playTriangle = Path().apply {
+            moveTo(x(42.5f), y(56.5f))
+            lineTo(x(62.5f), y(65.5f))
+            lineTo(x(42.5f), y(74.5f))
+            close()
+        }
+        drawPath(path = playTriangle, brush = crestBrush)
+        drawPath(
+            path = playTriangle,
+            brush = crestBrush,
+            style = Stroke(width = 3.2f * s, join = StrokeJoin.Round, cap = StrokeCap.Round),
+        )
+
+        // Upper-chamber kinetic signal spark dot
+        drawCircle(
+            brush = if (glowing) {
+                Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF3987FF)))
+            } else {
+                crestBrush
+            },
+            radius = 4.6f * s,
+            center = Offset(x(47f), y(31.5f)),
+        )
+    }
+}
+
+/**
+ * Frameless theme-adaptive BanglaTok logo mark (zero white box or square background).
  */
 @Composable
 fun LumoraLogoMark(
     modifier: Modifier = Modifier,
     size: Dp = 32.dp,
     onDarkSurface: Boolean = false,
+    animated: Boolean = false,
+    glowing: Boolean = false,
 ) {
-    val isDark = onDarkSurface || LocalLumoraColors.current.isDark
-    val cornerRadius = (size * 0.26f).coerceIn(7.dp, 24.dp)
-    val shape = RoundedCornerShape(cornerRadius)
-    val borderColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color(0xFF0E1017).copy(alpha = 0.14f)
-    val elevation = if (size >= 48.dp) 6.dp else 2.dp
-    val innerPad = (size * 0.05f).coerceIn(1.dp, 4.dp)
-
-    Surface(
-        shape = shape,
-        color = Color.White,
-        shadowElevation = elevation,
-        border = BorderStroke(if (size >= 48.dp) 1.dp else 0.75.dp, borderColor),
-        modifier = modifier.size(size),
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.logo_banglatok_icon),
-            contentDescription = "BanglaTok logo",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPad)
-                .clip(RoundedCornerShape((cornerRadius - innerPad).coerceAtLeast(5.dp))),
-        )
-    }
+    BanglaTokFramelessLogo(
+        modifier = modifier,
+        size = size,
+        onDarkSurface = onDarkSurface,
+        animated = animated,
+        glowing = glowing,
+    )
 }
 
+/**
+ * Hero frameless animated BanglaTok brand logo for Splash, Auth, and showcase headers.
+ */
 @Composable
 fun LumoraPrimaryBrandLogo(
     modifier: Modifier = Modifier,
     size: Dp = 112.dp,
     onDarkSurface: Boolean = false,
+    animated: Boolean = true,
+    glowing: Boolean = true,
 ) {
-    val isDark = onDarkSurface || LocalLumoraColors.current.isDark
-    val outerCorner = (size * 0.28f).coerceAtLeast(20.dp)
-    val innerCorner = (outerCorner - 4.dp).coerceAtLeast(16.dp)
-    val outerBorder = if (isDark) {
-        Brush.linearGradient(
-            listOf(
-                Color.White.copy(alpha = 0.38f),
-                AuroraCyan.copy(alpha = 0.36f),
-                Color(0xFFFE2C55).copy(alpha = 0.36f),
-            ),
-        )
-    } else {
-        Brush.linearGradient(
-            listOf(
-                Color(0xFF0E1017).copy(alpha = 0.16f),
-                Color(0xFF0E1017).copy(alpha = 0.08f),
-            ),
-        )
-    }
-
-    Box(
-        modifier = modifier
-            .size(size)
-            .shadow(
-                elevation = if (isDark) 16.dp else 10.dp,
-                shape = RoundedCornerShape(outerCorner),
-                ambientColor = if (isDark) Color(0xFF25F4EE).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f),
-                spotColor = if (isDark) Color(0xFFFE2C55).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f),
-            )
-            .clip(RoundedCornerShape(outerCorner))
-            .background(if (isDark) Color(0xFF14161F) else Color(0xFFF3F4F7))
-            .border(1.1.dp, outerBorder, RoundedCornerShape(outerCorner))
-            .padding(4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(
-            shape = RoundedCornerShape(innerCorner),
-            color = Color.White,
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.logo_banglatok_icon),
-                contentDescription = "BanglaTok primary logo",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(3.dp)
-                    .clip(RoundedCornerShape((innerCorner - 2.dp).coerceAtLeast(12.dp))),
-            )
-        }
-    }
+    BanglaTokFramelessLogo(
+        modifier = modifier,
+        size = size,
+        onDarkSurface = onDarkSurface,
+        animated = animated,
+        glowing = glowing,
+    )
 }
 
 /**
@@ -261,7 +377,7 @@ fun BanglaTokBannerLogo(
                 fontWeight = FontWeight.ExtraBold,
                 letterSpacing = (-0.8).sp,
             ),
-            color = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF262730),
+            color = if (isDark) Color.White.copy(alpha = 0.90f) else Color(0xFF262730),
         )
         Spacer(Modifier.width(3.dp))
         Box(
@@ -270,14 +386,14 @@ fun BanglaTokBannerLogo(
                 .size((height.value * 0.19f).coerceIn(5f, 9f).dp)
                 .clip(CircleShape)
                 .background(
-                    Brush.linearGradient(listOf(Color(0xFF25F4EE), Color(0xFFFE2C55))),
+                    Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF3987FF))),
                 ),
         )
     }
 }
 
 /**
- * Custom vector "Lumora" wordmark drawn exclusively with Compose Paths (never system Text).
+ * Legacy compatibility alias — delegates cleanly to BanglaTokBannerLogo (zero legacy branding).
  */
 @Composable
 fun LumoraWordmark(
@@ -285,85 +401,12 @@ fun LumoraWordmark(
     height: Dp = 28.dp,
     color: Color = MaterialTheme.colorScheme.onBackground,
 ) {
-    val width = height * 4.25f
-    Canvas(
-        modifier = modifier
-            .size(width = width, height = height)
-            .semantics { contentDescription = "Lumora wordmark" },
-    ) {
-        val sx = size.width / 170f
-        val sy = size.height / 40f
-        val stroke = Stroke(width = 3.1f * sy, cap = StrokeCap.Round, join = StrokeJoin.Round)
-
-        fun pt(x: Float, y: Float) = Offset(x * sx, y * sy)
-
-        // 'L' with subtle aurora flair
-        val lPath = Path().apply {
-            moveTo(10f * sx, 8f * sy)
-            cubicTo(9f * sx, 19f * sy, 8f * sx, 28f * sy, 10f * sx, 32f * sy)
-            lineTo(24f * sx, 32f * sy)
-        }
-        drawPath(lPath, color = color, style = stroke)
-
-        // 'u'
-        val uPath = Path().apply {
-            moveTo(32f * sx, 16f * sy)
-            lineTo(32f * sx, 26f * sy)
-            cubicTo(32f * sx, 33f * sy, 46f * sx, 33f * sy, 46f * sx, 26f * sy)
-            lineTo(46f * sx, 16f * sy)
-            lineTo(46f * sx, 32f * sy)
-        }
-        drawPath(uPath, color = color, style = stroke)
-
-        // 'm'
-        val mPath = Path().apply {
-            moveTo(56f * sx, 32f * sy)
-            lineTo(56f * sx, 16f * sy)
-            cubicTo(56f * sx, 14f * sy, 68f * sx, 14f * sy, 68f * sx, 21f * sy)
-            lineTo(68f * sx, 32f * sy)
-            moveTo(68f * sx, 20f * sy)
-            cubicTo(68f * sx, 14f * sy, 80f * sx, 14f * sy, 80f * sx, 21f * sy)
-            lineTo(80f * sx, 32f * sy)
-        }
-        drawPath(mPath, color = color, style = stroke)
-
-        // 'o' with subtle inner aurora accent
-        drawOval(
-            color = color,
-            topLeft = pt(89f, 16f),
-            size = Size(16f * sx, 16f * sy),
-            style = stroke,
-        )
-
-        // 'r'
-        val rPath = Path().apply {
-            moveTo(114f * sx, 32f * sy)
-            lineTo(114f * sx, 16f * sy)
-            moveTo(114f * sx, 22f * sy)
-            cubicTo(115f * sx, 16f * sy, 122f * sx, 15f * sy, 126f * sx, 17f * sy)
-        }
-        drawPath(rPath, color = color, style = stroke)
-
-        // 'a'
-        val aPath = Path().apply {
-            moveTo(147f * sx, 16f * sy)
-            lineTo(147f * sx, 32f * sy)
-        }
-        drawOval(
-            color = color,
-            topLeft = pt(132f, 16f),
-            size = Size(15f * sx, 16f * sy),
-            style = stroke,
-        )
-        drawPath(aPath, color = color, style = stroke)
-
-        // Signature golden Aurora spark accent dot at top right
-        drawCircle(
-            brush = AuroraBrush,
-            radius = 3.2f * sy,
-            center = pt(158f, 12f),
-        )
-    }
+    val isDarkSurface = color.red > 0.7f && color.green > 0.7f && color.blue > 0.7f
+    BanglaTokBannerLogo(
+        modifier = modifier,
+        height = height,
+        onDarkSurface = isDarkSurface,
+    )
 }
 
 enum class StoryRingState {
@@ -456,7 +499,7 @@ fun StoryRingAvatar(
                     modifier = Modifier.fillMaxSize(),
                 )
                 else -> Text(
-                    text = fallbackInitial.take(1).uppercase().ifBlank { "L" },
+                    text = fallbackInitial.take(1).uppercase().ifBlank { "B" },
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = (size.value * 0.36f).sp),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -614,7 +657,7 @@ fun DoubleTapHeartBurst(
 fun LumoraMediaSurface(
     mediaUrl: String,
     filterName: String = "Normal",
-    contentDescription: String = "Lumora post media",
+    contentDescription: String = "BanglaTok media",
     modifier: Modifier = Modifier,
     brightness: Float = 0f,
     contrast: Float = 1f,
@@ -709,7 +752,7 @@ fun LumoraMediaSurface(
                 modifier = modifier.background(gradient),
                 contentAlignment = Alignment.Center,
             ) {
-                LumoraLogoMark(size = 54.dp)
+                LumoraLogoMark(size = 54.dp, onDarkSurface = true, animated = false)
             }
         }
     }
@@ -1051,9 +1094,11 @@ fun BanglaTokBrandLoader(
                     )
                 }
 
-                // Breathing custom BanglaTok logo crest at the core
+                // Breathing frameless BanglaTok logo crest at the core
                 LumoraLogoMark(
-                    size = size * 0.54f,
+                    size = size * 0.56f,
+                    animated = true,
+                    glowing = true,
                     modifier = Modifier.scale(logoBreath),
                 )
             }
@@ -1859,3 +1904,98 @@ fun formatRelativeTime(timestamp: Timestamp?): String {
         else -> "${diffSec / 604800}w"
     }
 }
+
+/**
+ * Custom BanglaTok Pull-to-Refresh wrapper with a floating animated frameless B crest indicator.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BanglaTokPullToRefresh(
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    indicatorTopPadding: Dp = 12.dp,
+    onDarkSurface: Boolean = false,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    val state = rememberPullToRefreshState()
+    val isDark = onDarkSurface || LocalLumoraColors.current.isDark
+
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        state = state,
+        modifier = modifier,
+        indicator = {
+            val fraction = state.distanceFraction.coerceIn(0f, 1.5f)
+            val showIndicator = isRefreshing || fraction > 0.06f
+            if (showIndicator) {
+                val spinTransition = rememberInfiniteTransition(label = "bt_ptr_spin")
+                val spinAngle by spinTransition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 360f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1050, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                    label = "bt_ptr_angle",
+                )
+                val pullOffsetY = ((fraction.coerceAtMost(1.25f) * 56f) + indicatorTopPadding.value).dp
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = if (isRefreshing) indicatorTopPadding + 14.dp else pullOffsetY - 40.dp)
+                        .size(46.dp)
+                        .graphicsLayer {
+                            val sc = if (isRefreshing) 1f else (0.55f + 0.45f * fraction.coerceAtMost(1f))
+                            scaleX = sc
+                            scaleY = sc
+                            alpha = if (isRefreshing) 1f else (fraction * 1.4f).coerceIn(0f, 1f)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeW = 2.4.dp.toPx()
+                        val inset = strokeW
+                        val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                        drawCircle(
+                            color = if (isDark) Color(0xCC121220) else Color(0xE6FFFFFF),
+                            radius = size.minDimension / 2f,
+                        )
+                        if (isRefreshing) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    listOf(Color.Transparent, Color(0xFFA855F7), Color(0xFF3987FF), Color.Transparent),
+                                ),
+                                startAngle = spinAngle,
+                                sweepAngle = 210f,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            )
+                        } else {
+                            drawArc(
+                                brush = Brush.linearGradient(listOf(Color(0xFFA855F7), Color(0xFF3987FF))),
+                                startAngle = -90f,
+                                sweepAngle = (fraction.coerceAtMost(1f) * 320f),
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+                            )
+                        }
+                    }
+                    BanglaTokFramelessLogo(
+                        size = 24.dp,
+                        onDarkSurface = isDark,
+                        animated = isRefreshing,
+                        glowing = isRefreshing,
+                    )
+                }
+            }
+        },
+        content = content,
+    )
+}
+

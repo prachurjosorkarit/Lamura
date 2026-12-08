@@ -106,7 +106,7 @@ fun IncomingCallBanner(
 
     val isVideo = chat.activeCallType == "VIDEO"
     val callerName = callerProfile?.displayName?.ifBlank { callerProfile.username }
-        ?: chat.title.ifBlank { "Lumora Caller" }
+        ?: chat.title.ifBlank { "BanglaTok Caller" }
 
     Box(
         modifier = modifier
@@ -163,7 +163,7 @@ fun IncomingCallBanner(
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (isVideo) "Incoming Video Call · Lumora Live" else "Incoming Audio Call · Lumora Live",
+                    text = if (isVideo) "Incoming Video Call · BanglaTok" else "Incoming Audio Call · BanglaTok",
                     color = CallNeonCyan,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
@@ -294,7 +294,7 @@ fun LumoraFullCallOverlay(
     }
 
     val peerName = peerProfile?.displayName?.ifBlank { peerProfile.username }
-        ?: chat.title.ifBlank { "Lumora Call" }
+        ?: chat.title.ifBlank { "BanglaTok Call" }
     val timeLabel = remember(elapsedSeconds) {
         val m = elapsedSeconds / 60
         val s = elapsedSeconds % 60

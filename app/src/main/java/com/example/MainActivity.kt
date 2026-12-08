@@ -93,6 +93,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.util.BanglaTokBackgroundSyncWorker
 import com.example.util.BanglaTokNotificationHelper
 import com.example.util.NetworkConnectivityObserver
 import kotlinx.coroutines.delay
@@ -116,6 +117,7 @@ import com.example.data.model.UiState
 import com.example.data.signOutLumora
 import com.example.ui.components.BanglaTokBannerLogo
 import com.example.ui.components.BanglaTokInlineLoader
+import com.example.ui.components.BanglaTokUpdateAvailableSheet
 import com.example.ui.components.IncomingCallBanner
 import com.example.ui.components.LumoraBottomNavBar
 import com.example.ui.components.LumoraDualToneIcon
@@ -509,37 +511,59 @@ private fun BanglaTokSplashLoading() {
     val orbit by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(2100, easing = LinearEasing), RepeatMode.Restart),
         label = "splash_orbit",
     )
     val breath by infinite.animateFloat(
         initialValue = 0.94f,
         targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(tween(950, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "splash_breath",
     )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color(0xFF080811)),
         contentAlignment = Alignment.Center,
     ) {
+        // Soft ambient Neon Purple + Electric Blue glow
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFA855F7).copy(alpha = 0.24f), Color.Transparent),
+                    center = Offset(size.width * 0.25f, size.height * 0.28f),
+                    radius = size.width * 0.72f,
+                ),
+                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.25f, size.height * 0.28f),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF3987FF).copy(alpha = 0.22f), Color.Transparent),
+                    center = Offset(size.width * 0.78f, size.height * 0.72f),
+                    radius = size.width * 0.72f,
+                ),
+                radius = size.width * 0.72f,
+                center = Offset(size.width * 0.78f, size.height * 0.72f),
+            )
+        }
+
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier.size(152.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeW = 3.dp.toPx()
-                    val inset = strokeW * 2f
+                    val strokeW = 2.8.dp.toPx()
+                    val inset = strokeW * 2.2f
                     val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                     drawArc(
                         brush = Brush.sweepGradient(
-                            listOf(Color.Transparent, AuroraCyan, Color.White.copy(alpha = 0.85f), Color.Transparent),
+                            listOf(Color.Transparent, Color(0xFFA855F7), Color.White.copy(alpha = 0.9f), Color.Transparent),
                         ),
                         startAngle = orbit,
-                        sweepAngle = 120f,
+                        sweepAngle = 128f,
                         useCenter = false,
                         topLeft = Offset(inset, inset),
                         size = arcSize,
@@ -547,10 +571,10 @@ private fun BanglaTokSplashLoading() {
                     )
                     drawArc(
                         brush = Brush.sweepGradient(
-                            listOf(Color.Transparent, TikTokHotPink, Color(0xFFFF7597), Color.Transparent),
+                            listOf(Color.Transparent, Color(0xFF3987FF), Color(0xFF93C5FD), Color.Transparent),
                         ),
                         startAngle = orbit + 180f,
-                        sweepAngle = 120f,
+                        sweepAngle = 128f,
                         useCenter = false,
                         topLeft = Offset(inset, inset),
                         size = arcSize,
@@ -558,34 +582,40 @@ private fun BanglaTokSplashLoading() {
                     )
                 }
                 LumoraPrimaryBrandLogo(
-                    size = 112.dp,
+                    size = 104.dp,
                     onDarkSurface = true,
+                    animated = true,
+                    glowing = true,
                     modifier = Modifier.scale(breath),
                 )
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             BanglaTokBannerLogo(height = 40.dp, onDarkSurface = true)
-            Spacer(Modifier.height(22.dp))
-            BanglaTokInlineLoader(dotSize = 10.dp, travelWidth = 38.dp)
+            Spacer(Modifier.height(20.dp))
+            BanglaTokInlineLoader(dotSize = 9.dp, travelWidth = 36.dp)
         }
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 28.dp),
+                .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = "BanglaTok",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = AuroraCyan,
-                letterSpacing = 2.sp,
+                color = Color.White,
+                letterSpacing = 1.8.sp,
             )
+            Spacer(Modifier.height(3.dp))
             Text(
-                text = "Short-Video Social",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.5f),
+                text = "By Prachurjo",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFA855F7).copy(alpha = 0.92f),
+                letterSpacing = 1.4.sp,
             )
         }
     }
@@ -614,6 +644,10 @@ private fun BanglaTokMainShell(
     val activeCallType by viewModel.activeCallType.collectAsStateWithLifecycle()
     val chats by viewModel.chats.collectAsStateWithLifecycle()
     val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
+    val platformConfig by viewModel.platformConfig.collectAsStateWithLifecycle()
+    val autoCheckUpdates by themePrefs.autoCheckUpdates.collectAsStateWithLifecycle(initialValue = true)
+    val backgroundAlertsEnabled by themePrefs.backgroundAlertsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    var updateSheetDismissedCode by remember { mutableIntStateOf(-1) }
 
     val ownProfile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
     val unreadNotifCount = notifications.count { !it.read }
@@ -633,12 +667,26 @@ private fun BanglaTokMainShell(
         }
     }
 
-    // Real-Time Online / Offline Presence Lifecycle Observer + 45s Foreground Heartbeat
-    DisposableEffect(lifecycleOwner) {
+    // Schedule / Cancel Battery-Friendly 15-Minute WorkManager Background Notification Sync
+    LaunchedEffect(backgroundAlertsEnabled, viewModel.currentUserId) {
+        if (backgroundAlertsEnabled) {
+            BanglaTokBackgroundSyncWorker.schedulePeriodicSync(context)
+        } else {
+            BanglaTokBackgroundSyncWorker.cancelPeriodicSync(context)
+        }
+    }
+
+    // Real-Time Online / Offline Presence Lifecycle Observer + 45s Foreground Heartbeat + Background Check on Exit
+    DisposableEffect(lifecycleOwner, backgroundAlertsEnabled) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> viewModel.setUserPresence(true)
-                Lifecycle.Event.ON_STOP -> viewModel.setUserPresence(false)
+                Lifecycle.Event.ON_STOP -> {
+                    viewModel.setUserPresence(false)
+                    if (backgroundAlertsEnabled) {
+                        BanglaTokBackgroundSyncWorker.triggerImmediateSync(context)
+                    }
+                }
                 else -> Unit
             }
         }
@@ -1257,6 +1305,17 @@ private fun BanglaTokMainShell(
                 onEndCall = { durationSec ->
                     viewModel.endActiveCall(activeCallChat, activeCallType, durationSec.toLong())
                 },
+            )
+        }
+
+        // Automatic Play-Policy Compliant In-App Update Prompt
+        val hasNewerRelease = platformConfig.latestVersionCode > BuildConfig.VERSION_CODE
+        if (hasNewerRelease && (autoCheckUpdates || platformConfig.forceUpdate) &&
+            updateSheetDismissedCode != platformConfig.latestVersionCode
+        ) {
+            BanglaTokUpdateAvailableSheet(
+                platformConfig = platformConfig,
+                onDismiss = { updateSheetDismissedCode = platformConfig.latestVersionCode },
             )
         }
     }

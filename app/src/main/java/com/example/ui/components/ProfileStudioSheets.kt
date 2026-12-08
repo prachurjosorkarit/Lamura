@@ -192,7 +192,7 @@ fun CoverPhotoStudioSheet(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Lumora Cover Studio",
+                        text = "BanglaTok Cover Studio",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.ExtraBold,
                     )
@@ -549,7 +549,7 @@ fun computeCreatorBadges(
         CreatorBadge(
             id = "pioneer",
             title = "Pioneer",
-            subtitle = "Early Lumora creator identity active on the cloud network.",
+            subtitle = "Early BanglaTok creator identity active on the cloud network.",
             icon = Icons.Rounded.AutoAwesome,
             accent = Color(0xFF06B6D4),
             unlocked = profile.username.isNotBlank(),
@@ -559,7 +559,7 @@ fun computeCreatorBadges(
         CreatorBadge(
             id = "storyteller",
             title = "Storyteller",
-            subtitle = "Publish at least 3 posts or stories to unlock Storyteller.",
+            subtitle = "Publish at least 3 videos or stories to unlock Storyteller.",
             icon = Icons.Rounded.EmojiEvents,
             accent = Color(0xFFA855F7),
             unlocked = totalStoriesAndPosts >= 3,
@@ -569,7 +569,7 @@ fun computeCreatorBadges(
         CreatorBadge(
             id = "social_spark",
             title = "Social Spark",
-            subtitle = "Earn 10 or more total likes across your shared posts.",
+            subtitle = "Earn 10 or more total likes across your shared videos.",
             icon = Icons.Rounded.Bolt,
             accent = Color(0xFFF59E0B),
             unlocked = totalLikes >= 10,
@@ -579,7 +579,7 @@ fun computeCreatorBadges(
         CreatorBadge(
             id = "motion_director",
             title = "Motion Director",
-            subtitle = "Share at least 1 Motion Reel on Lumora.",
+            subtitle = "Share at least 1 Short Video on BanglaTok.",
             icon = Icons.Filled.Movie,
             accent = Color(0xFFEC4899),
             unlocked = totalReels >= 1,
@@ -589,7 +589,7 @@ fun computeCreatorBadges(
         CreatorBadge(
             id = "verified",
             title = "Verified",
-            subtitle = "Official Lumora Verified Creator badge.",
+            subtitle = "Official BanglaTok Verified Creator badge.",
             icon = Icons.Filled.Verified,
             accent = Color(0xFF38BDF8),
             unlocked = profile.verified,
@@ -598,8 +598,8 @@ fun computeCreatorBadges(
         ),
         CreatorBadge(
             id = "admin",
-            title = "Lumora Admin",
-            subtitle = "Trusted Lumora community guardian & staff member.",
+            title = "BanglaTok Admin",
+            subtitle = "Trusted BanglaTok community guardian & staff member.",
             icon = Icons.Rounded.WorkspacePremium,
             accent = Color(0xFFFACC15),
             unlocked = isAdmin,
@@ -1486,7 +1486,7 @@ fun HolographicProfileQrDialog(
                     OutlinedButton(
                         onClick = {
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Lumora Profile", profileUrl))
+                            cm?.setPrimaryClip(ClipData.newPlainText("BanglaTok Profile", profileUrl))
                             onCopied()
                         },
                         shape = RoundedCornerShape(14.dp),
@@ -1503,9 +1503,9 @@ fun HolographicProfileQrDialog(
                         onClick = {
                             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "Connect with @${profile.username} on Lumora: $profileUrl")
+                                putExtra(Intent.EXTRA_TEXT, "Connect with @${profile.username} on BanglaTok: $profileUrl")
                             }
-                            context.startActivity(Intent.createChooser(shareIntent, "Share Lumora Profile"))
+                            context.startActivity(Intent.createChooser(shareIntent, "Share BanglaTok Profile"))
                         },
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = theme.secondary),

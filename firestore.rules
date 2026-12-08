@@ -381,6 +381,11 @@ service cloud.firestore {
         (!('postingEnabled' in data) || data.postingEnabled is bool) &&
         (!('signupsEnabled' in data) || data.signupsEnabled is bool) &&
         isOptionalString(data, 'maintenanceMessage', 240) &&
+        (!('latestVersionCode' in data) || (data.latestVersionCode is int && data.latestVersionCode >= 0 && data.latestVersionCode <= 100000)) &&
+        isOptionalString(data, 'latestVersionName', 32) &&
+        isOptionalString(data, 'updateNotes', 500) &&
+        isOptionalString(data, 'updateDownloadUrl', 320) &&
+        (!('forceUpdate' in data) || data.forceUpdate is bool) &&
         isValidTimestamp(data.updatedAt);
     }
 
@@ -917,7 +922,9 @@ service cloud.firestore {
         incoming().keys().hasOnly([
           'broadcastBannerEnabled', 'broadcastBannerText', 'broadcastBannerLevel',
           'bannerImageUrl', 'bannerActionTag', 'managedCategories', 'defaultVideoQuality',
-          'postingEnabled', 'signupsEnabled', 'maintenanceMessage', 'updatedAt'
+          'postingEnabled', 'signupsEnabled', 'maintenanceMessage',
+          'latestVersionCode', 'latestVersionName', 'updateNotes', 'updateDownloadUrl', 'forceUpdate',
+          'updatedAt'
         ]) &&
         isValidPlatformConfig(incoming());
       allow delete: if isAdmin() && isValidId(configId);

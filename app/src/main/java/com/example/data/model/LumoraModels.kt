@@ -485,6 +485,11 @@ data class PlatformConfig(
     val postingEnabled: Boolean = true,
     val signupsEnabled: Boolean = true,
     val maintenanceMessage: String = "",
+    val latestVersionCode: Int = 0,
+    val latestVersionName: String = "",
+    val updateNotes: String = "",
+    val updateDownloadUrl: String = "",
+    val forceUpdate: Boolean = false,
     @ServerTimestamp val updatedAt: Timestamp? = null,
 )
 

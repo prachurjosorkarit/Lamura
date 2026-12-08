@@ -168,6 +168,18 @@ fun AdminCommandCenterScreen(
     var postingEnabled by remember(platformConfig.postingEnabled) { mutableStateOf(platformConfig.postingEnabled) }
     var signupsEnabled by remember(platformConfig.signupsEnabled) { mutableStateOf(platformConfig.signupsEnabled) }
     var maintenanceMsg by remember(platformConfig.maintenanceMessage) { mutableStateOf(platformConfig.maintenanceMessage) }
+    var releaseVersionCode by remember(platformConfig.latestVersionCode) {
+        mutableStateOf(
+            if (platformConfig.latestVersionCode > 0) platformConfig.latestVersionCode.toString()
+            else com.example.BuildConfig.VERSION_CODE.toString(),
+        )
+    }
+    var releaseVersionName by remember(platformConfig.latestVersionName) {
+        mutableStateOf(platformConfig.latestVersionName.ifBlank { com.example.BuildConfig.VERSION_NAME })
+    }
+    var releaseNotes by remember(platformConfig.updateNotes) { mutableStateOf(platformConfig.updateNotes) }
+    var releaseDownloadUrl by remember(platformConfig.updateDownloadUrl) { mutableStateOf(platformConfig.updateDownloadUrl) }
+    var releaseForceUpdate by remember(platformConfig.forceUpdate) { mutableStateOf(platformConfig.forceUpdate) }
     var announceTitle by remember { mutableStateOf("") }
     var announceBody by remember { mutableStateOf("") }
     var newAdminEmail by remember { mutableStateOf("") }
@@ -238,7 +250,7 @@ fun AdminCommandCenterScreen(
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "Only verified Lumora administrators can access All-Control moderation and Boost Studio.",
+                            text = "Only verified BanglaTok administrators can access All-Control moderation and Boost Studio.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.7f),
                         )
@@ -985,6 +997,84 @@ fun AdminCommandCenterScreen(
                                 modifier = Modifier.fillMaxWidth().testTag("admin_save_platform_config_btn"),
                             ) {
                                 Text("Save Banner & App Settings", fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+
+                    // Live App Release & Update Publisher (Auto + Manual Check)
+                    item {
+                        AdminGlassCard(borderColor = Color(0xFFA855F7).copy(alpha = 0.6f)) {
+                            Text(
+                                "APP RELEASE & AUTO-UPDATE PUBLISHER",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFFC084FC),
+                                letterSpacing = 0.9.sp,
+                            )
+                            Text(
+                                "Publish a new BanglaTok build to notify all installed apps automatically and via Settings → Check for Updates.",
+                                color = Color.White.copy(alpha = 0.72f),
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = releaseVersionCode,
+                                    onValueChange = { releaseVersionCode = it.filter(Char::isDigit).take(6) },
+                                    label = { Text("Version Code") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedTextField(
+                                    value = releaseVersionName,
+                                    onValueChange = { releaseVersionName = it.take(24) },
+                                    label = { Text("Version Name") },
+                                    placeholder = { Text("2.4") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = releaseDownloadUrl,
+                                onValueChange = { releaseDownloadUrl = it.take(300) },
+                                label = { Text("Release / Download URL (https://...)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = releaseNotes,
+                                onValueChange = { releaseNotes = it.take(480) },
+                                label = { Text("What's New / Changelog") },
+                                minLines = 2,
+                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text("Require Mandatory Update", color = Color.White, style = MaterialTheme.typography.bodySmall)
+                                Switch(checked = releaseForceUpdate, onCheckedChange = { releaseForceUpdate = it })
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Button(
+                                onClick = {
+                                    viewModel.publishAppReleaseUpdate(
+                                        latestVersionCode = releaseVersionCode.toIntOrNull() ?: com.example.BuildConfig.VERSION_CODE,
+                                        latestVersionName = releaseVersionName.ifBlank { com.example.BuildConfig.VERSION_NAME },
+                                        updateNotes = releaseNotes,
+                                        updateDownloadUrl = releaseDownloadUrl,
+                                        forceUpdate = releaseForceUpdate,
+                                    )
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFA855F7), contentColor = Color.White),
+                                modifier = Modifier.fillMaxWidth().testTag("admin_publish_app_update_btn"),
+                            ) {
+                                Text("Publish App Update Notice", fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }

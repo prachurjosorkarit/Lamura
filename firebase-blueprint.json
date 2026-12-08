@@ -388,6 +388,30 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["authorId", "title", "body", "visibility", "createdAt", "updatedAt"]
+    },
+    "PlatformConfig": {
+      "title": "PlatformConfig",
+      "description": "Global BanglaTok platform settings, broadcast banners, categories, and in-app update metadata",
+      "type": "object",
+      "properties": {
+        "broadcastBannerEnabled": { "type": "boolean" },
+        "broadcastBannerText": { "type": "string" },
+        "broadcastBannerLevel": { "type": "string", "enum": ["INFO", "PROMO", "ALERT"] },
+        "bannerImageUrl": { "type": "string" },
+        "bannerActionTag": { "type": "string" },
+        "managedCategories": { "type": "array" },
+        "defaultVideoQuality": { "type": "string" },
+        "postingEnabled": { "type": "boolean" },
+        "signupsEnabled": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string" },
+        "latestVersionCode": { "type": "integer" },
+        "latestVersionName": { "type": "string" },
+        "updateNotes": { "type": "string" },
+        "updateDownloadUrl": { "type": "string" },
+        "forceUpdate": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
     }
   },
   "firestore": {
@@ -408,6 +432,7 @@
     "/channels/{channelId}/updates/{updateId}": { "schema": { "$ref": "#/entities/ChannelUpdate" }, "description": "Channel updates and polls" },
     "/communities/{communityId}": { "schema": { "$ref": "#/entities/CommunityEvent" }, "description": "Communities and RSVP events" },
     "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Content moderation reports" },
-    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Admin platform announcements" }
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "Admin platform announcements" },
+    "/platform_config/{configId}": { "schema": { "$ref": "#/entities/PlatformConfig" }, "description": "Global platform configuration and app update release metadata" }
   }
 }

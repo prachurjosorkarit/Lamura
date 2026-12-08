@@ -1019,7 +1019,7 @@ fun ProfileMusicAnthemBar(
                 )
                 Text(
                     text = if (hasAnthem) {
-                        "${artist.ifBlank { "Lumora Audio" }} · ${if (isPlaying) "Playing visualizer" else "Profile Anthem"}"
+                        "${artist.ifBlank { "BanglaTok Audio" }} · ${if (isPlaying) "Playing visualizer" else "Profile Anthem"}"
                     } else {
                         "Pin your signature track with live equalizer"
                     },
@@ -1095,7 +1095,7 @@ fun ProfileMusicAnthemBar(
 }
 
 private val curatedAnthemPresets = listOf(
-    "Midnight Aurora" to "Lumora Studio",
+    "Midnight Aurora" to "BanglaTok Studio",
     "Neon Horizon" to "Synthwave Collective",
     "Ocean Glass" to "Deep Drift",
     "Starlight Drive" to "Velvet Echo",

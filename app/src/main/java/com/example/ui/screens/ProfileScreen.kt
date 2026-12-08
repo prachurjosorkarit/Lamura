@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -110,8 +111,14 @@ import com.example.data.model.PublicProfile
 import com.example.data.model.StoryItem
 import com.example.data.model.UiState
 import com.example.ui.components.AdminBadge
+import com.example.ui.components.AnimatedProfileAvatarFrame
+import com.example.ui.components.BanglaTokPullToRefresh
+import com.example.ui.components.CoverArtworkCanvas
+import com.example.ui.components.CoverPhotoLightboxDialog
+import com.example.ui.components.CoverPhotoStudioSheet
 import com.example.ui.components.InstagramFollowButton
 import com.example.ui.components.LumoraMediaSurface
+import com.example.ui.components.ProfileThemePalette
 import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
 import com.example.ui.components.VerifiedBadge
@@ -124,6 +131,7 @@ import com.example.ui.theme.TikTokHotPink
 import com.example.util.PresenceUtils
 import com.example.viewmodel.LumoraViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -252,10 +260,14 @@ fun ProfileScreen(
     val activeTab = visibleTabs.getOrElse(selectedTabIdx) { CleanProfileTab.VIDEOS }
 
     var showEditSheet by remember { mutableStateOf(false) }
+    var showCoverStudioSheet by remember { mutableStateOf(false) }
+    var showCoverLightbox by remember { mutableStateOf(false) }
     var showQrSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
     var showFollowListTitle by remember { mutableStateOf<String?>(null) }
     var showSuggestedCreators by remember(resolvedUid) { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val profileTheme = remember(profile.profileTheme) { ProfileThemePalette.fromId(profile.profileTheme) }
 
     val followingIdSet = remember(following) { following.map { it.targetId }.toSet() }
     val suggestedCreators = remember(publicProfiles, followingIdSet, resolvedUid) {
@@ -288,189 +300,359 @@ fun ProfileScreen(
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_TEXT,
-                "Check out ${profile.displayName} (@${profile.username}) on BanglaTok: https://lumora.social/u/${profile.username}",
+                "Check out ${profile.displayName} (@${profile.username}) on BanglaTok: https://banglatok.app/u/${profile.username}",
             )
         }
         runCatching { context.startActivity(Intent.createChooser(shareIntent, "Share profile")) }
         Unit
     }
 
-    Column(
+    BanglaTokPullToRefresh(
+        isRefreshing = isRefreshing,
+        onRefresh = {
+            if (!isRefreshing) {
+                isRefreshing = true
+                scope.launch {
+                    delay(750L)
+                    isRefreshing = false
+                }
+            }
+        },
+        indicatorTopPadding = 52.dp,
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
+            .background(MaterialTheme.colorScheme.background),
     ) {
-        // Authentic TikTok Top Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("profile_back_btn")) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                }
-            } else {
-                IconButton(
-                    onClick = { showSuggestedCreators = !showSuggestedCreators },
-                    modifier = Modifier.testTag("profile_add_friends_btn"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PersonAdd,
-                        contentDescription = "Add friends",
-                        tint = if (showSuggestedCreators) TikTokHotPink else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
-            // Center TikTok Display Name + Account Switcher Dropdown (for Owner)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(enabled = isOwner) { onSwitchAccount() }
-                    .padding(vertical = 6.dp, horizontal = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (profile.privateAccount) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = "Private account",
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                }
-                Text(
-                    text = profile.displayName.ifBlank { profile.username.ifBlank { "BanglaTok" } },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (profile.verified) {
-                    Spacer(Modifier.width(5.dp))
-                    VerifiedBadge(size = 16.dp)
-                }
-                if (isAdminProfile) {
-                    Spacer(Modifier.width(4.dp))
-                    AdminBadge(size = 16.dp)
-                }
-                if (isOwner) {
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Switch account",
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            if (isOwner) {
-                IconButton(
-                    onClick = onOpenDashboard,
-                    modifier = Modifier.testTag("profile_views_studio_btn"),
-                ) {
-                    Icon(Icons.Rounded.Visibility, contentDescription = "Profile views & studio", modifier = Modifier.size(21.dp))
-                }
-                IconButton(
-                    onClick = {
-                        scope.launch {
-                            themePrefs.setThemeMode(if (themeMode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK)
-                        }
-                    },
-                    modifier = Modifier.testTag("profile_theme_toggle"),
-                ) {
-                    Icon(
-                        imageVector = if (ext.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                        contentDescription = "Toggle theme",
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("profile_settings_btn")) {
-                    Icon(Icons.Rounded.Menu, contentDescription = "Settings", modifier = Modifier.size(24.dp))
-                }
-            } else {
-                IconButton(onClick = shareProfileAction, modifier = Modifier.testTag("profile_top_share_btn")) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Share profile", modifier = Modifier.size(20.dp))
-                }
-                IconButton(onClick = { showMoreSheet = true }, modifier = Modifier.testTag("profile_more_btn")) {
-                    Icon(Icons.Rounded.MoreHoriz, contentDescription = "More options")
-                }
-            }
-        }
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 112.dp),
         ) {
-            // 1. Authentic TikTok Centered Identity Header
+            // 1. Full-Bleed Edge-to-Edge Cover Photo Banner + Overlapping Centered Avatar
             item(key = "clean_header") {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Centered Avatar with Ambient Halo + TikTok Cyan "+" Story Badge (Owner)
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(266.dp),
+                    ) {
+                        // Full-Bleed Top Cover Photo Banner (212dp) behind transparent status bar
                         Box(
                             modifier = Modifier
-                                .size(138.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(
-                                            TikTokHotPink.copy(alpha = if (ext.isDark) 0.25f else 0.14f),
-                                            AuroraCyan.copy(alpha = if (ext.isDark) 0.16f else 0.10f),
-                                            Color.Transparent,
+                                .fillMaxWidth()
+                                .height(212.dp)
+                                .clickable { showCoverLightbox = true }
+                                .testTag("profile_cover_banner"),
+                        ) {
+                            CoverArtworkCanvas(
+                                coverPhotoData = profile.coverPhotoData,
+                                coverPreset = profile.coverPreset,
+                                theme = profileTheme,
+                                blurDp = profile.coverBlurLevel.toFloat(),
+                                scrimAlpha = (profile.coverScrimAlpha.coerceIn(15L, 80L)) / 100f,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            // Top status-bar readability gradient & smooth bottom fade into profile surface
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(92.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color.Black.copy(alpha = 0.54f), Color.Transparent),
                                         ),
                                     ),
-                                ),
-                        )
-                        Box(contentAlignment = Alignment.BottomEnd) {
-                            StoryRingAvatar(
-                                avatarData = profile.avatarData,
-                                fallbackInitial = profile.displayName.ifBlank { profile.username },
-                                size = 96.dp,
-                                ringState = if (activeStories.isNotEmpty()) StoryRingState.UNSEEN else StoryRingState.NONE,
-                                showOnlineDot = !isOwner && isPeerOnline,
-                                onClick = {
-                                    if (activeStories.isNotEmpty()) {
-                                        onOpenStories(activeStories, 0)
-                                    } else if (isOwner) {
-                                        showEditSheet = true
-                                    }
-                                },
                             )
-                            if (isOwner) {
-                                Box(
-                                    modifier = Modifier
-                                        .offset(x = (-2).dp, y = (-2).dp)
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFF20D5EC))
-                                        .border(2.5.dp, MaterialTheme.colorScheme.background, CircleShape)
-                                        .clickable { onOpenCreate() }
-                                        .testTag("profile_avatar_add_story"),
-                                    contentAlignment = Alignment.Center,
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(58.dp)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color.Transparent, MaterialTheme.colorScheme.background.copy(alpha = 0.85f)),
+                                        ),
+                                    ),
+                            )
+
+                            // Floating Translucent Glass Top Navigation Bar over Cover Photo
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                if (onBack != null) {
+                                    Surface(
+                                        onClick = onBack,
+                                        shape = CircleShape,
+                                        color = Color.Black.copy(alpha = 0.44f),
+                                        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
+                                        modifier = Modifier.size(38.dp).testTag("profile_back_btn"),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(20.dp))
+                                        }
+                                    }
+                                } else {
+                                    Surface(
+                                        onClick = { showSuggestedCreators = !showSuggestedCreators },
+                                        shape = CircleShape,
+                                        color = Color.Black.copy(alpha = 0.44f),
+                                        border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
+                                        modifier = Modifier.size(38.dp).testTag("profile_add_friends_btn"),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.PersonAdd,
+                                                contentDescription = "Add friends",
+                                                tint = if (showSuggestedCreators) TikTokHotPink else Color.White,
+                                                modifier = Modifier.size(19.dp),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.width(8.dp))
+
+                                // Center Frosted Display Name Pill
+                                Surface(
+                                    onClick = { if (isOwner) onSwitchAccount() },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color.Black.copy(alpha = 0.40f),
+                                    border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.20f)),
+                                    modifier = Modifier.weight(1f),
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = "Add to story",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(17.dp),
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (profile.privateAccount) {
+                                            Icon(Icons.Rounded.Lock, contentDescription = "Private account", tint = Color.White, modifier = Modifier.size(13.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                        }
+                                        Text(
+                                            text = profile.displayName.ifBlank { profile.username.ifBlank { "BanglaTok" } },
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (profile.verified) {
+                                            Spacer(Modifier.width(5.dp))
+                                            VerifiedBadge(size = 15.dp, onDarkMedia = true)
+                                        }
+                                        if (isAdminProfile) {
+                                            Spacer(Modifier.width(4.dp))
+                                            AdminBadge(size = 15.dp)
+                                        }
+                                        if (isOwner) {
+                                            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Switch account", tint = Color.White, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.width(8.dp))
+
+                                if (isOwner) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Surface(
+                                            onClick = onOpenDashboard,
+                                            shape = CircleShape,
+                                            color = Color.Black.copy(alpha = 0.44f),
+                                            border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
+                                            modifier = Modifier.size(36.dp).testTag("profile_views_studio_btn"),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Rounded.Visibility, contentDescription = "Profile views & studio", tint = Color.White, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = {
+                                                scope.launch {
+                                                    themePrefs.setThemeMode(if (themeMode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK)
+                                                }
+                                            },
+                                            shape = CircleShape,
+                                            color = Color.Black.copy(alpha = 0.44f),
+                                            border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
+                                            modifier = Modifier.size(36.dp).testTag("profile_theme_toggle"),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = if (ext.isDark) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                                    contentDescription = "Toggle theme",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = onOpenSettings,
+                                            shape = CircleShape,
+                                            color = Color.Black.copy(alpha = 0.44f),
+                                            border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
+                                            modifier = Modifier.size(36.dp).testTag("profile_settings_btn"),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Rounded.Menu, contentDescription = "Settings", tint = Color.White, modifier = Modifier.size(20.dp))
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Surface(
+                                            onClick = shareProfileAction,
+                                            shape = CircleShape,
+                                            color = Color.Black.copy(alpha = 0.44f),
+                                            border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
+                                            modifier = Modifier.size(36.dp).testTag("profile_top_share_btn"),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Rounded.Share, contentDescription = "Share profile", tint = Color.White, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = { showMoreSheet = true },
+                                            shape = CircleShape,
+                                            color = Color.Black.copy(alpha = 0.44f),
+                                            border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.22f)),
+                                            modifier = Modifier.size(36.dp).testTag("profile_more_btn"),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(Icons.Rounded.MoreHoriz, contentDescription = "More options", tint = Color.White, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Floating Translucent "Edit Cover" Glass Pill for Owner
+                            if (isOwner) {
+                                Surface(
+                                    onClick = { showCoverStudioSheet = true },
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = Color.Black.copy(alpha = 0.56f),
+                                    border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.30f)),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(end = 14.dp, bottom = 14.dp)
+                                        .testTag("profile_edit_cover_btn"),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Wallpaper,
+                                            contentDescription = "Edit cover photo",
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                        Text(
+                                            text = "Edit Cover",
+                                            color = Color.White,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        // Centered 98dp Overlapping Avatar resting cleanly across Cover Banner bottom edge
+                        Box(
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(114.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.background),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(contentAlignment = Alignment.BottomEnd) {
+                                    if (profile.avatarFrame.isNotBlank() && !profile.avatarFrame.equals("None", ignoreCase = true)) {
+                                        AnimatedProfileAvatarFrame(
+                                            avatarData = profile.avatarData,
+                                            fallbackInitial = profile.displayName.ifBlank { profile.username },
+                                            frameStyleId = profile.avatarFrame,
+                                            theme = profileTheme,
+                                            size = 98.dp,
+                                            ringState = if (activeStories.isNotEmpty()) StoryRingState.UNSEEN else StoryRingState.NONE,
+                                            onClick = {
+                                                if (activeStories.isNotEmpty()) {
+                                                    onOpenStories(activeStories, 0)
+                                                } else if (isOwner) {
+                                                    showEditSheet = true
+                                                }
+                                            },
+                                        )
+                                    } else {
+                                        StoryRingAvatar(
+                                            avatarData = profile.avatarData,
+                                            fallbackInitial = profile.displayName.ifBlank { profile.username },
+                                            size = 98.dp,
+                                            ringState = if (activeStories.isNotEmpty()) StoryRingState.UNSEEN else StoryRingState.NONE,
+                                            showOnlineDot = !isOwner && isPeerOnline,
+                                            onClick = {
+                                                if (activeStories.isNotEmpty()) {
+                                                    onOpenStories(activeStories, 0)
+                                                } else if (isOwner) {
+                                                    showEditSheet = true
+                                                }
+                                            },
+                                        )
+                                    }
+                                    if (isOwner) {
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(x = (-2).dp, y = (-2).dp)
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(0xFF20D5EC))
+                                                .border(2.5.dp, MaterialTheme.colorScheme.background, CircleShape)
+                                                .clickable { onOpenCreate() }
+                                                .testTag("profile_avatar_add_story"),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Add,
+                                                contentDescription = "Add to story",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(17.dp),
+                                            )
+                                        }
+                                    } else if (isPeerOnline && profile.avatarFrame.isNotBlank() && !profile.avatarFrame.equals("None", ignoreCase = true)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .offset(x = (-4).dp, y = (-4).dp)
+                                                .size(16.dp)
+                                                .clip(CircleShape)
+                                                .background(LumoraGreen)
+                                                .border(2.5.dp, MaterialTheme.colorScheme.background, CircleShape),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(6.dp))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
 
                     // TikTok @username Handle Row
                     Row(
@@ -865,6 +1047,7 @@ fun ProfileScreen(
                             }
                         }
                     }
+                    }
                 }
             }
 
@@ -1030,6 +1213,44 @@ fun ProfileScreen(
             profile = ownProfile,
             viewModel = viewModel,
             onDismiss = { showEditSheet = false },
+        )
+    }
+
+    // BanglaTok Cover Photo & Theme Studio Sheet
+    if (showCoverStudioSheet && isOwner) {
+        CoverPhotoStudioSheet(
+            profile = profile,
+            onDismiss = { showCoverStudioSheet = false },
+            onSave = { data, preset, blur, scrim, theme, frame ->
+                viewModel.saveCoverStudio(
+                    coverPhotoData = data,
+                    coverPreset = preset,
+                    coverBlurLevel = blur,
+                    coverScrimAlpha = scrim,
+                    profileTheme = theme,
+                    avatarFrame = frame,
+                ) {
+                    showCoverStudioSheet = false
+                }
+            },
+        )
+    }
+
+    // Full-Screen Zoomable Cover Photo Lightbox
+    if (showCoverLightbox) {
+        CoverPhotoLightboxDialog(
+            coverPhotoData = profile.coverPhotoData,
+            coverPreset = profile.coverPreset,
+            coverBlurLevel = profile.coverBlurLevel,
+            coverScrimAlpha = profile.coverScrimAlpha,
+            theme = profileTheme,
+            username = profile.username,
+            isOwner = isOwner,
+            onDismiss = { showCoverLightbox = false },
+            onOpenCoverStudio = {
+                showCoverLightbox = false
+                showCoverStudioSheet = true
+            },
         )
     }
 

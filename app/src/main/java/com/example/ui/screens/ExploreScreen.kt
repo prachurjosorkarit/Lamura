@@ -86,9 +86,12 @@ import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.TabularCounterStyle
 import com.example.ui.theme.TikTokHotPink
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.ui.components.BanglaTokPullToRefresh
 import com.example.util.PresenceUtils
 import com.example.viewmodel.LumoraViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 enum class DiscoverSearchTab(val label: String) {
     VIDEOS("Videos"),
@@ -96,6 +99,22 @@ enum class DiscoverSearchTab(val label: String) {
     SOUNDS("Sounds"),
     HASHTAGS("Hashtags"),
 }
+
+private data class DiscoverSpotlightSlide(
+    val badge: String,
+    val title: String,
+    val subtitle: String,
+    val actionLabel: String,
+    val mediaUrl: String,
+    val filterName: String,
+    val videoId: String?,
+    val actionTag: String,
+    val creatorAvatar: String,
+    val creatorHandle: String,
+    val creatorVerified: Boolean,
+    val viewsCount: Long,
+    val accentGradient: List<Color>,
+)
 
 @Composable
 fun ExploreScreen(
@@ -129,10 +148,12 @@ fun ExploreScreen(
     val followingIds = remember(following) { following.map { it.targetId }.toSet() }
     val recentSearches = settings?.recentSearches.orEmpty()
 
+    val scope = rememberCoroutineScope()
     var rawQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
     var debouncedQuery by remember(initialQuery) { mutableStateOf(initialQuery) }
     var activeSearchTab by remember { mutableStateOf(DiscoverSearchTab.VIDEOS) }
     var selectedCategory by remember { mutableStateOf("All") }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     // Debounced search (250ms)
     LaunchedEffect(rawQuery) {
@@ -272,91 +293,206 @@ fun ExploreScreen(
 
         if (debouncedQuery.isBlank()) {
             // ==================== DISCOVER HOME (PRE-SEARCH) ====================
-            LazyColumn(
+            BanglaTokPullToRefresh(
+                isRefreshing = isRefreshing,
+                onRefresh = {
+                    scope.launch {
+                        isRefreshing = true
+                        delay(650L)
+                        isRefreshing = false
+                        viewModel.showToast("Discover refreshed")
+                    }
+                },
                 modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(bottom = 104.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // 1. Auto-Sliding Hero Banner Carousel with iOS Pill Indicators
-                item(key = "promo_banners") {
-                    val banners = remember(platformConfig.broadcastBannerEnabled, platformConfig.broadcastBannerText, platformConfig.bannerActionTag) {
-                        buildList {
-                            if (platformConfig.broadcastBannerEnabled && platformConfig.broadcastBannerText.isNotBlank()) {
-                                add(
-                                    Triple(
-                                        platformConfig.broadcastBannerText,
-                                        platformConfig.bannerActionTag.ifBlank { "#BanglaTok" },
-                                        listOf(TikTokHotPink, Color(0xFF0066FF)),
-                                    ),
-                                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 112.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // 1. Auto-Sliding Cinematic Video Spotlight Banner Carousel
+                    item(key = "promo_banners") {
+                        val spotlightSlides = remember(
+                            allVideos,
+                            platformConfig.broadcastBannerEnabled,
+                            platformConfig.broadcastBannerText,
+                            platformConfig.bannerActionTag,
+                        ) {
+                            buildList {
+                                val topTrending = allVideos.take(4)
+                                if (platformConfig.broadcastBannerEnabled && platformConfig.broadcastBannerText.isNotBlank()) {
+                                    val backdrop = topTrending.firstOrNull()
+                                    add(
+                                        DiscoverSpotlightSlide(
+                                            badge = "OFFICIAL SPOTLIGHT",
+                                            title = platformConfig.broadcastBannerText,
+                                            subtitle = "BanglaTok Featured Announcement",
+                                            actionLabel = "Explore ${platformConfig.bannerActionTag.ifBlank { "#BanglaTok" }}",
+                                            mediaUrl = backdrop?.videoCoverData?.ifBlank { backdrop.mediaUrls.firstOrNull().orEmpty() }.orEmpty(),
+                                            filterName = backdrop?.filterName.orEmpty(),
+                                            videoId = null,
+                                            actionTag = platformConfig.bannerActionTag.ifBlank { "#BanglaTok" },
+                                            creatorAvatar = backdrop?.authorAvatar.orEmpty(),
+                                            creatorHandle = "banglatok",
+                                            creatorVerified = true,
+                                            viewsCount = backdrop?.viewsCount ?: 0L,
+                                            accentGradient = listOf(Color(0xFFA855F7), Color(0xFF3987FF)),
+                                        ),
+                                    )
+                                }
+                                topTrending.take(3).forEachIndexed { idx, post ->
+                                    val media = post.videoCoverData.ifBlank { post.mediaUrls.firstOrNull().orEmpty().ifBlank { post.id } }
+                                    val tag = post.hashtags.firstOrNull()?.let { "#$it" } ?: "#BanglaTok"
+                                    val badgeLabel = when (idx) {
+                                        0 -> "#1 VIDEO SPOTLIGHT"
+                                        1 -> "TRENDING NOW"
+                                        else -> "FEATURED CREATOR"
+                                    }
+                                    val palette = when (idx) {
+                                        0 -> listOf(Color(0xFFA855F7), Color(0xFF3987FF))
+                                        1 -> listOf(TikTokHotPink, Color(0xFFA855F7))
+                                        else -> listOf(Color(0xFF3987FF), AuroraCyan)
+                                    }
+                                    add(
+                                        DiscoverSpotlightSlide(
+                                            badge = badgeLabel,
+                                            title = post.caption.ifBlank { "Watch Trending Video on BanglaTok" },
+                                            subtitle = post.musicTitle.ifBlank { "Original Sound · @${post.authorUsername}" },
+                                            actionLabel = "Watch Now",
+                                            mediaUrl = media,
+                                            filterName = post.filterName,
+                                            videoId = post.id,
+                                            actionTag = tag,
+                                            creatorAvatar = post.authorAvatar,
+                                            creatorHandle = post.authorUsername,
+                                            creatorVerified = post.authorVerified,
+                                            viewsCount = post.viewsCount,
+                                            accentGradient = palette,
+                                        ),
+                                    )
+                                }
+                                if (isEmpty()) {
+                                    add(
+                                        DiscoverSpotlightSlide(
+                                            badge = "BANGLATOK SPOTLIGHT",
+                                            title = "Discover & Create Trending Videos in Bangladesh",
+                                            subtitle = "Upload your first clip to appear in Spotlight",
+                                            actionLabel = "Explore #BanglaTok",
+                                            mediaUrl = "",
+                                            filterName = "",
+                                            videoId = null,
+                                            actionTag = "#BanglaTok",
+                                            creatorAvatar = "",
+                                            creatorHandle = "banglatok",
+                                            creatorVerified = true,
+                                            viewsCount = 0L,
+                                            accentGradient = listOf(Color(0xFFA855F7), Color(0xFF3987FF)),
+                                        ),
+                                    )
+                                }
                             }
-                            add(Triple("BanglaTok Creator Challenge 🎬 Win Official Verified Badge!", "#BanglaTok", listOf(Color(0xFF0066FF), AuroraCyan)))
-                            add(Triple("Trending Acoustic & Lo-Fi Sounds in Dhaka 🎵", "#DhakaMusic", listOf(Color(0xFF7B2CBF), TikTokHotPink)))
-                            add(Triple("Late-Night Dhaka Street Food & Travel Reels 🍜", "#DhakaFood", listOf(Color(0xFF0E9F6E), Color(0xFF0066FF))))
                         }
-                    }
-                    val pagerState = rememberPagerState(pageCount = { banners.size })
-                    LaunchedEffect(banners.size) {
-                        if (banners.size > 1) {
-                            while (true) {
-                                delay(4200L)
-                                val nextPage = (pagerState.currentPage + 1) % banners.size
-                                pagerState.animateScrollToPage(nextPage)
+
+                        val pagerState = rememberPagerState(pageCount = { spotlightSlides.size })
+                        LaunchedEffect(spotlightSlides.size) {
+                            if (spotlightSlides.size > 1) {
+                                while (true) {
+                                    delay(4500L)
+                                    val nextPage = (pagerState.currentPage + 1) % spotlightSlides.size
+                                    pagerState.animateScrollToPage(nextPage)
+                                }
                             }
                         }
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        HorizontalPager(
-                            state = pagerState,
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                            pageSpacing = 10.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("discover_hero_carousel"),
-                        ) { page ->
-                            val (title, actionTag, gradient) = banners[page]
-                            Box(
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            HorizontalPager(
+                                state = pagerState,
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                pageSpacing = 12.dp,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(132.dp)
-                                    .clip(RoundedCornerShape(22.dp))
-                                    .background(Brush.linearGradient(gradient))
-                                    .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(22.dp))
-                                    .clickable {
-                                        rawQuery = actionTag
-                                        viewModel.recordRecentSearch(actionTag)
-                                    }
-                                    .padding(18.dp),
-                            ) {
-                                // Decorative subtle glass orb in corner
+                                    .testTag("discover_hero_carousel"),
+                            ) { page ->
+                                val slide = spotlightSlides[page]
                                 Box(
                                     modifier = Modifier
-                                        .size(110.dp)
-                                        .align(Alignment.TopEnd)
-                                        .clip(CircleShape)
-                                        .background(Color.White.copy(alpha = 0.12f)),
-                                )
-                                Column(
-                                    modifier = Modifier.fillMaxSize(),
-                                    verticalArrangement = Arrangement.SpaceBetween,
+                                        .fillMaxWidth()
+                                        .height(208.dp)
+                                        .clip(RoundedCornerShape(24.dp))
+                                        .background(Brush.linearGradient(slide.accentGradient))
+                                        .border(
+                                            width = 1.1.dp,
+                                            brush = Brush.linearGradient(
+                                                listOf(
+                                                    Color.White.copy(alpha = 0.34f),
+                                                    slide.accentGradient.first().copy(alpha = 0.55f),
+                                                    slide.accentGradient.last().copy(alpha = 0.45f),
+                                                ),
+                                            ),
+                                            shape = RoundedCornerShape(24.dp),
+                                        )
+                                        .clickable {
+                                            if (slide.videoId != null) {
+                                                onOpenVideo(slide.videoId)
+                                            } else {
+                                                rawQuery = slide.actionTag
+                                                viewModel.recordRecentSearch(slide.actionTag)
+                                            }
+                                        },
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    // Full-bleed video cover backdrop
+                                    if (slide.mediaUrl.isNotBlank()) {
+                                        LumoraMediaSurface(
+                                            mediaUrl = slide.mediaUrl,
+                                            filterName = slide.filterName,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    }
+                                    // Rich cinematic dark readability scrim
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    0.0f to Color.Black.copy(alpha = 0.38f),
+                                                    0.42f to Color.Black.copy(alpha = 0.18f),
+                                                    0.74f to Color.Black.copy(alpha = 0.68f),
+                                                    1.0f to Color(0xEE080811),
+                                                ),
+                                            ),
+                                    )
+
+                                    // Top Row: Spotlight Glass Badge + View Count Pill
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .align(Alignment.TopCenter)
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
                                         Surface(
-                                            color = Color.Black.copy(alpha = 0.26f),
+                                            color = Color.Black.copy(alpha = 0.54f),
                                             shape = RoundedCornerShape(999.dp),
+                                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f)),
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                             ) {
-                                                Icon(Icons.Filled.Campaign, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                                Icon(
+                                                    imageVector = if (slide.videoId != null) Icons.Filled.LocalFireDepartment else Icons.Filled.Campaign,
+                                                    contentDescription = null,
+                                                    tint = if (slide.videoId != null) TikTokHotPink else Color(0xFF3987FF),
+                                                    modifier = Modifier.size(13.dp),
+                                                )
                                                 Spacer(Modifier.width(5.dp))
                                                 Text(
-                                                    "SPOTLIGHT",
+                                                    text = slide.badge,
                                                     color = Color.White,
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.ExtraBold,
@@ -364,54 +500,151 @@ fun ExploreScreen(
                                                 )
                                             }
                                         }
+
+                                        if (slide.viewsCount > 0L) {
+                                            Surface(
+                                                color = Color.Black.copy(alpha = 0.52f),
+                                                shape = RoundedCornerShape(999.dp),
+                                                border = BorderStroke(0.7.dp, Color.White.copy(alpha = 0.2f)),
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.PlayArrow,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(13.dp),
+                                                    )
+                                                    Spacer(Modifier.width(3.dp))
+                                                    Text(
+                                                        text = formatCompactCount(slide.viewsCount),
+                                                        color = Color.White,
+                                                        style = TabularCounterStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                    Text(
-                                        text = title,
-                                        color = Color.White,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+
+                                    // Center Glass Play Button on Video Slides
+                                    if (slide.videoId != null) {
+                                        Surface(
+                                            color = Color.Black.copy(alpha = 0.44f),
+                                            shape = CircleShape,
+                                            border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.52f)),
+                                            modifier = Modifier
+                                                .align(Alignment.Center)
+                                                .size(50.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.PlayArrow,
+                                                    contentDescription = "Play spotlight video",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(28.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    // Bottom Metadata Row: Headline + Creator Info + Action Pill
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .align(Alignment.BottomStart)
+                                            .padding(horizontal = 15.dp, vertical = 13.dp),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp),
+                                    ) {
                                         Text(
-                                            text = "Explore $actionTag →",
-                                            color = Color.White.copy(alpha = 0.94f),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
+                                            text = slide.title,
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f),
+                                            ) {
+                                                StoryRingAvatar(
+                                                    avatarData = slide.creatorAvatar,
+                                                    fallbackInitial = slide.creatorHandle,
+                                                    size = 24.dp,
+                                                    ringState = StoryRingState.NONE,
+                                                )
+                                                Spacer(Modifier.width(7.dp))
+                                                Text(
+                                                    text = "@${slide.creatorHandle}",
+                                                    color = Color.White.copy(alpha = 0.94f),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (slide.creatorVerified) {
+                                                    Spacer(Modifier.width(4.dp))
+                                                    VerifiedBadge(size = 13.dp, onDarkMedia = true)
+                                                }
+                                            }
+                                            Spacer(Modifier.width(8.dp))
+                                            Surface(
+                                                color = Color.White.copy(alpha = 0.18f),
+                                                shape = RoundedCornerShape(999.dp),
+                                                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.34f)),
+                                            ) {
+                                                Text(
+                                                    text = "${slide.actionLabel} →",
+                                                    color = Color.White,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // iOS Animated Pill Dots
+                            if (spotlightSlides.size > 1) {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    repeat(spotlightSlides.size) { index ->
+                                        val active = pagerState.currentPage == index
+                                        val dotWidth by animateDpAsState(
+                                            targetValue = if (active) 24.dp else 6.dp,
+                                            label = "discover_dot_width_$index",
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .height(6.dp)
+                                                .width(dotWidth)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(
+                                                    if (active) Brush.horizontalGradient(listOf(Color(0xFFA855F7), Color(0xFF3987FF)))
+                                                    else Brush.horizontalGradient(
+                                                        listOf(
+                                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
+                                                        ),
+                                                    ),
+                                                ),
                                         )
                                     }
                                 }
                             }
                         }
-
-                        // iOS Animated Pill Dots
-                        if (banners.size > 1) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                repeat(banners.size) { index ->
-                                    val active = pagerState.currentPage == index
-                                    val dotWidth by animateDpAsState(
-                                        targetValue = if (active) 22.dp else 6.dp,
-                                        label = "discover_dot_width_$index",
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .height(6.dp)
-                                            .width(dotWidth)
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(
-                                                if (active) TikTokHotPink
-                                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.24f),
-                                            ),
-                                    )
-                                }
-                            }
-                        }
                     }
-                }
 
                 // Recent Searches
                 if (recentSearches.isNotEmpty()) {
@@ -684,6 +917,7 @@ fun ExploreScreen(
                         }
                     }
                 }
+            }
             }
         } else {
             // ==================== ACTIVE DEBOUNCED SEARCH RESULTS ====================

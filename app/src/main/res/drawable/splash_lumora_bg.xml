@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/black" />
+    <item android:drawable="@color/splash_obsidian_bg" />
     <item
-        android:width="180dp"
-        android:height="180dp"
-        android:drawable="@drawable/logo_banglatok_icon"
+        android:width="108dp"
+        android:height="108dp"
+        android:drawable="@drawable/ic_stat_banglatok"
         android:gravity="center" />
 </layer-list>

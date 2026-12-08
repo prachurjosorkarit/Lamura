@@ -3,97 +3,90 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.AdminPanelSettings
-import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DataUsage
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.PersonOff
-import androidx.compose.material.icons.filled.PhoneAndroid
-import androidx.compose.material.icons.filled.Policy
-import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material.icons.filled.Stars
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SwitchAccount
-import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.WifiTethering
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.MarkChatRead
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -101,65 +94,70 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.example.BuildConfig
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferences
 import com.example.data.model.AccountType
 import com.example.data.model.PrivateUserSettings
-import com.example.data.model.PublicProfile
 import com.example.data.model.UiState
+import com.example.data.model.VideoQualityOption
 import com.example.ui.components.AdminBadge
 import com.example.ui.components.AdminCrownPill
-import com.example.ui.components.LiquidGlassSurface
-import com.example.ui.components.LumoraLogoMark
+import com.example.ui.components.BanglaTokFramelessLogo
+import com.example.ui.components.BanglaTokUpdateAvailableSheet
 import com.example.ui.components.StoryRingAvatar
 import com.example.ui.components.StoryRingState
 import com.example.ui.components.VerifiedBadge
-import com.example.ui.components.formatRelativeTime
-import com.example.ui.theme.AuroraBrush
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.LocalLumoraColors
 import com.example.ui.theme.LumoraBlue
 import com.example.ui.theme.LumoraGreen
 import com.example.ui.theme.LumoraHeartRed
+import com.example.ui.theme.TikTokHotPink
+import com.example.util.BanglaTokBackgroundSyncWorker
+import com.example.util.BanglaTokNotificationHelper
 import com.example.viewmodel.LumoraViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-private enum class SettingsSheet {
-    ACCOUNTS_CENTER,
-    YOUR_ACTIVITY,
-    NOTIFICATIONS,
-    TIME_MANAGEMENT,
+private const val DEVELOPER_PHOTO_URL =
+    "https://pictureurl.com/api/storage/file?key=u%2Fanon%2F9056917a-86a0-4786-8b01-56cdd84b8a34-img_launcher_icon_1788283637356.jpg"
+private const val DEVELOPER_EMAIL = "prachurjosorkarporosh@gmail.com"
+private val NeonPurple = Color(0xFFA855F7)
+private val ElectricBlue = Color(0xFF3987FF)
+
+private enum class SettingsModal {
+    SAFETY_LISTS,
+    SECURITY_HISTORY,
+    VIDEO_QUALITY,
+    COMMENT_CONTROLS,
     ACCOUNT_TYPE,
-    VERIFIED_INFO,
-    ACCOUNT_PRIVACY,
-    CLOSE_FRIENDS,
-    BLOCKED,
-    HIDE_STORY_LIVE,
-    MESSAGES_REPLIES,
-    INTERACTIONS,
-    RESTRICTED,
-    HIDDEN_WORDS,
-    FAVORITES,
-    MUTED,
-    LIKE_COUNTS,
-    APPEARANCE,
-    DEVICE_PERMISSIONS,
-    ACCESSIBILITY_LANG,
-    DATA_MEDIA,
-    ACCOUNT_STATUS,
-    LEGAL,
-    ABOUT,
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -180,33 +178,63 @@ fun SettingsScreen(
     val ext = LocalLumoraColors.current
 
     val themeMode by themePrefs.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.DARK)
-    val knownAccounts by themePrefs.knownAccounts.collectAsStateWithLifecycle(initialValue = emptyList())
     val savedVideoQuality by themePrefs.videoQuality.collectAsStateWithLifecycle(initialValue = "Auto")
+    val autoCheckUpdates by themePrefs.autoCheckUpdates.collectAsStateWithLifecycle(initialValue = true)
+    val backgroundAlertsEnabled by themePrefs.backgroundAlertsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val autoScrollVideos by themePrefs.autoScrollVideos.collectAsStateWithLifecycle(initialValue = false)
     val localLoginHistory by themePrefs.loginHistory.collectAsStateWithLifecycle(initialValue = emptyList())
+
     val ownProfileState by viewModel.ownProfileState.collectAsStateWithLifecycle()
     val publicProfiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
     val settingsOrNull by viewModel.privateSettings.collectAsStateWithLifecycle()
+    val platformConfig by viewModel.platformConfig.collectAsStateWithLifecycle()
     val ownPosts by viewModel.ownPosts.collectAsStateWithLifecycle()
     val ownStories by viewModel.ownStories.collectAsStateWithLifecycle()
     val savedCollections by viewModel.savedCollections.collectAsStateWithLifecycle()
     val following by viewModel.following.collectAsStateWithLifecycle()
     val followers by viewModel.followers.collectAsStateWithLifecycle()
     val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
-    val videoBackendLabel by viewModel.videoStorageBackendLabelFlow.collectAsStateWithLifecycle()
 
     val profile = (ownProfileState as? UiState.Success)?.data ?: viewModel.currentProfileOrFallback()
     val settings = settingsOrNull ?: PrivateUserSettings(userId = viewModel.currentUserId)
 
     var searchQuery by remember { mutableStateOf("") }
-    var activeSheet by remember { mutableStateOf<SettingsSheet?>(null) }
+    var activeModal by remember { mutableStateOf<SettingsModal?>(null) }
+    var showUpdateSheet by remember { mutableStateOf(false) }
+    var showDevPhotoLightbox by remember { mutableStateOf(false) }
+    var cacheBytes by remember { mutableLongStateOf(0L) }
+    var isClearingCache by remember { mutableStateOf(false) }
+    var lastSyncMs by remember { mutableLongStateOf(BanglaTokNotificationHelper.getLastBackgroundSyncMs(context)) }
+    var isSyncingNow by remember { mutableStateOf(false) }
+
+    var hasNotifPermission by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED,
+        )
+    }
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        hasNotifPermission = granted
         if (granted) {
-            viewModel.showToast("Notification permission granted")
+            BanglaTokBackgroundSyncWorker.schedulePeriodicSync(context)
+            BanglaTokBackgroundSyncWorker.triggerImmediateSync(context)
+            viewModel.showToast("Phone alerts enabled")
+        } else {
+            viewModel.showToast("Notification permission denied")
         }
     }
+
+    LaunchedEffect(Unit) {
+        cacheBytes = withContext(Dispatchers.IO) { computeDirectoryBytes(context.cacheDir) }
+    }
+
+    val updateAvailable = platformConfig.latestVersionCode > BuildConfig.VERSION_CODE
+    val iosCanvasBg = if (ext.isDark) Color(0xFF0A0A12) else Color(0xFFF2F2F7)
+    val iosCardBg = if (ext.isDark) Color(0xFF141522) else Color.White
+    val iosCardBorder = if (ext.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
 
     fun matches(vararg keywords: String): Boolean {
         val q = searchQuery.trim()
@@ -214,50 +242,73 @@ fun SettingsScreen(
         return keywords.any { it.contains(q, ignoreCase = true) }
     }
 
-    val totalSavedPosts = remember(savedCollections) { savedCollections.sumOf { it.postIds.size } }
-    val themeLabel = when (themeMode) {
-        ThemeMode.DARK -> "Dark"
-        ThemeMode.LIGHT -> "Light"
-        ThemeMode.SYSTEM -> "System"
+    fun shareBanglaTokApp() {
+        val url = platformConfig.updateDownloadUrl.trim()
+            .takeIf { it.startsWith("http://") || it.startsWith("https://") }
+            ?: "https://banglatok.app"
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, "Join me on BanglaTok!")
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "Watch & create short videos with me on BanglaTok (@${profile.username.ifBlank { "banglatok" }})! $url",
+            )
+        }
+        context.startActivity(Intent.createChooser(shareIntent, "Share BanglaTok"))
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(iosCanvasBg)
             .statusBarsPadding(),
     ) {
-        // Top Header Bar
+        // Clean iOS Top Bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
-                .padding(horizontal = 6.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back_btn")) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier
+                    .size(44.dp)
+                    .testTag("settings_back_btn"),
+            ) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
             }
             Text(
-                text = "Settings and activity",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                text = "Settings",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.4).sp,
                 modifier = Modifier.weight(1f),
+            )
+            BanglaTokFramelessLogo(
+                size = 28.dp,
+                onDarkSurface = ext.isDark,
+                animated = true,
+                glowing = false,
+                modifier = Modifier.padding(end = 10.dp),
             )
         }
 
-        // Authentic Compact Search Pill Bar
-        Box(
+        // Compact Rounded Pill Search Bar
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = if (ext.isDark) Color(0xFF1A1C2B) else Color(0xFFE5E5EA),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-                .height(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart,
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .height(40.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Search,
                     contentDescription = null,
@@ -267,15 +318,22 @@ fun SettingsScreen(
                 Spacer(Modifier.width(8.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     if (searchQuery.isEmpty()) {
-                        Text("Search", style = MaterialTheme.typography.bodyMedium, color = ext.secondaryText)
+                        Text(
+                            text = "Search settings, updates, privacy…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.secondaryText,
+                            maxLines = 1,
+                        )
                     }
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onBackground),
-                        cursorBrush = SolidColor(LumoraBlue),
-                        modifier = Modifier.fillMaxWidth().testTag("settings_search_input"),
+                        cursorBrush = SolidColor(ElectricBlue),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_search_input"),
                     )
                 }
                 if (searchQuery.isNotEmpty()) {
@@ -293,1080 +351,1144 @@ fun SettingsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 36.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // 1. YOUR ACCOUNT — ACCOUNTS CENTER
-            if (matches("accounts center", "password", "security", "personal details", "2fa", "login")) {
-                item {
-                    SettingsSectionHeader("Your account", trailingLabel = "Lumora")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { activeSheet = SettingsSheet.ACCOUNTS_CENTER }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AccountCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(28.dp),
-                        )
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("Accounts Center", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "Password, security, personal details, multi-account",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryText,
+            // 1. ACCOUNT HERO GROUP CARD
+            if (matches("profile", "account", "creator", "channels", "studio", "dashboard")) {
+                item(key = "group_account_hero") {
+                    IosSettingsGroupCard(cardColor = iosCardBg, borderColor = iosCardBorder) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            StoryRingAvatar(
+                                avatarData = profile.avatarData,
+                                fallbackInitial = profile.displayName.ifBlank { profile.username },
+                                size = 56.dp,
+                                ringState = StoryRingState.UNSEEN,
                             )
+                            Spacer(Modifier.width(13.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = profile.displayName.ifBlank { profile.username },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (profile.verified) {
+                                        Spacer(Modifier.width(4.dp))
+                                        VerifiedBadge(size = 15.dp)
+                                    }
+                                    if (isAdmin) {
+                                        Spacer(Modifier.width(4.dp))
+                                        AdminBadge(size = 15.dp)
+                                    }
+                                }
+                                Text(
+                                    text = "@${profile.username.ifBlank { "banglatok" }} · ${settings.email.ifBlank { "Google Account" }}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.secondaryText,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Surface(
+                                    onClick = { activeModal = SettingsModal.ACCOUNT_TYPE },
+                                    color = NeonPurple.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(999.dp),
+                                    border = BorderStroke(0.7.dp, NeonPurple.copy(alpha = 0.36f)),
+                                ) {
+                                    Text(
+                                        text = "${profile.accountType.lowercase().replaceFirstChar { it.uppercase() }} Account ▾",
+                                        color = NeonPurple,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                    )
+                                }
+                            }
                         }
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = ext.secondaryText,
-                        )
-                    }
-                    Text(
-                        text = "Manage your connected experiences and account settings across Lumora.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryText,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                    SettingsSectionDivider()
-                }
-            }
 
-            // 2. HOW YOU USE LUMORA
-            val showHowYouUse = matches("saved", "archive", "your activity", "notifications", "time management", "daily limit", "download data")
-            if (showHowYouUse) {
-                item { SettingsSectionHeader("How you use Lumora") }
-                if (matches("saved", "collections", "bookmarks")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.BookmarkBorder,
-                            title = "Saved",
-                            badge = if (totalSavedPosts > 0) "$totalSavedPosts" else null,
-                            onClick = { activeSheet = SettingsSheet.YOUR_ACTIVITY },
-                        )
-                    }
-                }
-                if (matches("archive", "stories archive")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Archive,
-                            title = "Archive",
-                            badge = if (ownStories.isNotEmpty()) "${ownStories.size}" else null,
-                            onClick = { activeSheet = SettingsSheet.YOUR_ACTIVITY },
-                        )
-                    }
-                }
-                if (matches("your activity", "activity", "download", "export", "likes", "comments")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.History,
-                            title = "Your activity",
-                            onClick = { activeSheet = SettingsSheet.YOUR_ACTIVITY },
-                        )
-                    }
-                }
-                if (matches("notifications", "push", "alerts", "likes", "messages")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.NotificationsNone,
-                            title = "Notifications",
-                            onClick = { activeSheet = SettingsSheet.NOTIFICATIONS },
-                        )
-                    }
-                }
-                if (matches("time management", "daily limit", "screen time", "break")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.AccessTime,
-                            title = "Time management",
-                            badge = if (settings.dailyLimitMinutes > 0) "${settings.dailyLimitMinutes}m" else "Off",
-                            onClick = { activeSheet = SettingsSheet.TIME_MANAGEMENT },
-                        )
-                    }
-                }
-                item { SettingsSectionDivider() }
-            }
+                        IosGroupDivider(insetStart = 16.dp)
 
-            // 3. FOR PROFESSIONALS
-            val showPro = matches("professional", "dashboard", "creator", "business", "account type", "verified", "channels")
-            if (showPro) {
-                item { SettingsSectionHeader("For professionals") }
-                if (matches("professional", "dashboard", "insights", "analytics", "drafts")) {
-                    item {
-                        SettingsActionRow(
+                        IosNavRow(
                             icon = Icons.Filled.BarChart,
-                            title = "Creator tools and insights",
+                            iconBg = Color(0xFF7C3AED),
+                            title = "Creator Studio & Insights",
+                            subtitle = "Analytics, drafts & audience growth",
                             onClick = onOpenDashboard,
                         )
-                    }
-                }
-                if (matches("channels", "broadcast", "communities")) {
-                    item {
-                        SettingsActionRow(
+                        IosGroupDivider()
+                        IosNavRow(
                             icon = Icons.Filled.Campaign,
-                            title = "Broadcast channels & communities",
+                            iconBg = Color(0xFF0EA5E9),
+                            title = "Broadcast Channels",
+                            subtitle = "Manage & join BanglaTok communities",
                             onClick = onOpenChannels,
                         )
                     }
                 }
-                if (matches("account type", "personal", "creator", "business", "switch")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.SwitchAccount,
-                            title = "Account type and tools",
-                            badge = profile.accountType.lowercase().replaceFirstChar { it.uppercase() },
-                            onClick = { activeSheet = SettingsSheet.ACCOUNT_TYPE },
-                        )
-                    }
-                }
-                if (matches("verified", "badge")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Verified,
-                            title = "Lumora Verified",
-                            badge = if (profile.verified) "Active" else null,
-                            onClick = { activeSheet = SettingsSheet.VERIFIED_INFO },
-                        )
-                    }
-                }
-                item { SettingsSectionDivider() }
             }
 
-            // 4. WHO CAN SEE YOUR CONTENT
-            val showWhoCanSee = matches("account privacy", "private", "public", "close friends", "blocked", "hide story")
-            if (showWhoCanSee) {
-                item { SettingsSectionHeader("Who can see your content") }
-                if (matches("account privacy", "private", "public")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Lock,
-                            title = "Account privacy",
-                            badge = if (profile.privateAccount) "Private" else "Public",
-                            onClick = { activeSheet = SettingsSheet.ACCOUNT_PRIVACY },
-                        )
-                    }
-                }
-                if (matches("close friends", "green ring")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Stars,
-                            title = "Close Friends",
-                            badge = "${settings.closeFriendIds.size}",
-                            onClick = { activeSheet = SettingsSheet.CLOSE_FRIENDS },
-                        )
-                    }
-                }
-                if (matches("blocked", "block")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Block,
-                            title = "Blocked",
-                            badge = "${settings.blockedIds.size}",
-                            onClick = { activeSheet = SettingsSheet.BLOCKED },
-                        )
-                    }
-                }
-                if (matches("hide story", "live")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.VisibilityOff,
-                            title = "Hide story and live",
-                            badge = "${settings.mutedIds.size}",
-                            onClick = { activeSheet = SettingsSheet.HIDE_STORY_LIVE },
-                        )
-                    }
-                }
-                item { SettingsSectionDivider() }
-            }
-
-            // 5. HOW OTHERS CAN INTERACT WITH YOU
-            val showInteract = matches("messages", "story replies", "activity status", "read receipts", "tags", "mentions", "comments", "sharing", "remixes", "restricted", "hidden words")
-            if (showInteract) {
-                item { SettingsSectionHeader("How others can interact with you") }
-                if (matches("messages", "story replies", "activity status", "read receipts")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.AutoMirrored.Filled.Chat,
-                            title = "Messages and story replies",
-                            onClick = { activeSheet = SettingsSheet.MESSAGES_REPLIES },
-                        )
-                    }
-                }
-                if (matches("tags", "mentions")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.AlternateEmail,
-                            title = "Tags and mentions",
-                            onClick = { activeSheet = SettingsSheet.INTERACTIONS },
-                        )
-                    }
-                }
-                if (matches("comments")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Comment,
-                            title = "Comments",
-                            onClick = { activeSheet = SettingsSheet.INTERACTIONS },
-                        )
-                    }
-                }
-                if (matches("sharing", "remixes", "reuse")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Repeat,
-                            title = "Sharing and reuse",
-                            onClick = { activeSheet = SettingsSheet.INTERACTIONS },
-                        )
-                    }
-                }
-                if (matches("restricted", "restrict")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.PersonOff,
-                            title = "Restricted",
-                            badge = "${settings.restrictedIds.size}",
-                            onClick = { activeSheet = SettingsSheet.RESTRICTED },
-                        )
-                    }
-                }
-                if (matches("hidden words", "filter", "keywords")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.VisibilityOff,
-                            title = "Hidden Words",
-                            badge = "${settings.hiddenWords.size}",
-                            onClick = { activeSheet = SettingsSheet.HIDDEN_WORDS },
-                        )
-                    }
-                }
-                item { SettingsSectionDivider() }
-            }
-
-            // 6. WHAT YOU SEE
-            val showWhatYouSee = matches("favorites", "muted", "like", "share counts", "hide likes")
-            if (showWhatYouSee) {
-                item { SettingsSectionHeader("What you see") }
-                if (matches("favorites", "star")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.StarBorder,
-                            title = "Favorites",
-                            badge = "${settings.favoriteIds.size}",
-                            onClick = { activeSheet = SettingsSheet.FAVORITES },
-                        )
-                    }
-                }
-                if (matches("muted", "mute")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.NotificationsOff,
-                            title = "Muted accounts",
-                            badge = "${settings.mutedIds.size}",
-                            onClick = { activeSheet = SettingsSheet.MUTED },
-                        )
-                    }
-                }
-                if (matches("like", "share counts", "hide likes")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.FavoriteBorder,
-                            title = "Like and share counts",
-                            badge = if (settings.hideLikeCountsDefault) "Hidden" else "Visible",
-                            onClick = { activeSheet = SettingsSheet.LIKE_COUNTS },
-                        )
-                    }
-                }
-                item { SettingsSectionDivider() }
-            }
-
-            // 7. YOUR APP AND MEDIA
-            val showAppMedia = matches("theme", "dark", "light", "appearance", "permissions", "accessibility", "captions", "language", "data usage", "media quality", "high quality")
-            if (showAppMedia) {
-                item { SettingsSectionHeader("Your app and media") }
-                if (matches("theme", "dark", "light", "appearance")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.DarkMode,
-                            title = "Theme & Appearance",
-                            badge = themeLabel,
-                            testTagName = "settings_theme_row",
-                            onClick = { activeSheet = SettingsSheet.APPEARANCE },
-                        )
-                    }
-                }
-                if (matches("device permissions", "camera", "permissions")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.PhoneAndroid,
-                            title = "Device permissions",
-                            onClick = { activeSheet = SettingsSheet.DEVICE_PERMISSIONS },
-                        )
-                    }
-                }
-                if (matches("accessibility", "captions", "language", "translations")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.ClosedCaption,
-                            title = "Accessibility and translations",
-                            badge = settings.languageCode.uppercase(),
-                            onClick = { activeSheet = SettingsSheet.ACCESSIBILITY_LANG },
-                        )
-                    }
-                }
-                if (matches("data usage", "media quality", "data saver", "high quality")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.DataUsage,
-                            title = "Media quality & data usage",
-                            badge = if (settings.dataSaverEnabled) "Saver" else "HD",
-                            onClick = { activeSheet = SettingsSheet.DATA_MEDIA },
-                        )
-                    }
-                }
-                item { SettingsSectionDivider() }
-            }
-
-            // 8. MORE INFO AND SUPPORT
-            val showInfo = matches("help", "account status", "privacy center", "terms", "guidelines", "about", "lumora")
-            if (showInfo) {
-                item { SettingsSectionHeader("More info and support") }
-                if (matches("account status", "help", "support")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.AutoMirrored.Filled.HelpOutline,
-                            title = "Account Status & Help",
-                            onClick = { activeSheet = SettingsSheet.ACCOUNT_STATUS },
-                        )
-                    }
-                }
-                if (matches("privacy", "terms", "guidelines", "policy")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Policy,
-                            title = "Privacy Center & Policies",
-                            onClick = { activeSheet = SettingsSheet.LEGAL },
-                        )
-                    }
-                }
-                if (matches("about", "version", "lumora", "creator")) {
-                    item {
-                        SettingsActionRow(
-                            icon = Icons.Filled.Info,
-                            title = "About",
-                            badge = "v1.0.0",
-                            onClick = { activeSheet = SettingsSheet.ABOUT },
-                        )
-                    }
-                }
-                item { SettingsSectionDivider() }
-            }
-
-            // ROLE-GUARDED ADMIN SECTION
-            if (isAdmin && matches("admin", "moderation", "reports", "verify", "cloud", "sql", "video")) {
-                item {
-                    SettingsSectionHeader("Administration")
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Color(0xFF14110B))
-                            .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.65f), RoundedCornerShape(18.dp))
-                            .testTag("open_admin_center_btn")
-                            .clickable { onOpenAdmin() }
-                            .padding(14.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AdminBadge(size = 32.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("BanglaTok Admin Panel", color = Color.White, fontWeight = FontWeight.Bold)
-                                    AdminCrownPill(label = "ADMIN")
+            // 2. ROLE-GUARDED ADMIN COMMAND CENTER CARD
+            if (isAdmin && matches("admin", "moderation", "reports", "update", "release", "verify")) {
+                item(key = "group_admin") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IosSectionLabel("ADMINISTRATION")
+                        Surface(
+                            onClick = onOpenAdmin,
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color(0xFF16120A),
+                            border = BorderStroke(1.1.dp, Color(0xFFF59E0B).copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("open_admin_center_btn"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AdminBadge(size = 34.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = "BanglaTok Admin Panel",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                        AdminCrownPill(label = "ADMIN")
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = "Publish App Updates, Users, Moderation & Spotlight",
+                                        color = Color(0xFFFDE68A).copy(alpha = 0.85f),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
                                 }
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    "Users, Video Moderation, Trending, Banners, Categories & Analytics",
-                                    color = Color(0xFFFDE68A).copy(alpha = 0.85f),
-                                    style = MaterialTheme.typography.labelSmall,
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = Color(0xFFFBBF24),
                                 )
                             }
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color(0xFFFBBF24))
                         }
                     }
-                    SettingsSectionDivider()
                 }
             }
 
-            // 9. LOGIN SECTION
-            if (matches("login", "add account", "log out", "sign out", "switch")) {
-                item {
-                    SettingsSectionHeader("Login")
-                    Text(
-                        text = "Add or switch account",
-                        color = LumoraBlue,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSignOut() }
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
-                    )
-                    Text(
-                        text = "Log out @${profile.username.ifBlank { "account" }}",
-                        color = LumoraHeartRed,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("settings_sign_out_btn")
-                            .clickable { onSignOut() }
-                            .padding(horizontal = 16.dp, vertical = 13.dp),
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        com.example.ui.components.BanglaTokBannerLogo(height = 42.dp)
+            // 3. APPEARANCE & PLAYBACK GROUP
+            if (matches("theme", "dark", "light", "appearance", "video", "quality", "auto scroll", "hd", "data saver", "captions")) {
+                item(key = "group_appearance_playback") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IosSectionLabel("APPEARANCE & PLAYBACK")
+                        IosSettingsGroupCard(cardColor = iosCardBg, borderColor = iosCardBorder) {
+                            // Segmented Light / Dark / System Picker
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 13.dp)
+                                    .testTag("settings_theme_row"),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IosIconBadge(icon = Icons.Filled.DarkMode, bgColor = Color(0xFF5856D6))
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = "Theme",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (ext.isDark) Color(0xFF0E0F18) else Color(0xFFEBEBF0),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(3.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        listOf(
+                                            ThemeMode.LIGHT to "Light",
+                                            ThemeMode.DARK to "Dark",
+                                            ThemeMode.SYSTEM to "System",
+                                        ).forEach { (mode, label) ->
+                                            val active = themeMode == mode
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .then(
+                                                        if (active) Modifier.background(Brush.horizontalGradient(listOf(NeonPurple, ElectricBlue)))
+                                                        else Modifier,
+                                                    )
+                                                    .clickable {
+                                                        scope.launch { themePrefs.setThemeMode(mode) }
+                                                    }
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (active) Color.White else ext.secondaryText,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            IosGroupDivider()
+
+                            IosToggleRow(
+                                icon = Icons.Filled.PlayCircleOutline,
+                                iconBg = TikTokHotPink,
+                                title = "Auto-Scroll Next Video",
+                                subtitle = "Automatically advance when a clip ends",
+                                checked = autoScrollVideos,
+                                onCheckedChange = { enabled ->
+                                    scope.launch { themePrefs.setAutoScrollVideos(enabled) }
+                                },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.Tune,
+                                iconBg = Color(0xFF007AFF),
+                                title = "Default Video Quality",
+                                trailingBadge = savedVideoQuality,
+                                onClick = { activeModal = SettingsModal.VIDEO_QUALITY },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.Hd,
+                                iconBg = Color(0xFF34C759),
+                                title = "HD Video Uploads",
+                                subtitle = "Upload videos in crisp full resolution",
+                                checked = settings.highQualityUploads,
+                                onCheckedChange = { enabled ->
+                                    viewModel.updateSettings(mapOf("highQualityUploads" to enabled))
+                                },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.DataUsage,
+                                iconBg = Color(0xFFFF9500),
+                                title = "Data Saver",
+                                subtitle = "Reduce cellular data while browsing videos",
+                                checked = settings.dataSaverEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.updateSettings(mapOf("dataSaverEnabled" to enabled))
+                                },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.ClosedCaption,
+                                iconBg = Color(0xFF06B6D4),
+                                title = "Auto Captions",
+                                subtitle = "Show captions when available on clips",
+                                checked = settings.captionsEnabled,
+                                onCheckedChange = { enabled ->
+                                    viewModel.updateSettings(mapOf("captionsEnabled" to enabled))
+                                },
+                            )
+                        }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "BanglaTok · Security, Privacy & Creator Controls",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ext.secondaryText,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
+                }
+            }
+
+            // 4. NOTIFICATIONS & BACKGROUND SYNC GROUP
+            if (matches("notification", "push", "background", "sync", "alert", "likes", "comments", "messages", "live")) {
+                item(key = "group_notifications") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IosSectionLabel("NOTIFICATIONS & BACKGROUND SYNC")
+                        IosSettingsGroupCard(cardColor = iosCardBg, borderColor = iosCardBorder) {
+                            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(TikTokHotPink.copy(alpha = 0.12f))
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = TikTokHotPink,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Spacer(Modifier.width(11.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Allow Phone Notifications",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Text(
+                                            text = "Needed to deliver alerts when BanglaTok is closed",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ext.secondaryText,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    Button(
+                                        onClick = { notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                        shape = RoundedCornerShape(999.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = TikTokHotPink, contentColor = Color.White),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Text("Allow", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                                IosGroupDivider(insetStart = 0.dp)
+                            }
+
+                            IosToggleRow(
+                                icon = Icons.Rounded.Schedule,
+                                iconBg = NeonPurple,
+                                title = "Background Alerts (Every 15 min)",
+                                subtitle = "Battery-friendly WorkManager check when app is closed",
+                                checked = backgroundAlertsEnabled,
+                                onCheckedChange = { enabled ->
+                                    scope.launch {
+                                        themePrefs.setBackgroundAlertsEnabled(enabled)
+                                        if (enabled) {
+                                            if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                            BanglaTokBackgroundSyncWorker.schedulePeriodicSync(context)
+                                            viewModel.showToast("15-min background alerts active")
+                                        } else {
+                                            BanglaTokBackgroundSyncWorker.cancelPeriodicSync(context)
+                                            viewModel.showToast("Background alerts paused")
+                                        }
+                                    }
+                                },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.Refresh,
+                                iconBg = ElectricBlue,
+                                title = if (isSyncingNow) "Syncing Alerts…" else "Sync Alerts Now",
+                                subtitle = formatLastSyncSubtitle(lastSyncMs),
+                                trailingBadge = if (isSyncingNow) "…" else "Run",
+                                onClick = {
+                                    if (!isSyncingNow) {
+                                        scope.launch {
+                                            isSyncingNow = true
+                                            BanglaTokBackgroundSyncWorker.triggerImmediateSync(context)
+                                            delay(900L)
+                                            BanglaTokNotificationHelper.markLastBackgroundSync(context)
+                                            lastSyncMs = BanglaTokNotificationHelper.getLastBackgroundSyncMs(context)
+                                            isSyncingNow = false
+                                            viewModel.showToast("Background notification sync triggered")
+                                        }
+                                    }
+                                },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.NotificationsNone,
+                                iconBg = Color(0xFFFF3B30),
+                                title = "Direct Messages",
+                                checked = settings.notifyMessages,
+                                onCheckedChange = { viewModel.updateSettings(mapOf("notifyMessages" to it)) },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.FavoriteBorder,
+                                iconBg = TikTokHotPink,
+                                title = "Likes & Reactions",
+                                checked = settings.notifyLikes,
+                                onCheckedChange = { viewModel.updateSettings(mapOf("notifyLikes" to it)) },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.Comment,
+                                iconBg = Color(0xFF007AFF),
+                                title = "Comments & Mentions",
+                                checked = settings.notifyComments,
+                                onCheckedChange = { viewModel.updateSettings(mapOf("notifyComments" to it)) },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                iconBg = Color(0xFF34C759),
+                                title = "New Followers & Live Calls",
+                                checked = settings.notifyFollows && settings.notifyLive,
+                                onCheckedChange = { enabled ->
+                                    viewModel.updateSettings(mapOf("notifyFollows" to enabled, "notifyLive" to enabled))
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 5. PRIVACY & SAFETY GROUP
+            if (matches("privacy", "private", "activity", "read receipts", "likes", "comment", "download", "blocked", "muted", "security", "2fa", "data")) {
+                item(key = "group_privacy_safety") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IosSectionLabel("PRIVACY & SAFETY")
+                        IosSettingsGroupCard(cardColor = iosCardBg, borderColor = iosCardBorder) {
+                            IosToggleRow(
+                                icon = Icons.Filled.Lock,
+                                iconBg = Color(0xFF5856D6),
+                                title = "Private Account",
+                                subtitle = "Only approved followers can watch your videos",
+                                checked = profile.privateAccount,
+                                onCheckedChange = { nextPrivate ->
+                                    viewModel.saveProfile(
+                                        username = profile.username,
+                                        displayName = profile.displayName,
+                                        pronouns = profile.pronouns,
+                                        bio = profile.bio,
+                                        category = profile.category,
+                                        websiteUrl = profile.websiteUrl,
+                                        avatarData = profile.avatarData,
+                                        accountType = profile.accountType,
+                                        privateAccount = nextPrivate,
+                                        isNewProfile = false,
+                                    )
+                                },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.Visibility,
+                                iconBg = Color(0xFF34C759),
+                                title = "Show Activity Status",
+                                subtitle = "Let friends see when you're online in Chats",
+                                checked = settings.activityStatusEnabled,
+                                onCheckedChange = { viewModel.updateSettings(mapOf("activityStatusEnabled" to it)) },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Rounded.MarkChatRead,
+                                iconBg = Color(0xFF0084FF),
+                                title = "Read Receipts",
+                                subtitle = "Show Seen indicator in direct messages",
+                                checked = settings.readReceiptsEnabled,
+                                onCheckedChange = { viewModel.updateSettings(mapOf("readReceiptsEnabled" to it)) },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.FavoriteBorder,
+                                iconBg = Color(0xFFFF2D55),
+                                title = "Hide Like Counts",
+                                subtitle = "Hide total like numbers on your new clips",
+                                checked = settings.hideLikeCountsDefault,
+                                onCheckedChange = { viewModel.updateSettings(mapOf("hideLikeCountsDefault" to it)) },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.Download,
+                                iconBg = Color(0xFF0EA5E9),
+                                title = "Allow Video Downloads",
+                                checked = settings.allowDownloadDefault,
+                                onCheckedChange = { viewModel.updateSettings(mapOf("allowDownloadDefault" to it)) },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.Comment,
+                                iconBg = Color(0xFF8B5CF6),
+                                title = "Who Can Comment",
+                                trailingBadge = settings.commentControlDefault.lowercase().replaceFirstChar { it.uppercase() },
+                                onClick = { activeModal = SettingsModal.COMMENT_CONTROLS },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.Block,
+                                iconBg = Color(0xFFFF3B30),
+                                title = "Blocked, Muted & Restricted",
+                                trailingBadge = "${settings.blockedIds.size + settings.mutedIds.size + settings.restrictedIds.size}",
+                                onClick = { activeModal = SettingsModal.SAFETY_LISTS },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.Security,
+                                iconBg = Color(0xFF10B981),
+                                title = "Security & Login History",
+                                trailingBadge = if (settings.twoFactorEnabled) "2FA On" else null,
+                                onClick = { activeModal = SettingsModal.SECURITY_HISTORY },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.History,
+                                iconBg = Color(0xFF6366F1),
+                                title = "Export My BanglaTok Data (JSON)",
+                                onClick = {
+                                    val totalSaved = savedCollections.sumOf { it.postIds.size }
+                                    val jsonExport = """
+                                        {
+                                          "app": "BanglaTok",
+                                          "version": "${BuildConfig.VERSION_NAME}",
+                                          "username": "${profile.username}",
+                                          "displayName": "${profile.displayName}",
+                                          "accountType": "${profile.accountType}",
+                                          "videosCount": ${ownPosts.size},
+                                          "storiesCount": ${ownStories.size},
+                                          "followersCount": ${followers.size},
+                                          "followingCount": ${following.size},
+                                          "savedCount": $totalSaved
+                                        }
+                                    """.trimIndent()
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "application/json"
+                                        putExtra(Intent.EXTRA_SUBJECT, "BanglaTok Data Export (@${profile.username})")
+                                        putExtra(Intent.EXTRA_TEXT, jsonExport)
+                                    }
+                                    context.startActivity(Intent.createChooser(share, "Export Your BanglaTok Data"))
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. APP UPDATES & STORAGE GROUP
+            if (matches("update", "version", "auto", "cache", "storage", "clear", "share")) {
+                item(key = "group_updates_storage") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IosSectionLabel("APP UPDATES & STORAGE")
+                        IosSettingsGroupCard(cardColor = iosCardBg, borderColor = iosCardBorder) {
+                            IosNavRow(
+                                icon = Icons.Filled.SystemUpdate,
+                                iconBg = if (updateAvailable) NeonPurple else LumoraGreen,
+                                title = "Check for Updates",
+                                subtitle = if (updateAvailable) {
+                                    "BanglaTok v${platformConfig.latestVersionName.ifBlank { platformConfig.latestVersionCode.toString() }} is ready"
+                                } else {
+                                    "Installed: v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE}) · Up to date"
+                                },
+                                trailingBadge = if (updateAvailable) "NEW" else "v${BuildConfig.VERSION_NAME}",
+                                trailingBadgeAccent = updateAvailable,
+                                testTagName = "settings_check_updates_row",
+                                onClick = {
+                                    if (updateAvailable) {
+                                        showUpdateSheet = true
+                                    } else {
+                                        viewModel.showToast("BanglaTok v${BuildConfig.VERSION_NAME} is up to date ✓")
+                                    }
+                                },
+                            )
+                            IosGroupDivider()
+                            IosToggleRow(
+                                icon = Icons.Filled.CheckCircle,
+                                iconBg = ElectricBlue,
+                                title = "Auto-Check Updates on Launch",
+                                subtitle = "Automatically notify when a new BanglaTok build drops",
+                                checked = autoCheckUpdates,
+                                onCheckedChange = { enabled ->
+                                    scope.launch { themePrefs.setAutoCheckUpdates(enabled) }
+                                },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.DeleteSweep,
+                                iconBg = Color(0xFFFF9500),
+                                title = if (isClearingCache) "Clearing Cache…" else "Clear App Cache",
+                                subtitle = "Frees temporary video & image cache without deleting drafts",
+                                trailingBadge = formatByteSize(cacheBytes),
+                                testTagName = "settings_clear_cache_row",
+                                onClick = {
+                                    if (!isClearingCache) {
+                                        scope.launch {
+                                            isClearingCache = true
+                                            withContext(Dispatchers.IO) {
+                                                clearDirectoryContents(context.cacheDir)
+                                            }
+                                            cacheBytes = withContext(Dispatchers.IO) {
+                                                computeDirectoryBytes(context.cacheDir)
+                                            }
+                                            isClearingCache = false
+                                            viewModel.showToast("App cache cleared")
+                                        }
+                                    }
+                                },
+                            )
+                            IosGroupDivider()
+                            IosNavRow(
+                                icon = Icons.Filled.Share,
+                                iconBg = TikTokHotPink,
+                                title = "Share BanglaTok with Friends",
+                                onClick = { shareBanglaTokApp() },
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 7. DEVELOPER INFO CARD — PRACHURJO SORKAR POROSH (PURE BANGLATOK BRANDING)
+            if (matches("developer", "prachurjo", "creator", "about", "info", "version", "banglatok", "contact")) {
+                item(key = "group_developer_info") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IosSectionLabel("DEVELOPER INFO")
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = iosCardBg,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(
+                                        NeonPurple.copy(alpha = 0.52f),
+                                        ElectricBlue.copy(alpha = 0.45f),
+                                    ),
+                                ),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_developer_info_card"),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                            ) {
+                                // Top Brand Badge Row
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        BanglaTokFramelessLogo(
+                                            size = 24.dp,
+                                            onDarkSurface = ext.isDark,
+                                            animated = true,
+                                            glowing = true,
+                                        )
+                                        Text(
+                                            text = "BanglaTok",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.ExtraBold,
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = NeonPurple.copy(alpha = 0.14f),
+                                        border = BorderStroke(0.7.dp, NeonPurple.copy(alpha = 0.35f)),
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Code,
+                                                contentDescription = null,
+                                                tint = NeonPurple,
+                                                modifier = Modifier.size(13.dp),
+                                            )
+                                            Text(
+                                                text = "v${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                                                color = NeonPurple,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Developer Avatar + Bio Row (Tap Photo for Lightbox)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .clip(CircleShape)
+                                            .background(Brush.linearGradient(listOf(NeonPurple, ElectricBlue, AuroraCyan)))
+                                            .padding(2.5.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF0E101C))
+                                            .clickable { showDevPhotoLightbox = true }
+                                            .testTag("developer_photo_avatar"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        AsyncImage(
+                                            model = ImageRequest.Builder(context)
+                                                .data(DEVELOPER_PHOTO_URL)
+                                                .crossfade(true)
+                                                .build(),
+                                            contentDescription = "Prachurjo Sorkar Porosh developer photo",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(CircleShape),
+                                        )
+                                    }
+
+                                    Spacer(Modifier.width(14.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = "Prachurjo Sorkar Porosh",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Spacer(Modifier.width(5.dp))
+                                            VerifiedBadge(size = 15.dp)
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = "Founder & Lead Android Developer",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = ElectricBlue,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = "BanglaTok · Crafted with Jetpack Compose & Firebase",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = ext.secondaryText,
+                                            lineHeight = 15.sp,
+                                        )
+                                    }
+                                }
+
+                                // Contact & Share Action Pills
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Surface(
+                                        onClick = {
+                                            val mailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                                data = Uri.parse("mailto:$DEVELOPER_EMAIL")
+                                                putExtra(Intent.EXTRA_SUBJECT, "BanglaTok v${BuildConfig.VERSION_NAME} Feedback")
+                                            }
+                                            runCatching {
+                                                context.startActivity(Intent.createChooser(mailIntent, "Contact Prachurjo"))
+                                            }.onFailure {
+                                                viewModel.showToast("Email: $DEVELOPER_EMAIL")
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = ElectricBlue.copy(alpha = 0.14f),
+                                        border = BorderStroke(0.8.dp, ElectricBlue.copy(alpha = 0.35f)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp)
+                                            .testTag("developer_contact_btn"),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Email,
+                                                contentDescription = null,
+                                                tint = ElectricBlue,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "Contact Dev",
+                                                color = ElectricBlue,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = { shareBanglaTokApp() },
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = NeonPurple.copy(alpha = 0.14f),
+                                        border = BorderStroke(0.8.dp, NeonPurple.copy(alpha = 0.35f)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(42.dp),
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Share,
+                                                contentDescription = null,
+                                                tint = NeonPurple,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                text = "Share App",
+                                                color = NeonPurple,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 8. ACCOUNT ACTIONS (SWITCH / SIGN OUT)
+            if (matches("sign out", "log out", "switch", "account", "login")) {
+                item(key = "group_sign_out") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        IosSectionLabel("SESSION")
+                        IosSettingsGroupCard(cardColor = iosCardBg, borderColor = iosCardBorder) {
+                            IosNavRow(
+                                icon = Icons.Filled.SwitchAccount,
+                                iconBg = ElectricBlue,
+                                title = "Switch Google Account",
+                                onClick = onSignOut,
+                            )
+                            IosGroupDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onSignOut() }
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                    .testTag("settings_sign_out_btn"),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                IosIconBadge(icon = Icons.AutoMirrored.Filled.Logout, bgColor = LumoraHeartRed)
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = "Sign Out @${profile.username.ifBlank { "account" }}",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = LumoraHeartRed,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "BanglaTok By Prachurjo · v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ext.secondaryText,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }
     }
 
-    // ==================== INTERACTIVE SETTINGS SUB-SHEETS ====================
+    // ==================== UPDATE SHEET ====================
+    if (showUpdateSheet) {
+        BanglaTokUpdateAvailableSheet(
+            platformConfig = platformConfig,
+            onDismiss = { showUpdateSheet = false },
+        )
+    }
 
-    activeSheet?.let { sheet ->
+    // ==================== ZOOMABLE DEVELOPER PHOTO LIGHTBOX ====================
+    if (showDevPhotoLightbox) {
+        var scale by remember { mutableFloatStateOf(1f) }
+        Dialog(
+            onDismissRequest = { showDevPhotoLightbox = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xF2080811))
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, _, zoom, _ ->
+                            scale = (scale * zoom).coerceIn(1f, 3.2f)
+                        }
+                    }
+                    .clickable { showDevPhotoLightbox = false },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(24.dp),
+                ) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(DEVELOPER_PHOTO_URL)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = "Prachurjo Sorkar Porosh full photo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(280.dp)
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                            .clip(RoundedCornerShape(28.dp))
+                            .border(
+                                width = 2.dp,
+                                brush = Brush.linearGradient(listOf(NeonPurple, ElectricBlue)),
+                                shape = RoundedCornerShape(28.dp),
+                            ),
+                    )
+                    Text(
+                        text = "Prachurjo Sorkar Porosh",
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        text = "Founder & Developer · BanglaTok",
+                        color = Color.White.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                IconButton(
+                    onClick = { showDevPhotoLightbox = false },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(16.dp)
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f)),
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = "Close photo", tint = Color.White)
+                }
+            }
+        }
+    }
+
+    // ==================== COMPACT SETTINGS MODALS ====================
+    activeModal?.let { modal ->
         ModalBottomSheet(
-            onDismissRequest = { activeSheet = null },
+            onDismissRequest = { activeModal = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = ext.elevatedSheet,
+            containerColor = if (ext.isDark) Color(0xFF141522) else Color.White,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .navigationBarsPadding()
                     .padding(horizontal = 20.dp)
-                    .padding(bottom = 28.dp),
+                    .padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                when (sheet) {
-                    SettingsSheet.ACCOUNTS_CENTER -> {
-                        Text("Accounts Center", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StoryRingAvatar(
-                                avatarData = profile.avatarData,
-                                fallbackInitial = profile.username,
-                                size = 50.dp,
-                                ringState = StoryRingState.UNSEEN,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(profile.displayName.ifBlank { profile.username }, fontWeight = FontWeight.Bold)
-                                    if (profile.verified) {
-                                        Spacer(Modifier.width(4.dp))
-                                        VerifiedBadge(size = 14.dp)
-                                    }
-                                }
-                                Text("@${profile.username} · ${settings.email.ifBlank { "Google Account" }}", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                            }
-                        }
-                        HorizontalDivider(color = ext.hairlineBorder)
-                        SettingsToggleRow(
-                            title = "Two-Step Verification (2FA)",
-                            subtitle = "Require verified Google security challenge on new logins",
-                            checked = settings.twoFactorEnabled,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("twoFactorEnabled" to it), "Two-step verification updated") },
-                        )
-                        HorizontalDivider(color = ext.hairlineBorder)
-                        Text("Login History", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        val mergedLoginHistory = remember(settings.loginHistory, localLoginHistory) {
-                            (settings.loginHistory + localLoginHistory).distinct().take(10)
-                        }
-                        if (mergedLoginHistory.isEmpty()) {
-                            Text(
-                                text = "Active Android device via Google Credential Manager",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = LumoraGreen,
-                            )
-                        } else {
-                            mergedLoginHistory.forEachIndexed { idx, entry ->
+                when (modal) {
+                    SettingsModal.VIDEO_QUALITY -> {
+                        Text("Default Video Quality", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                        VideoQualityOption.entries.forEach { option ->
+                            val selected = savedVideoQuality == option.label
+                            Surface(
+                                onClick = {
+                                    scope.launch { themePrefs.setVideoQuality(option.label) }
+                                    viewModel.showToast("Video quality set to ${option.label}")
+                                    activeModal = null
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) ElectricBlue.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(if (selected) 1.2.dp else 0.6.dp, if (selected) ElectricBlue else iosCardBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Icon(Icons.Filled.History, contentDescription = null, tint = if (idx == 0) LumoraGreen else ext.secondaryText, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = if (idx == 0) "$entry (Active now)" else entry,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (idx == 0) LumoraGreen else MaterialTheme.colorScheme.onSurface,
-                                    )
+                                    Text(option.label, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    if (selected) {
+                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = ElectricBlue, modifier = Modifier.size(20.dp))
+                                    }
                                 }
+                            }
+                        }
+                    }
+
+                    SettingsModal.COMMENT_CONTROLS -> {
+                        Text("Who Can Comment", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                        listOf(
+                            "EVERYONE" to "Everyone on BanglaTok",
+                            "FRIENDS" to "Mutual friends only",
+                            "NO_ONE" to "Turn off comments by default",
+                        ).forEach { (key, desc) ->
+                            val selected = settings.commentControlDefault.equals(key, ignoreCase = true)
+                            Surface(
+                                onClick = {
+                                    viewModel.updateSettings(mapOf("commentControlDefault" to key), "Comment controls updated")
+                                    activeModal = null
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) NeonPurple.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(if (selected) 1.2.dp else 0.6.dp, if (selected) NeonPurple else iosCardBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(key.lowercase().replaceFirstChar { it.uppercase() }.replace("_", " "), fontWeight = FontWeight.Bold)
+                                        Text(desc, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                                    }
+                                    if (selected) {
+                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = NeonPurple, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsModal.ACCOUNT_TYPE -> {
+                        Text("Account Type", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                        AccountType.entries.forEach { type ->
+                            val selected = profile.accountType.equals(type.name, ignoreCase = true)
+                            Surface(
+                                onClick = {
+                                    viewModel.saveProfile(
+                                        username = profile.username,
+                                        displayName = profile.displayName,
+                                        pronouns = profile.pronouns,
+                                        bio = profile.bio,
+                                        category = profile.category,
+                                        websiteUrl = profile.websiteUrl,
+                                        avatarData = profile.avatarData,
+                                        accountType = type.name,
+                                        privateAccount = profile.privateAccount,
+                                        isNewProfile = false,
+                                    )
+                                    activeModal = null
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (selected) NeonPurple.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(if (selected) 1.2.dp else 0.6.dp, if (selected) NeonPurple else iosCardBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(type.name.lowercase().replaceFirstChar { it.uppercase() }, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                    if (selected) {
+                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = NeonPurple, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsModal.SAFETY_LISTS -> {
+                        Text("Blocked, Muted & Restricted", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                        val profileById = remember(publicProfiles) { publicProfiles.associateBy { it.userId } }
+                        val allSafetyEntries = remember(settings.blockedIds, settings.mutedIds, settings.restrictedIds) {
+                            settings.blockedIds.map { Triple(it, "blockedIds", "Blocked") } +
+                                settings.mutedIds.map { Triple(it, "mutedIds", "Muted") } +
+                                settings.restrictedIds.map { Triple(it, "restrictedIds", "Restricted") }
+                        }
+                        if (allSafetyEntries.isEmpty()) {
+                            Text(
+                                text = "You haven't blocked, muted, or restricted any accounts.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ext.secondaryText,
+                                modifier = Modifier.padding(vertical = 12.dp),
+                            )
+                        } else {
+                            allSafetyEntries.take(15).forEach { (uid, field, label) ->
+                                val target = profileById[uid]
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    StoryRingAvatar(
+                                        avatarData = target?.avatarData.orEmpty(),
+                                        fallbackInitial = target?.username ?: uid,
+                                        size = 38.dp,
+                                        ringState = StoryRingState.NONE,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("@${target?.username ?: uid.take(8)}", fontWeight = FontWeight.Bold)
+                                        Text(label, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            viewModel.toggleUserInPrivacyList(
+                                                field = field,
+                                                targetUid = uid,
+                                                addedMsg = "Updated",
+                                                removedMsg = "Removed from $label list",
+                                            )
+                                        },
+                                    ) {
+                                        Text("Remove", color = LumoraHeartRed, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsModal.SECURITY_HISTORY -> {
+                        Text("Security & Login History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Two-Step Verification (2FA)", fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = "Protected via Google Sign-In & Credential Manager",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.secondaryText,
+                                )
+                            }
+                            Switch(
+                                checked = settings.twoFactorEnabled,
+                                onCheckedChange = {
+                                    viewModel.updateSettings(mapOf("twoFactorEnabled" to it), "Security preference saved")
+                                },
+                            )
+                        }
+                        HorizontalDivider(color = ext.hairlineBorder)
+                        val merged = remember(settings.loginHistory, localLoginHistory) {
+                            (settings.loginHistory + localLoginHistory).distinct().take(8)
+                        }
+                        if (merged.isEmpty()) {
+                            Text("Active session on this Android device", color = LumoraGreen, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            merged.forEachIndexed { idx, entry ->
+                                Text(
+                                    text = if (idx == 0) "• $entry (Active now)" else "• $entry",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (idx == 0) LumoraGreen else ext.secondaryText,
+                                )
                             }
                         }
                         OutlinedButton(
                             onClick = {
-                                activeSheet = null
+                                activeModal = null
                                 onSignOut()
                             },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                        ) {
-                            Text("Switch Google Account")
-                        }
-                    }
-
-                    SettingsSheet.YOUR_ACTIVITY -> {
-                        Text("Your activity", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            "One place to manage your interactions, content, saved posts, and downloadable data.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ActivityStatTile("Posts", "${ownPosts.size}", Modifier.weight(1f))
-                            ActivityStatTile("Stories", "${ownStories.size}", Modifier.weight(1f))
-                            ActivityStatTile("Saved", "$totalSavedPosts", Modifier.weight(1f))
-                            ActivityStatTile("Following", "${following.size}", Modifier.weight(1f))
-                        }
-                        HorizontalDivider(color = ext.hairlineBorder)
-                        Text(
-                            "Followers: ${followers.size} · Saved collections: ${savedCollections.size}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                        Button(
-                            onClick = {
-                                val jsonExport = """
-                                    {
-                                      "app": "Lumora",
-                                      "username": "${profile.username}",
-                                      "displayName": "${profile.displayName}",
-                                      "accountType": "${profile.accountType}",
-                                      "postsCount": ${ownPosts.size},
-                                      "storiesCount": ${ownStories.size},
-                                      "followersCount": ${followers.size},
-                                      "followingCount": ${following.size},
-                                      "savedPostsCount": $totalSavedPosts
-                                    }
-                                """.trimIndent()
-                                val share = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/json"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Lumora Data Export (@${profile.username})")
-                                    putExtra(Intent.EXTRA_TEXT, jsonExport)
-                                }
-                                context.startActivity(Intent.createChooser(share, "Download Your Lumora Information"))
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
-                        ) {
-                            Icon(Icons.Filled.Download, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Download your information (JSON)", color = Color.White)
-                        }
-                    }
-
-                    SettingsSheet.NOTIFICATIONS -> {
-                        Text("Notifications", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        val allPaused = !settings.notifyLikes && !settings.notifyComments && !settings.notifyFollows && !settings.notifyMessages && !settings.notifyLive
-                        SettingsToggleRow(
-                            title = "Pause all",
-                            subtitle = "Temporarily mute all push notifications",
-                            checked = allPaused,
-                            onCheckedChange = { pause ->
-                                val next = !pause
-                                if (next && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                                viewModel.updateSettings(
-                                    mapOf(
-                                        "notifyLikes" to next,
-                                        "notifyComments" to next,
-                                        "notifyFollows" to next,
-                                        "notifyMessages" to next,
-                                        "notifyLive" to next,
-                                    ),
-                                    if (pause) "Notifications paused" else "Notifications resumed",
-                                )
-                            },
-                        )
-                        HorizontalDivider(color = ext.hairlineBorder)
-                        SettingsToggleRow("Likes & Story reactions", "Posts, Reels, and Stories", settings.notifyLikes) {
-                            if (it && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            viewModel.updateSettings(mapOf("notifyLikes" to it))
-                        }
-                        SettingsToggleRow("Comments & @mentions", "Replies and mentions on posts", settings.notifyComments) {
-                            viewModel.updateSettings(mapOf("notifyComments" to it))
-                        }
-                        SettingsToggleRow("Following and followers", "New followers and requests", settings.notifyFollows) {
-                            viewModel.updateSettings(mapOf("notifyFollows" to it))
-                        }
-                        SettingsToggleRow("Messages & Notes", "Direct messages, group chats, calls", settings.notifyMessages) {
-                            viewModel.updateSettings(mapOf("notifyMessages" to it))
-                        }
-                        SettingsToggleRow("Live & Broadcast Channels", "Creator drops and polls", settings.notifyLive) {
-                            viewModel.updateSettings(mapOf("notifyLive" to it))
-                        }
-                    }
-
-                    SettingsSheet.TIME_MANAGEMENT -> {
-                        Text("Time management", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Set a daily reminder to take a break after spending your selected time on Lumora.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(15L to "15m", 30L to "30m", 60L to "1h", 90L to "1h 30m", 0L to "Off").forEach { (mins, label) ->
-                                FilterChip(
-                                    selected = settings.dailyLimitMinutes == mins,
-                                    onClick = { viewModel.updateSettings(mapOf("dailyLimitMinutes" to mins), "Daily reminder set to $label") },
-                                    label = { Text(label) },
-                                )
-                            }
-                        }
-                    }
-
-                    SettingsSheet.ACCOUNT_TYPE -> {
-                        Text("Account type and tools", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Switch between Personal, Creator, or Business to unlock professional analytics, categories, and contact controls.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                        AccountType.entries.forEach { type ->
-                            val selected = profile.accountType == type.name
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) LumoraBlue.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant)
-                                    .clickable {
-                                        viewModel.saveProfile(
-                                            username = profile.username,
-                                            displayName = profile.displayName,
-                                            pronouns = profile.pronouns,
-                                            bio = profile.bio,
-                                            category = profile.category,
-                                            websiteUrl = profile.websiteUrl,
-                                            avatarData = profile.avatarData,
-                                            accountType = type.name,
-                                            privateAccount = profile.privateAccount,
-                                            isNewProfile = false,
-                                        )
-                                    }
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(type.label, fontWeight = FontWeight.Bold)
-                                    Text(
-                                        when (type) {
-                                            AccountType.PERSONAL -> "Best for sharing with friends and family"
-                                            AccountType.CREATOR -> "Insights, drafts, broadcast channels & flexible profile labels"
-                                            AccountType.BUSINESS -> "Brand tools, analytics export & professional dashboard"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = ext.secondaryText,
-                                    )
-                                }
-                                if (selected) {
-                                    Text("Active", color = LumoraBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                }
-                            }
-                        }
-                    }
-
-                    SettingsSheet.VERIFIED_INFO -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            VerifiedBadge(size = 24.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Text("Lumora Verified", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        }
-                        Text(
-                            text = if (profile.verified) {
-                                "Your account @${profile.username} has an active Lumora Verified badge confirming authenticity across posts, Reels, comments, and search."
-                            } else {
-                                "Verified badges are granted by Lumora administrators to authentic creators, public figures, and trusted community members."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ext.secondaryText,
-                        )
-                    }
-
-                    SettingsSheet.ACCOUNT_PRIVACY -> {
-                        Text("Account privacy", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        SettingsToggleRow(
-                            title = "Private account",
-                            subtitle = "When your account is private, only followers you approve can follow your private updates.",
-                            checked = profile.privateAccount,
-                            onCheckedChange = { next ->
-                                viewModel.saveProfile(
-                                    username = profile.username,
-                                    displayName = profile.displayName,
-                                    pronouns = profile.pronouns,
-                                    bio = profile.bio,
-                                    category = profile.category,
-                                    websiteUrl = profile.websiteUrl,
-                                    avatarData = profile.avatarData,
-                                    accountType = profile.accountType,
-                                    privateAccount = next,
-                                    isNewProfile = false,
-                                )
-                            },
-                        )
-                    }
-
-                    SettingsSheet.CLOSE_FRIENDS -> PrivacyListManagerContent(
-                        title = "Close Friends",
-                        subtitle = "Share Stories and Notes exclusively with your green-ring Close Friends list.",
-                        profiles = publicProfiles.filter { it.userId != viewModel.currentUserId },
-                        selectedIds = settings.closeFriendIds,
-                        onToggle = { uid ->
-                            viewModel.toggleUserInPrivacyList("closeFriendIds", uid, "Added to Close Friends", "Removed from Close Friends")
-                        },
-                    )
-
-                    SettingsSheet.FAVORITES -> PrivacyListManagerContent(
-                        title = "Favorites",
-                        subtitle = "Posts from Favorites appear higher in your Home feed and under the Favorites feed filter.",
-                        profiles = publicProfiles.filter { it.userId != viewModel.currentUserId },
-                        selectedIds = settings.favoriteIds,
-                        onToggle = { uid ->
-                            viewModel.toggleUserInPrivacyList("favoriteIds", uid, "Added to Favorites", "Removed from Favorites")
-                        },
-                    )
-
-                    SettingsSheet.BLOCKED -> PrivacyListManagerContent(
-                        title = "Blocked accounts",
-                        subtitle = "Blocked accounts are hidden from your feed, stories, and discovery.",
-                        profiles = publicProfiles.filter { it.userId != viewModel.currentUserId },
-                        selectedIds = settings.blockedIds,
-                        onToggle = { uid ->
-                            viewModel.toggleUserInPrivacyList("blockedIds", uid, "Account blocked", "Account unblocked")
-                        },
-                    )
-
-                    SettingsSheet.RESTRICTED -> PrivacyListManagerContent(
-                        title = "Restricted accounts",
-                        subtitle = "Limit unwanted interactions without blocking or unfollowing.",
-                        profiles = publicProfiles.filter { it.userId != viewModel.currentUserId },
-                        selectedIds = settings.restrictedIds,
-                        onToggle = { uid ->
-                            viewModel.toggleUserInPrivacyList("restrictedIds", uid, "Account restricted", "Account unrestricted")
-                        },
-                    )
-
-                    SettingsSheet.MUTED, SettingsSheet.HIDE_STORY_LIVE -> PrivacyListManagerContent(
-                        title = if (sheet == SettingsSheet.MUTED) "Muted accounts" else "Hide story and live",
-                        subtitle = "Hide posts and stories from selected accounts without unfollowing.",
-                        profiles = publicProfiles.filter { it.userId != viewModel.currentUserId },
-                        selectedIds = settings.mutedIds,
-                        onToggle = { uid ->
-                            viewModel.toggleUserInPrivacyList("mutedIds", uid, "Account muted", "Account unmuted")
-                        },
-                    )
-
-                    SettingsSheet.MESSAGES_REPLIES -> {
-                        Text("Messages and story replies", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        SettingsToggleRow(
-                            title = "Show activity status",
-                            subtitle = "Allow accounts you follow and message to see when you were last active.",
-                            checked = settings.activityStatusEnabled,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("activityStatusEnabled" to it)) },
-                        )
-                        SettingsToggleRow(
-                            title = "Show read receipts",
-                            subtitle = "Others can see when you've read their direct messages.",
-                            checked = settings.readReceiptsEnabled,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("readReceiptsEnabled" to it)) },
-                        )
-                    }
-
-                    SettingsSheet.INTERACTIONS -> {
-                        Text("Comments & Download Permissions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Control who can comment on your BanglaTok videos by default and whether viewers can download your videos.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                        Text("Default Comment Control", fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("EVERYONE" to "Everyone", "FRIENDS" to "Friends", "NO_ONE" to "No One").forEach { (key, label) ->
-                                FilterChip(
-                                    selected = settings.commentControlDefault == key,
-                                    onClick = {
-                                        viewModel.updateSettings(mapOf("commentControlDefault" to key), "Comment control set to $label")
-                                    },
-                                    label = { Text(label) },
-                                )
-                            }
-                        }
-                        SettingsToggleRow(
-                            title = "Allow Video Downloads",
-                            subtitle = "Let viewers save your public BanglaTok videos offline",
-                            checked = settings.allowDownloadDefault,
-                            onCheckedChange = {
-                                viewModel.updateSettings(mapOf("allowDownloadDefault" to it), if (it) "Downloads allowed" else "Downloads disabled")
-                            },
-                        )
-                        SettingsToggleRow(
-                            title = "Filter comments with Hidden Words",
-                            subtitle = "${settings.hiddenWords.size} custom filtered words active",
-                            checked = settings.hiddenWords.isNotEmpty(),
-                            onCheckedChange = { activeSheet = SettingsSheet.HIDDEN_WORDS },
-                        )
-                    }
-
-                    SettingsSheet.HIDDEN_WORDS -> {
-                        var newWord by remember { mutableStateOf("") }
-                        Text("Hidden Words", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Automatically hide comments containing words or phrases you add below.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = newWord,
-                                onValueChange = { newWord = it.take(30) },
-                                placeholder = { Text("Add custom word...") },
-                                singleLine = true,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Button(
-                                onClick = {
-                                    val clean = newWord.trim()
-                                    if (clean.isNotBlank()) {
-                                        viewModel.updateSettings(
-                                            mapOf("hiddenWords" to (settings.hiddenWords + clean).distinct().take(50)),
-                                            "Added \"$clean\"",
-                                        )
-                                        newWord = ""
-                                    }
-                                },
-                                colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
-                            ) {
-                                Text("Add", color = Color.White)
-                            }
-                        }
-                        settings.hiddenWords.forEach { word ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(word, modifier = Modifier.weight(1f))
-                                Icon(
-                                    Icons.Filled.Close,
-                                    contentDescription = "Remove $word",
-                                    tint = LumoraHeartRed,
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clickable {
-                                            viewModel.updateSettings(mapOf("hiddenWords" to (settings.hiddenWords - word)))
-                                        },
-                                )
-                            }
-                        }
-                    }
-
-                    SettingsSheet.LIKE_COUNTS -> {
-                        Text("Like and share counts", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        SettingsToggleRow(
-                            title = "Hide like and share counts",
-                            subtitle = "New posts will default to hiding public like totals. You can also toggle this per post.",
-                            checked = settings.hideLikeCountsDefault,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("hideLikeCountsDefault" to it)) },
-                        )
-                    }
-
-                    SettingsSheet.APPEARANCE -> {
-                        Text("Theme & Appearance", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        listOf(
-                            Triple(ThemeMode.DARK, "Dark (OLED Pure Black)", "True #000000 background for zero glare"),
-                            Triple(ThemeMode.LIGHT, "Light (Pure White)", "Crisp #FFFFFF canvas with subtle hairlines"),
-                            Triple(ThemeMode.SYSTEM, "System default", "Automatically matches your Android display theme"),
-                        ).forEach { (mode, title, desc) ->
-                            val selected = themeMode == mode
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) LumoraBlue.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surfaceVariant)
-                                    .testTag("theme_chip_${mode.name.lowercase()}")
-                                    .clickable {
-                                        scope.launch { themePrefs.setThemeMode(mode) }
-                                        viewModel.showToast("Theme set to $title")
-                                    }
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(title, fontWeight = FontWeight.Bold)
-                                    Text(desc, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clip(CircleShape)
-                                        .border(2.dp, if (selected) LumoraBlue else ext.secondaryText, CircleShape)
-                                        .background(if (selected) LumoraBlue else Color.Transparent),
-                                )
-                            }
-                        }
-                    }
-
-                    SettingsSheet.DEVICE_PERMISSIONS -> {
-                        Text("Device permissions", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        val cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                        val audioGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                        val notifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                        PermissionStatusRow("Camera", if (cameraGranted) "Allowed" else "Requested in Create Studio")
-                        PermissionStatusRow("Microphone", if (audioGranted) "Allowed" else "Requested for Voice Notes & Reels")
-                        PermissionStatusRow("Photos & Videos", "Android Photo Picker (Zero-permission private access)")
-                        PermissionStatusRow("Notifications", if (notifGranted) "Allowed" else "Not enabled")
-                    }
-
-                    SettingsSheet.ACCESSIBILITY_LANG -> {
-                        Text("Accessibility and translations", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        SettingsToggleRow(
-                            title = "Always show captions",
-                            subtitle = "Automatically display captions on Reels and video stories",
-                            checked = settings.captionsEnabled,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("captionsEnabled" to it)) },
-                        )
-                        Text("Preferred Language", fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("en" to "English", "bn" to "বাংলা", "hi" to "हिन्दी", "es" to "Español").forEach { (code, label) ->
-                                FilterChip(
-                                    selected = settings.languageCode == code,
-                                    onClick = { viewModel.updateSettings(mapOf("languageCode" to code), "Language set to $label") },
-                                    label = { Text(label) },
-                                )
-                            }
-                        }
-                    }
-
-                    SettingsSheet.DATA_MEDIA -> {
-                        Text("Video Quality & Storage", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Preferred Playback Quality", fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            com.example.data.model.VideoQualityOption.entries.forEach { qOpt ->
-                                FilterChip(
-                                    selected = savedVideoQuality == qOpt.label,
-                                    onClick = {
-                                        scope.launch { themePrefs.setVideoQuality(qOpt.label) }
-                                        viewModel.showToast("Video quality set to ${qOpt.label}")
-                                    },
-                                    label = { Text(qOpt.label, fontSize = 12.sp) },
-                                )
-                            }
-                        }
-                        LiquidGlassSurface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.CloudDone, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(20.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Active Video Storage Engine", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-                                }
-                                Text(
-                                    text = videoBackendLabel,
-                                    color = LumoraBlue,
-                                    fontWeight = FontWeight.SemiBold,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            }
+                            Text("Sign Out & Switch Account")
                         }
-                        SettingsToggleRow(
-                            title = "Use less mobile data",
-                            subtitle = "Reduce video preloading on cellular connections",
-                            checked = settings.dataSaverEnabled,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("dataSaverEnabled" to it)) },
-                        )
-                        SettingsToggleRow(
-                            title = "Upload at highest quality",
-                            subtitle = "Always upload crisp 9:16 HD BanglaTok videos",
-                            checked = settings.highQualityUploads,
-                            onCheckedChange = { viewModel.updateSettings(mapOf("highQualityUploads" to it)) },
-                        )
-                    }
-
-                    SettingsSheet.ACCOUNT_STATUS -> {
-                        Text("Account Status", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Security, contentDescription = null, tint = LumoraGreen, modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Text("Your account is in good standing", fontWeight = FontWeight.Bold, color = LumoraGreen)
-                        }
-                        Text(
-                            "You have no removed content or Community Guidelines restrictions. Your posts and Reels are eligible for Explore and Reels recommendations.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                    }
-
-                    SettingsSheet.LEGAL -> {
-                        Text("Privacy Center & Policies", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Terms of Service", fontWeight = FontWeight.Bold)
-                        Text(
-                            "You retain ownership of all photos, Reels, and stories shared on Lumora while agreeing to follow community safety standards.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                        Text("Privacy Policy", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Lumora signs you in with Google Credential Manager and stores data in owner-isolated Cloud Firestore collections with strict zero-trust security rules.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                    }
-
-                    SettingsSheet.ABOUT -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            LumoraLogoMark(size = 44.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column {
-                                Text("Lumora", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                                Text("Version 1.0.0 · Native Android APK", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                            }
-                        }
-                        Text("Share Your Light. Connect Everyone.", style = MaterialTheme.typography.bodyMedium)
-                        HorizontalDivider(color = ext.hairlineBorder)
-                        Text(
-                            "Created by Prachurjo Sorkar Porosh (sorkarporosh6@gmail.com) · © 2026 Lumora",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ext.secondaryText,
-                        )
                     }
                 }
             }
@@ -1374,40 +1496,74 @@ fun SettingsScreen(
     }
 }
 
+// ==================== CLEAN iOS GROUPED BUILDING BLOCKS ====================
+
 @Composable
-private fun SettingsSectionHeader(
-    title: String,
-    trailingLabel: String? = null,
+private fun IosSectionLabel(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 0.8.sp,
+        color = LocalLumoraColors.current.secondaryText,
+        modifier = Modifier.padding(start = 10.dp),
+    )
+}
+
+@Composable
+private fun IosSettingsGroupCard(
+    cardColor: Color,
+    borderColor: Color,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = cardColor,
+        border = BorderStroke(0.7.dp, borderColor),
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            color = LocalLumoraColors.current.secondaryText,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
-        )
-        if (trailingLabel != null) {
-            Text(
-                text = trailingLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = LumoraBlue,
-                fontWeight = FontWeight.Bold,
-            )
-        }
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
     }
 }
 
 @Composable
-private fun SettingsActionRow(
+private fun IosGroupDivider(insetStart: androidx.compose.ui.unit.Dp = 58.dp) {
+    HorizontalDivider(
+        color = LocalLumoraColors.current.hairlineBorder.copy(alpha = 0.65f),
+        thickness = 0.6.dp,
+        modifier = Modifier.padding(start = insetStart),
+    )
+}
+
+@Composable
+private fun IosIconBadge(
     icon: ImageVector,
+    bgColor: Color,
+) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(bgColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun IosNavRow(
+    icon: ImageVector,
+    iconBg: Color,
     title: String,
-    badge: String? = null,
+    subtitle: String? = null,
+    trailingBadge: String? = null,
+    trailingBadgeAccent: Boolean = false,
     testTagName: String? = null,
     onClick: () -> Unit,
 ) {
@@ -1417,149 +1573,138 @@ private fun SettingsActionRow(
             .fillMaxWidth()
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 13.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.size(24.dp),
-        )
-        Spacer(Modifier.width(14.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (!badge.isNullOrBlank()) {
+        IosIconBadge(icon = icon, bgColor = iconBg)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = badge,
-                style = MaterialTheme.typography.bodyMedium,
-                color = ext.secondaryText,
-                modifier = Modifier.padding(end = 4.dp),
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ext.secondaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
+        if (!trailingBadge.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            if (trailingBadgeAccent) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = NeonPurple,
+                ) {
+                    Text(
+                        text = trailingBadge,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                }
+            } else {
+                Text(
+                    text = trailingBadge,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = ext.secondaryText,
+                )
+            }
+        }
+        Spacer(Modifier.width(4.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = ext.secondaryText,
+            tint = ext.secondaryText.copy(alpha = 0.7f),
             modifier = Modifier.size(20.dp),
         )
     }
 }
 
 @Composable
-private fun SettingsSectionDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(top = 6.dp),
-        thickness = 4.dp,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-    )
-}
-
-@Composable
-private fun ActivityStatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier,
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(value, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = LocalLumoraColors.current.secondaryText)
-        }
-    }
-}
-
-@Composable
-private fun PermissionStatusRow(name: String, status: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-        Text(status, style = MaterialTheme.typography.labelSmall, color = LocalLumoraColors.current.secondaryText)
-    }
-}
-
-@Composable
-private fun PrivacyListManagerContent(
+private fun IosToggleRow(
+    icon: ImageVector,
+    iconBg: Color,
     title: String,
-    subtitle: String,
-    profiles: List<PublicProfile>,
-    selectedIds: List<String>,
-    onToggle: (String) -> Unit,
-) {
-    val ext = LocalLumoraColors.current
-    var search by remember { mutableStateOf("") }
-    Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
-    OutlinedTextField(
-        value = search,
-        onValueChange = { search = it },
-        placeholder = { Text("Search users...") },
-        singleLine = true,
-        modifier = Modifier.fillMaxWidth(),
-    )
-    val filtered = profiles.filter {
-        search.isBlank() || it.username.contains(search, ignoreCase = true) || it.displayName.contains(search, ignoreCase = true)
-    }
-    if (filtered.isEmpty()) {
-        Text("No matching accounts found.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
-    } else {
-        filtered.take(25).forEach { user ->
-            val checked = selectedIds.contains(user.userId)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onToggle(user.userId) }
-                    .padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StoryRingAvatar(
-                    avatarData = user.avatarData,
-                    fallbackInitial = user.username,
-                    size = 40.dp,
-                    ringState = StoryRingState.NONE,
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(user.username, fontWeight = FontWeight.Bold)
-                    Text(user.displayName, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                }
-                Switch(checked = checked, onCheckedChange = { onToggle(user.userId) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsToggleRow(
-    title: String,
-    subtitle: String,
+    subtitle: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val ext = LocalLumoraColors.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = LocalLumoraColors.current.secondaryText)
+        IosIconBadge(icon = icon, bgColor = iconBg)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ext.secondaryText,
+                    maxLines = 2,
+                )
+            }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = Color(0xFF34C759),
+            ),
+        )
     }
 }
 
+private fun computeDirectoryBytes(dir: File?): Long {
+    if (dir == null || !dir.exists()) return 0L
+    var total = 0L
+    dir.walkTopDown().forEach { file ->
+        if (file.isFile) total += file.length()
+    }
+    return total
+}
+
+private fun clearDirectoryContents(dir: File?) {
+    if (dir == null || !dir.exists()) return
+    dir.listFiles()?.forEach { child ->
+        runCatching { child.deleteRecursively() }
+    }
+}
+
+private fun formatByteSize(bytes: Long): String {
+    if (bytes <= 0L) return "0 MB"
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb < 0.1) "${(bytes / 1024L).coerceAtLeast(1L)} KB"
+    else String.format(Locale.US, "%.1f MB", mb)
+}
+
+private fun formatLastSyncSubtitle(lastSyncMs: Long): String {
+    if (lastSyncMs <= 0L) return "Tap to check for new phone alerts immediately"
+    val formatted = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(lastSyncMs))
+    return "Last checked at $formatted"
+}
+
 // =========================================================================
-// ROLE-GUARDED ADMIN MODERATION CENTER
+// ROLE-GUARDED ADMIN MODERATION CENTER ENTRYPOINT
 // =========================================================================
 
 @Composable
@@ -1575,442 +1720,4 @@ fun AdminCenterScreen(
         onBack = onBack,
         onOpenProfile = onOpenProfile,
     )
-}
-
-@Suppress("unused")
-@Composable
-private fun LegacyAdminCenterScreen(
-    viewModel: LumoraViewModel,
-    themePrefs: ThemePreferences,
-    onBack: () -> Unit,
-    onOpenProfile: (String) -> Unit,
-) {
-    BackHandler { onBack() }
-
-    val ext = LocalLumoraColors.current
-    val scope = rememberCoroutineScope()
-    val reports by viewModel.reports.collectAsStateWithLifecycle()
-    val profiles by viewModel.publicProfiles.collectAsStateWithLifecycle()
-    val announcements by viewModel.announcements.collectAsStateWithLifecycle()
-    val adminRoster by viewModel.adminRoster.collectAsStateWithLifecycle()
-    val isAdmin by viewModel.isAdminState.collectAsStateWithLifecycle()
-    val videoBackendLabel by viewModel.videoStorageBackendLabelFlow.collectAsStateWithLifecycle()
-    val savedCloudSqlUrl by themePrefs.cloudSqlApiUrl.collectAsStateWithLifecycle(initialValue = "")
-
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var searchUser by remember { mutableStateOf("") }
-    var announceTitle by remember { mutableStateOf("") }
-    var announceBody by remember { mutableStateOf("") }
-    var newAdminEmail by remember { mutableStateOf("") }
-    var newAdminNote by remember { mutableStateOf("") }
-    var cloudSqlEndpointInput by remember(savedCloudSqlUrl) {
-        mutableStateOf(savedCloudSqlUrl.ifBlank { viewModel.activeCloudSqlUrl })
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("admin_back_btn")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            AdminBadge(size = 24.dp)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "Admin Center",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            AdminCrownPill(label = "ROYAL ADMIN")
-            Spacer(Modifier.width(8.dp))
-        }
-
-        if (!isAdmin) {
-            Box(modifier = Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                Text("Admin access is restricted to verified Lumora administrators.", color = LumoraHeartRed)
-            }
-            return
-        }
-
-        TabRow(selectedTabIndex = selectedTab) {
-            Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Reports", fontSize = 11.sp, maxLines = 1) })
-            Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Verify", fontSize = 11.sp, maxLines = 1) })
-            Tab(selected = selectedTab == 2, onClick = { selectedTab = 2 }, text = { Text("News", fontSize = 11.sp, maxLines = 1) })
-            Tab(selected = selectedTab == 3, onClick = { selectedTab = 3 }, text = { Text("Admins", fontSize = 11.sp, maxLines = 1) })
-            Tab(selected = selectedTab == 4, onClick = { selectedTab = 4 }, text = { Text("Cloud SQL", fontSize = 11.sp, maxLines = 1) })
-        }
-
-        when (selectedTab) {
-            0 -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (reports.isEmpty()) {
-                        item {
-                            Text("No moderation reports in the queue.", color = ext.secondaryText, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    } else {
-                        items(reports, key = { it.id }) { report ->
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("${report.targetType} · ${report.status}", fontWeight = FontWeight.Bold, color = LumoraBlue)
-                                        Spacer(Modifier.weight(1f))
-                                        Text(formatRelativeTime(report.createdAt), style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(report.reason, style = MaterialTheme.typography.bodyMedium)
-                                    Text("Target ID: ${report.targetId}", style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                                    Spacer(Modifier.height(8.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(onClick = { viewModel.adminUpdateReport(report.id, "REVIEWED", "Reviewed by admin") }) {
-                                            Text("Review", fontSize = 12.sp)
-                                        }
-                                        Button(
-                                            onClick = { viewModel.adminUpdateReport(report.id, "RESOLVED", "Resolved by admin") },
-                                            colors = ButtonDefaults.buttonColors(containerColor = LumoraGreen),
-                                        ) {
-                                            Text("Resolve", color = Color.White, fontSize = 12.sp)
-                                        }
-                                        TextButton(onClick = { viewModel.adminUpdateReport(report.id, "DISMISSED", "Dismissed") }) {
-                                            Text("Dismiss", color = LumoraHeartRed, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            1 -> {
-                Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                    OutlinedTextField(
-                        value = searchUser,
-                        onValueChange = { searchUser = it },
-                        placeholder = { Text("Search users to grant/revoke verified badge...") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    val filtered = profiles.filter {
-                        searchUser.isBlank() || it.username.contains(searchUser, ignoreCase = true) || it.displayName.contains(searchUser, ignoreCase = true)
-                    }
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(filtered, key = { it.userId }) { user ->
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth().clickable { onOpenProfile(user.userId) },
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    StoryRingAvatar(
-                                        avatarData = user.avatarData,
-                                        fallbackInitial = user.username,
-                                        size = 40.dp,
-                                        ringState = StoryRingState.NONE,
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            Text("@${user.username}", fontWeight = FontWeight.Bold)
-                                            if (user.verified) {
-                                                Spacer(Modifier.width(4.dp))
-                                                VerifiedBadge(size = 14.dp)
-                                            }
-                                        }
-                                        Text(user.displayName, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                                    }
-                                    Switch(
-                                        checked = user.verified,
-                                        onCheckedChange = { next -> viewModel.adminToggleVerified(user.userId, next) },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            2 -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Publish Platform Announcement", fontWeight = FontWeight.Bold)
-                                OutlinedTextField(
-                                    value = announceTitle,
-                                    onValueChange = { announceTitle = it.take(100) },
-                                    label = { Text("Announcement title") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                OutlinedTextField(
-                                    value = announceBody,
-                                    onValueChange = { announceBody = it.take(600) },
-                                    label = { Text("Announcement body") },
-                                    maxLines = 4,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Button(
-                                    onClick = {
-                                        if (announceTitle.isNotBlank() && announceBody.isNotBlank()) {
-                                            viewModel.adminPublishAnnouncement(announceTitle.trim(), announceBody.trim())
-                                            announceTitle = ""
-                                            announceBody = ""
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
-                                ) {
-                                    Icon(Icons.Filled.Verified, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Publish to All Users", color = Color.White)
-                                }
-                            }
-                        }
-                    }
-                    items(announcements, key = { it.id }) { ann ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text(ann.title, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.height(4.dp))
-                                Text(ann.body, style = MaterialTheme.typography.bodySmall, color = ext.secondaryText)
-                                Spacer(Modifier.height(4.dp))
-                                Text(formatRelativeTime(ann.createdAt), style = MaterialTheme.typography.labelSmall, color = LumoraBlue)
-                            }
-                        }
-                    }
-                }
-            }
-
-            3 -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AdminBadge(size = 20.dp)
-                                    Text("Add New Admin", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                }
-                                Text(
-                                    "Grant verified Google accounts full Admin Center access and the exclusive Royal Admin Crown badge.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.secondaryText,
-                                )
-                                OutlinedTextField(
-                                    value = newAdminEmail,
-                                    onValueChange = { newAdminEmail = it.take(160) },
-                                    label = { Text("New admin Google email") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().testTag("admin_add_email_input"),
-                                )
-                                OutlinedTextField(
-                                    value = newAdminNote,
-                                    onValueChange = { newAdminNote = it.take(120) },
-                                    label = { Text("Role / Note (e.g. Moderator)") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Button(
-                                    onClick = {
-                                        if (newAdminEmail.isNotBlank()) {
-                                            viewModel.adminAddAdmin(email = newAdminEmail.trim(), note = newAdminNote.trim())
-                                            newAdminEmail = ""
-                                            newAdminNote = ""
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth().testTag("admin_add_submit_btn"),
-                                    colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
-                                ) {
-                                    Text("Add Admin", color = Color.White, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = Color(0xFF14110B)),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f), RoundedCornerShape(16.dp)),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    AdminBadge(size = 22.dp)
-                                    AdminCrownPill(label = "FOUNDER · SUPER ADMIN")
-                                }
-                                Text("prachurjosorkarporosh@gmail.com", fontWeight = FontWeight.Bold, color = Color.White)
-                                Text("sorkarporosh6@gmail.com (Creator)", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFDE68A))
-                            }
-                        }
-                    }
-
-                    items(adminRoster, key = { it.id }) { admin ->
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                AdminBadge(size = 20.dp)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(admin.email, fontWeight = FontWeight.Bold)
-                                    if (admin.note.isNotBlank()) {
-                                        Text(admin.note, style = MaterialTheme.typography.labelSmall, color = ext.secondaryText)
-                                    }
-                                }
-                                TextButton(onClick = { viewModel.adminRemoveAdmin(admin.email, admin.targetUid) }) {
-                                    Text("Remove", color = LumoraHeartRed)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item {
-                        LiquidGlassSurface(
-                            shape = RoundedCornerShape(20.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Icon(Icons.Rounded.Storage, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(24.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Cloud SQL Video Storage", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                        Text(videoBackendLabel, color = LumoraBlue, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                                Text(
-                                    "Connect your Google Cloud SQL / Cloud Run video API endpoint below. Lumora automatically authenticates uploads using your Firebase ID token and stores video metadata + chunks into PostgreSQL tables (cloud_sql_video_schema.sql).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.secondaryText,
-                                )
-                                OutlinedTextField(
-                                    value = cloudSqlEndpointInput,
-                                    onValueChange = { cloudSqlEndpointInput = it.take(240) },
-                                    label = { Text("Cloud SQL API Base URL") },
-                                    placeholder = { Text("https://lumora-video-api.run.app") },
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth().testTag("admin_cloud_sql_url_input"),
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    Button(
-                                        onClick = {
-                                            val clean = cloudSqlEndpointInput.trim().trimEnd('/')
-                                            scope.launch {
-                                                themePrefs.setCloudSqlApiUrl(clean)
-                                                viewModel.updateCloudSqlEndpoint(clean)
-                                                viewModel.showToast(
-                                                    if (clean.isBlank()) "Switched to Built-in Cloud Video Sync"
-                                                    else "Cloud SQL Video Endpoint activated",
-                                                )
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f).testTag("admin_cloud_sql_save_btn"),
-                                        colors = ButtonDefaults.buttonColors(containerColor = LumoraBlue),
-                                    ) {
-                                        Text("Save & Enable", color = Color.White, fontWeight = FontWeight.Bold)
-                                    }
-                                    OutlinedButton(
-                                        onClick = { viewModel.testCloudSqlEndpoint(cloudSqlEndpointInput) },
-                                        modifier = Modifier.weight(1f).testTag("admin_cloud_sql_test_btn"),
-                                    ) {
-                                        Icon(Icons.Rounded.WifiTethering, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Test API")
-                                    }
-                                }
-                                if (cloudSqlEndpointInput.isNotBlank()) {
-                                    TextButton(
-                                        onClick = {
-                                            cloudSqlEndpointInput = ""
-                                            scope.launch {
-                                                themePrefs.setCloudSqlApiUrl("")
-                                                viewModel.updateCloudSqlEndpoint("")
-                                                viewModel.showToast("Using built-in Lumora Cloud Video Sync")
-                                            }
-                                        },
-                                    ) {
-                                        Text("Reset to Built-in Cloud Sync", color = ext.secondaryText)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("How Cloud Video Upload & Playback Works", fontWeight = FontWeight.Bold)
-                                Text(
-                                    "1. Pick any video in Spark Studio (Motion Reel or Post).\n" +
-                                        "2. If a Cloud SQL API URL is set, Lumora uploads via HTTPS multipart POST /api/videos/upload with Bearer Auth into PostgreSQL (lumora_videos & lumora_video_chunks).\n" +
-                                        "3. If no external API is configured, Lumora automatically stores video chunks in Cloud Sync (/videoAssets/{id}/chunks) and streams smoothly via ExoPlayer cache across all devices — zero setup errors!",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.secondaryText,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
