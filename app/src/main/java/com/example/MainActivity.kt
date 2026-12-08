@@ -307,7 +307,7 @@ private fun BanglaTokRootApp(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    LumoraLogoMark(size = 72.dp)
+                    LumoraLogoMark(size = 64.dp)
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = "Couldn't load your BanglaTok profile",
@@ -492,7 +492,7 @@ private fun BanglaTokOfflineScreen(
                 .padding(bottom = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LumoraLogoMark(size = 26.dp)
+            LumoraLogoMark(size = 32.dp)
             Spacer(Modifier.height(4.dp))
             Text(
                 text = "BanglaTok · Online Only",
@@ -527,11 +527,11 @@ private fun BanglaTokSplashLoading() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
-                modifier = Modifier.size(214.dp),
+                modifier = Modifier.size(152.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeW = 3.2.dp.toPx()
+                    val strokeW = 3.dp.toPx()
                     val inset = strokeW * 2f
                     val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
                     drawArc(
@@ -558,12 +558,13 @@ private fun BanglaTokSplashLoading() {
                     )
                 }
                 LumoraPrimaryBrandLogo(
-                    size = 176.dp,
+                    size = 112.dp,
+                    onDarkSurface = true,
                     modifier = Modifier.scale(breath),
                 )
             }
-            Spacer(Modifier.height(14.dp))
-            BanglaTokBannerLogo(height = 46.dp)
+            Spacer(Modifier.height(16.dp))
+            BanglaTokBannerLogo(height = 40.dp, onDarkSurface = true)
             Spacer(Modifier.height(22.dp))
             BanglaTokInlineLoader(dotSize = 10.dp, travelWidth = 38.dp)
         }

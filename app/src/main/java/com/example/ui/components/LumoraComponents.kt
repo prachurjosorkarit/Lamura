@@ -133,57 +133,147 @@ import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 /**
- * Lumora Liquid Glass Prism emblem matching the launcher & splash icon.
+ * Theme-adaptive BanglaTok monochrome "B" play crest squircle.
+ * Preserves the exact monochrome crest while ensuring crisp contrast,
+ * subtle inner breathing room, and proper rim depth on both Light and Dark surfaces.
  */
 @Composable
 fun LumoraLogoMark(
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = 32.dp,
+    onDarkSurface: Boolean = false,
 ) {
-    val shape = RoundedCornerShape(percent = 24)
-    Image(
-        painter = painterResource(id = R.drawable.logo_banglatok_icon),
-        contentDescription = "BanglaTok logo",
-        contentScale = ContentScale.Crop,
-        modifier = modifier
-            .size(size)
-            .clip(shape),
-    )
-}
+    val isDark = onDarkSurface || LocalLumoraColors.current.isDark
+    val cornerRadius = (size * 0.26f).coerceIn(7.dp, 24.dp)
+    val shape = RoundedCornerShape(cornerRadius)
+    val borderColor = if (isDark) Color.White.copy(alpha = 0.22f) else Color(0xFF0E1017).copy(alpha = 0.14f)
+    val elevation = if (size >= 48.dp) 6.dp else 2.dp
+    val innerPad = (size * 0.05f).coerceIn(1.dp, 4.dp)
 
-@Composable
-fun LumoraPrimaryBrandLogo(
-    modifier: Modifier = Modifier,
-    size: Dp = 196.dp,
-) {
-    val cornerRadius = (size * 0.24f).coerceAtLeast(14.dp)
     Surface(
-        shape = RoundedCornerShape(cornerRadius),
+        shape = shape,
         color = Color.White,
-        shadowElevation = 10.dp,
-        border = BorderStroke(1.dp, Color.Black.copy(alpha = 0.08f)),
+        shadowElevation = elevation,
+        border = BorderStroke(if (size >= 48.dp) 1.dp else 0.75.dp, borderColor),
         modifier = modifier.size(size),
     ) {
         Image(
             painter = painterResource(id = R.drawable.logo_banglatok_icon),
-            contentDescription = "BanglaTok primary logo",
+            contentDescription = "BanglaTok logo",
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPad)
+                .clip(RoundedCornerShape((cornerRadius - innerPad).coerceAtLeast(5.dp))),
         )
     }
 }
 
 @Composable
+fun LumoraPrimaryBrandLogo(
+    modifier: Modifier = Modifier,
+    size: Dp = 112.dp,
+    onDarkSurface: Boolean = false,
+) {
+    val isDark = onDarkSurface || LocalLumoraColors.current.isDark
+    val outerCorner = (size * 0.28f).coerceAtLeast(20.dp)
+    val innerCorner = (outerCorner - 4.dp).coerceAtLeast(16.dp)
+    val outerBorder = if (isDark) {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = 0.38f),
+                AuroraCyan.copy(alpha = 0.36f),
+                Color(0xFFFE2C55).copy(alpha = 0.36f),
+            ),
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color(0xFF0E1017).copy(alpha = 0.16f),
+                Color(0xFF0E1017).copy(alpha = 0.08f),
+            ),
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(
+                elevation = if (isDark) 16.dp else 10.dp,
+                shape = RoundedCornerShape(outerCorner),
+                ambientColor = if (isDark) Color(0xFF25F4EE).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f),
+                spotColor = if (isDark) Color(0xFFFE2C55).copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.18f),
+            )
+            .clip(RoundedCornerShape(outerCorner))
+            .background(if (isDark) Color(0xFF14161F) else Color(0xFFF3F4F7))
+            .border(1.1.dp, outerBorder, RoundedCornerShape(outerCorner))
+            .padding(4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(innerCorner),
+            color = Color.White,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.logo_banglatok_icon),
+                contentDescription = "BanglaTok primary logo",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .clip(RoundedCornerShape((innerCorner - 2.dp).coerceAtLeast(12.dp))),
+            )
+        }
+    }
+}
+
+/**
+ * Crisp Sora-styled typographic BanglaTok wordmark matching the minimalist monochrome B crest.
+ */
+@Composable
 fun BanglaTokBannerLogo(
     modifier: Modifier = Modifier,
-    height: Dp = 64.dp,
+    height: Dp = 36.dp,
+    onDarkSurface: Boolean = false,
 ) {
-    Image(
-        painter = painterResource(id = R.drawable.logo_banglatok_banner),
-        contentDescription = "BanglaTok banner logo",
-        contentScale = ContentScale.Fit,
-        modifier = modifier.height(height),
-    )
+    val isDark = onDarkSurface || LocalLumoraColors.current.isDark
+    val fontSize = (height.value * 0.72f).coerceIn(18f, 36f).sp
+    val primaryColor = if (isDark) Color.White else Color(0xFF0B0B0D)
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = "Bangla",
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = fontSize,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.8).sp,
+            ),
+            color = primaryColor,
+        )
+        Text(
+            text = "Tok",
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = fontSize,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.8).sp,
+            ),
+            color = if (isDark) Color.White.copy(alpha = 0.88f) else Color(0xFF262730),
+        )
+        Spacer(Modifier.width(3.dp))
+        Box(
+            modifier = Modifier
+                .offset(y = (-6).dp)
+                .size((height.value * 0.19f).coerceIn(5f, 9f).dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(listOf(Color(0xFF25F4EE), Color(0xFFFE2C55))),
+                ),
+        )
+    }
 }
 
 /**

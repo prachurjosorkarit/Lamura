@@ -1510,13 +1510,13 @@ private fun BanglaTokRichVerticalPoster(video: Post, isPaused: Boolean) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(104.dp)
-                    .clip(CircleShape)
+                    .size(96.dp)
+                    .clip(RoundedCornerShape(26.dp))
                     .background(Color.White.copy(alpha = 0.08f))
-                    .border(1.5.dp, AuroraBrush, CircleShape),
+                    .border(1.4.dp, AuroraBrush, RoundedCornerShape(26.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                LumoraLogoMark(size = 64.dp)
+                LumoraLogoMark(size = 64.dp, onDarkSurface = true)
             }
             Spacer(Modifier.height(16.dp))
             Row(
@@ -1764,7 +1764,7 @@ private fun BanglaTokEmptyTabState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        LumoraLogoMark(size = 76.dp)
+        LumoraLogoMark(size = 64.dp, onDarkSurface = true)
         Spacer(Modifier.height(18.dp))
         Text(
             text = when (filter) {

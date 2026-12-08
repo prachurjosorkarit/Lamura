@@ -211,8 +211,10 @@ fun LumoraAuthScreen(
             if (checking) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        LumoraPrimaryBrandLogo(size = 188.dp)
-                        Spacer(Modifier.height(16.dp))
+                        LumoraPrimaryBrandLogo(size = 112.dp, onDarkSurface = true)
+                        Spacer(Modifier.height(14.dp))
+                        BanglaTokBannerLogo(height = 38.dp, onDarkSurface = true)
+                        Spacer(Modifier.height(18.dp))
                         BanglaTokInlineLoader(dotSize = 9.dp, travelWidth = 34.dp)
                     }
                 }
@@ -224,38 +226,24 @@ fun LumoraAuthScreen(
                         .padding(horizontal = 22.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(20.dp))
 
-                    // Exact uploaded dark square BanglaTok logo (100% unchanged)
+                    // Standardized theme-adaptive monochrome B play crest squircle
                     LumoraPrimaryBrandLogo(
-                        size = 180.dp,
+                        size = 116.dp,
+                        onDarkSurface = true,
                         modifier = Modifier.graphicsLayer {
-                            translationY = floatY * 0.45f
-                            scaleX = cosmosScale * 0.96f
-                            scaleY = cosmosScale * 0.96f
+                            translationY = floatY * 0.4f
+                            scaleX = cosmosScale * 0.97f
+                            scaleY = cosmosScale * 0.97f
                         },
                     )
 
                     Spacer(Modifier.height(14.dp))
 
-                    // Exact uploaded horizontal BanglaTok banner logo in crisp white card (100% unchanged)
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(18.dp),
-                        shadowElevation = 10.dp,
-                        modifier = Modifier
-                            .widthIn(max = 320.dp)
-                            .fillMaxWidth(0.86f),
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            BanglaTokBannerLogo(height = 54.dp)
-                        }
-                    }
+                    BanglaTokBannerLogo(height = 42.dp, onDarkSurface = true)
 
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(24.dp))
 
                     // Bottom Frosted Liquid Glass Portal Card
                     LiquidGlassSurface(
