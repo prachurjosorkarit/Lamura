@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
     <string name="firestore_database_id" translatable="false">ai-studio-android-lumora-3afb6522-3a6a-44d3-a98f-983981a3c2e1</string>
+    <string name="recaptcha_site_key" translatable="false">6Lfs-kUuAAAAAD_gTJC2MT9Sl16eCMs-UiCdcs-a</string>
 </resources>

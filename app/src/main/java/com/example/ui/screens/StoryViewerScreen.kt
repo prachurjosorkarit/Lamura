@@ -1,583 +1,369 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.model.PublicProfile
+import com.example.data.MediaCodecUtil
 import com.example.data.model.StoryItem
-import com.example.ui.components.LumoraMediaSurface
-import com.example.ui.components.StoryRingAvatar
-import com.example.ui.components.StoryRingState
-import com.example.ui.components.VerifiedBadge
-import com.example.ui.components.formatRelativeTime
-import com.example.ui.components.gradientForToken
-import com.example.ui.theme.AuroraCoral
+import com.example.ui.components.AnimatedAudioWaveBars
+import com.example.ui.components.RotatingNeonAvatar
 import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.AuroraIndigo
-import com.example.ui.theme.AuroraMagenta
+import com.example.ui.theme.BanglaTokPurple
+import com.example.ui.theme.LocalAppStrings
 import com.example.ui.theme.LocalLumoraColors
-import com.example.ui.theme.LumoraBlue
-import com.example.ui.theme.LumoraGreen
-import com.example.ui.theme.LumoraHeartRed
-import com.example.viewmodel.LumoraViewModel
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.TikTokHotPink
+import com.example.ui.theme.parseHexColorSafe
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StoryViewerScreen(
-    stories: List<StoryItem>,
-    initialIndex: Int,
-    viewModel: LumoraViewModel,
+    story: StoryItem,
+    currentUid: String,
+    onVotePoll: (String) -> Unit,
+    onSubmitSlider: (Int) -> Unit,
     onClose: () -> Unit,
 ) {
-    BackHandler { onClose() }
-    if (stories.isEmpty()) {
-        onClose()
-        return
+    BackHandler(onBack = onClose)
+
+    val accent = parseHexColorSafe(story.accentHex, BanglaTokPurple)
+    val decoded = remember(story.mediaData) { MediaCodecUtil.decodeDataUri(story.mediaData) }
+    var progress by remember(story.id) { mutableFloatStateOf(0f) }
+    var sliderVal by remember(story.id, story.sliderScores[currentUid]) {
+        mutableFloatStateOf((story.sliderScores[currentUid]?.toFloat() ?: 70f))
     }
-
-    var currentIndex by remember { mutableIntStateOf(initialIndex.coerceIn(0, stories.lastIndex)) }
-    var isPaused by remember { mutableStateOf(false) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    var replyText by remember { mutableStateOf("") }
-    var likedLocal by remember(currentIndex) { mutableStateOf(false) }
-    var floatingEmoji by remember { mutableStateOf<String?>(null) }
-    var showOwnerSheet by remember { mutableStateOf(false) }
-
-    val story = stories[currentIndex]
-    val isOwner = story.authorId == viewModel.currentUserId
-    val quickReactions = listOf("😂", "😮", "😍", "😢", "👏", "🔥", "🎉", "❤️")
 
     LaunchedEffect(story.id) {
-        viewModel.markStorySeen(story.id)
-    }
-
-    LaunchedEffect(currentIndex, isPaused) {
-        progress = 0f
-        while (progress < 1f) {
-            delay(50)
-            if (!isPaused) {
-                progress += 0.01f // ~5 seconds per story slide
-            }
-        }
-        if (currentIndex < stories.lastIndex) {
-            currentIndex++
-        } else {
-            onClose()
-        }
-    }
-
-    LaunchedEffect(floatingEmoji) {
-        if (floatingEmoji != null) {
-            delay(900)
-            floatingEmoji = null
-        }
-    }
-
-    val storyBg = remember(story.backgroundStyle) {
-        when (story.backgroundStyle) {
-            "SUNSET" -> Brush.linearGradient(listOf(Color(0xFFEA580C), Color(0xFFDB2777), Color(0xFF7C3AED)))
-            "OCEAN" -> Brush.linearGradient(listOf(Color(0xFF0284C7), Color(0xFF06B6D4), Color(0xFF10B981)))
-            "MIDNIGHT" -> Brush.linearGradient(listOf(Color(0xFF09090B), Color(0xFF1E1B4B), Color(0xFF312E81)))
-            else -> Brush.linearGradient(listOf(AuroraCyan, AuroraIndigo, AuroraMagenta, AuroraCoral))
+        for (step in 1..100) {
+            delay(85)
+            progress = step / 100f
         }
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(currentIndex) {
-                detectTapGestures(
-                    onPress = {
-                        isPaused = true
-                        tryAwaitRelease()
-                        isPaused = false
-                    },
-                    onTap = { offset ->
-                        if (offset.x < size.width * 0.30f) {
-                            if (currentIndex > 0) currentIndex-- else progress = 0f
-                        } else {
-                            if (currentIndex < stories.lastIndex) currentIndex++ else onClose()
-                        }
-                    },
-                )
-            },
+            .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.6f), ObsidianBg))),
     ) {
-        // Story Visual Background
-        if (story.mediaData.isNotBlank() && story.mediaType != "TEXT") {
-            LumoraMediaSurface(
-                mediaUrl = story.mediaData,
-                contentDescription = "Story media by ${story.authorUsername}",
+        if (decoded != null) {
+            Image(
+                bitmap = decoded,
+                contentDescription = story.caption,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Black.copy(alpha = 0.5f),
-                                Color.Transparent,
-                                Color.Black.copy(alpha = 0.65f),
-                            ),
-                        ),
-                    ),
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(if (story.backgroundStyle.isNotBlank()) storyBg else gradientForToken(story.id)),
+                    .background(Color.Black.copy(alpha = 0.42f)),
             )
         }
 
-        // Top Segmented Progress Bars & Author Header
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .navigationBarsPadding()
+                .padding(16.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                stories.forEachIndexed { idx, _ ->
-                    val segProgress = when {
-                        idx < currentIndex -> 1f
-                        idx == currentIndex -> progress
-                        else -> 0f
-                    }
-                    LinearProgressIndicator(
-                        progress = { segProgress },
-                        color = Color.White,
-                        trackColor = Color.White.copy(alpha = 0.32f),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
+            LinearProgressIndicator(
+                progress = { progress },
+                color = AuroraCyan,
+                trackColor = Color.White.copy(alpha = 0.28f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.5.dp)
+                    .clip(RoundedCornerShape(999.dp)),
+            )
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                StoryRingAvatar(
-                    avatarData = story.authorAvatar,
-                    fallbackInitial = story.authorUsername,
-                    size = 34.dp,
-                    ringState = StoryRingState.NONE,
-                )
+                RotatingNeonAvatar(name = story.authorName, avatarData = story.authorAvatar, size = 42.dp)
                 Spacer(Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = story.authorUsername,
-                            color = Color.White,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        if (story.authorVerified) {
-                            Spacer(Modifier.width(4.dp))
-                            VerifiedBadge(size = 13.dp, onDarkMedia = true)
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = formatRelativeTime(story.createdAt),
-                            color = Color.White.copy(alpha = 0.8f),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (story.audience == "CLOSE_FRIENDS") {
-                            Surface(color = LumoraGreen, shape = RoundedCornerShape(999.dp)) {
-                                Text(
-                                    "Close Friends",
-                                    color = Color.Black,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        if (story.musicTitle.isNotBlank()) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Filled.MusicNote, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                Text(story.musicTitle, color = Color.White, style = MaterialTheme.typography.labelSmall)
-                            }
+                    Text(story.authorName, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (story.musicTitle.isNotBlank()) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AnimatedAudioWaveBars(color = AuroraCyan)
+                            Text(story.musicTitle, color = AuroraCyan, style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close story", tint = Color.White)
+                IconButton(onClick = onClose, modifier = Modifier.testTag("story_close_button")) {
+                    Icon(Icons.Rounded.Close, contentDescription = "Close story", tint = Color.White)
                 }
             }
-        }
 
-        // Center Text Overlay & Interactive Stickers
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            if (story.textOverlay.isNotBlank()) {
+            Spacer(Modifier.weight(1f))
+
+            Text(
+                text = story.caption,
+                color = Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.ExtraBold,
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // Interactive Story Poll Sticker
+            if (story.pollQuestion.isNotBlank() && story.pollOptionA.isNotBlank() && story.pollOptionB.isNotBlank()) {
+                val totalVotes = story.pollVotes.size.coerceAtLeast(1)
+                val votesA = story.pollVotes.values.count { it == "A" }
+                val votesB = story.pollVotes.values.count { it == "B" }
+                val myVote = story.pollVotes[currentUid]
+
                 Surface(
-                    color = Color.Black.copy(alpha = 0.45f),
-                    shape = RoundedCornerShape(16.dp),
-                ) {
-                    Text(
-                        text = story.textOverlay,
-                        color = Color.White,
-                        style = MaterialTheme.typography.headlineMedium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
-                    )
-                }
-            }
-
-            // Interactive Sticker Renderer
-            when (story.stickerType) {
-                "POLL", "QUIZ" -> {
-                    val total = (story.stickerVotesA + story.stickerVotesB).coerceAtLeast(1L)
-                    val pctA = ((story.stickerVotesA * 100) / total).toInt()
-                    val pctB = 100 - pctA
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth(0.86f),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = story.stickerPrompt.ifBlank { if (story.stickerType == "QUIZ") "Quick Quiz" else "Vote now" },
-                                color = Color.Black,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Surface(
-                                color = LumoraBlue.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.voteStoryPoll(story.id, true) },
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(story.stickerOptionA.ifBlank { "Option A" }, color = Color.Black, fontWeight = FontWeight.SemiBold)
-                                    Text("$pctA%", color = LumoraBlue, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Surface(
-                                color = AuroraMagenta.copy(alpha = 0.14f),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { viewModel.voteStoryPoll(story.id, false) },
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(story.stickerOptionB.ifBlank { "Option B" }, color = Color.Black, fontWeight = FontWeight.SemiBold)
-                                    Text("$pctB%", color = AuroraMagenta, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-                "SLIDER" -> {
-                    var sliderVal by remember(story.id) { mutableFloatStateOf(story.stickerSliderAvg / 100f) }
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth(0.84f),
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(story.stickerPrompt.ifBlank { "Rate this vibe 🔥" }, color = Color.Black, fontWeight = FontWeight.Bold)
-                            Slider(
-                                value = sliderVal,
-                                onValueChange = { sliderVal = it },
-                                onValueChangeFinished = {
-                                    viewModel.updateStorySlider(story.id, (sliderVal * 100).toLong())
-                                },
-                            )
-                        }
-                    }
-                }
-                "LINK" -> {
-                    Surface(
-                        color = Color.White,
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.clickable {
-                            viewModel.showToast("Opening ${story.stickerLinkUrl.ifBlank { "lumora.social" }}")
-                        },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Link, contentDescription = null, tint = LumoraBlue, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(story.stickerPrompt.ifBlank { story.stickerLinkUrl.ifBlank { "Visit Link" } }, color = LumoraBlue, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-                "QUESTION", "COUNTDOWN", "MENTION", "LOCATION" -> {
-                    Surface(
-                        color = Color.White.copy(alpha = 0.94f),
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Text(
-                            text = story.stickerPrompt.ifBlank { story.stickerType },
-                            color = Color.Black,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        )
-                    }
-                }
-            }
-        }
-
-        // Floating Emoji Reaction Burst
-        AnimatedVisibility(
-            visible = floatingEmoji != null,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center),
-        ) {
-            Text(text = floatingEmoji.orEmpty(), fontSize = 72.sp)
-        }
-
-        // Bottom Bar: Owner Controls OR Viewer Reactions & DM Reply
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) {
-            if (isOwner) {
-                Row(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.Black.copy(alpha = 0.62f),
+                    border = BorderStroke(1.dp, AuroraCyan.copy(alpha = 0.55f)),
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        color = Color.White.copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.clickable {
-                            isPaused = true
-                            showOwnerSheet = true
-                        },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.Visibility, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("${story.viewsCount} viewers · ${story.likesCount} likes", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-                    Surface(
-                        color = LumoraBlue,
-                        shape = RoundedCornerShape(999.dp),
-                        modifier = Modifier.clickable {
-                            viewModel.createHighlight("Highlights", story.mediaData, listOf(story.id))
-                        },
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Highlight", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(story.pollQuestion, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            StoryPollChip(
+                                text = story.pollOptionA,
+                                pct = if (story.pollVotes.isEmpty()) null else (votesA * 100 / totalVotes),
+                                selected = myVote == "A",
+                                onClick = { onVotePoll("A") },
+                                modifier = Modifier.weight(1f),
+                            )
+                            StoryPollChip(
+                                text = story.pollOptionB,
+                                pct = if (story.pollVotes.isEmpty()) null else (votesB * 100 / totalVotes),
+                                selected = myVote == "B",
+                                onClick = { onVotePoll("B") },
+                                modifier = Modifier.weight(1f),
+                            )
                         }
                     }
                 }
-            } else {
-                // Quick Emoji Reaction Row
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    quickReactions.forEach { emoji ->
-                        Text(
-                            text = emoji,
-                            fontSize = 22.sp,
-                            modifier = Modifier.clickable {
-                                floatingEmoji = emoji
-                                viewModel.likeStory(story.id)
-                            },
-                        )
-                    }
-                }
+                Spacer(Modifier.height(12.dp))
+            }
 
-                // Private DM Reply + Heart toggle
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(
-                        value = replyText,
-                        onValueChange = { replyText = it.take(200) },
-                        placeholder = { Text("Send message...", color = Color.White.copy(alpha = 0.7f)) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(999.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = Color.White,
-                            unfocusedBorderColor = Color.White.copy(alpha = 0.5f),
-                        ),
-                        modifier = Modifier.weight(1f),
+            // Interactive Emoji Reaction Slider Sticker
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = Color.Black.copy(alpha = 0.58f),
+                border = BorderStroke(1.dp, TikTokHotPink.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    val avg = if (story.sliderScores.isEmpty()) sliderVal.toInt()
+                    else story.sliderScores.values.average().toInt()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${story.sliderEmoji} Vibe Meter", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        Text("Avg $avg%", color = AuroraCyan, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                    }
+                    Slider(
+                        value = sliderVal,
+                        onValueChange = { sliderVal = it },
+                        onValueChangeFinished = { onSubmitSlider(sliderVal.toInt()) },
+                        valueRange = 0f..100f,
+                        colors = SliderDefaults.colors(thumbColor = TikTokHotPink, activeTrackColor = AuroraCyan),
                     )
-                    IconButton(
-                        onClick = {
-                            likedLocal = !likedLocal
-                            if (likedLocal) viewModel.likeStory(story.id)
-                        },
-                    ) {
-                        Icon(
-                            imageVector = if (likedLocal) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = "Like story",
-                            tint = if (likedLocal) LumoraHeartRed else Color.White,
-                        )
-                    }
-                    if (replyText.isNotBlank()) {
-                        IconButton(
-                            onClick = {
-                                val target = PublicProfile(
-                                    id = story.authorId,
-                                    userId = story.authorId,
-                                    username = story.authorUsername,
-                                    avatarData = story.authorAvatar,
-                                )
-                                val msg = replyText.trim()
-                                viewModel.openOrCreateChat(listOf(target)) { chatId ->
-                                    val chat = viewModel.chats.value.firstOrNull { it.id == chatId }
-                                    if (chat != null) {
-                                        viewModel.sendChatMessage(chat, "Replied to story: $msg")
-                                    }
-                                }
-                                replyText = ""
-                                viewModel.showToast("Reply sent to @${story.authorUsername}")
-                            },
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send reply", tint = LumoraBlue)
-                        }
-                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StoryPollChip(
+    text: String,
+    pct: Int?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) TikTokHotPink else Color.White.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, if (selected) Color.White else Color.White.copy(alpha = 0.3f)),
+        modifier = modifier.clickable(onClick = onClick),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            if (pct != null) {
+                Text("$pct%", color = AuroraCyan, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CreateStorySheet(
+    onDismiss: () -> Unit,
+    onPublish: (caption: String, mediaData: String, musicTitle: String, pollQ: String, optA: String, optB: String, emoji: String, accentHex: String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ext = LocalLumoraColors.current
+    val strings = LocalAppStrings.current
+
+    var caption by remember { mutableStateOf("") }
+    var mediaData by remember { mutableStateOf("") }
+    var musicTitle by remember { mutableStateOf("Dhaka Midnight Lo-Fi") }
+    var pollQ by remember { mutableStateOf("Chai or Coffee tonight?") }
+    var optA by remember { mutableStateOf("চা ☕") }
+    var optB by remember { mutableStateOf("কফি 🧋") }
+    var sliderEmoji by remember { mutableStateOf("🔥") }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                mediaData = withContext(Dispatchers.IO) {
+                    MediaCodecUtil.compressImageToDataUri(context, uri, maxDimension = 860, quality = 74, maxBytes = 420_000).orEmpty()
                 }
             }
         }
     }
 
-    if (showOwnerSheet) {
-        val ext = LocalLumoraColors.current
-        ModalBottomSheet(
-            onDismissRequest = {
-                showOwnerSheet = false
-                isPaused = false
-            },
-            containerColor = ext.elevatedSheet,
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = ext.elevatedSheet,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Story Insights & Actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Views: ${story.viewsCount} · Likes: ${story.likesCount}", style = MaterialTheme.typography.bodyMedium, color = ext.secondaryText)
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        viewModel.archiveStory(story.id)
-                        showOwnerSheet = false
-                        onClose()
-                    }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Archive, contentDescription = null)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Archive Story")
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        viewModel.deleteStory(story.id)
-                        showOwnerSheet = false
-                        onClose()
-                    }.padding(vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Delete, contentDescription = null, tint = LumoraHeartRed)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Delete Story", color = LumoraHeartRed)
+            Text(
+                text = if (strings.isBangla) "ইন্টারঅ্যাক্টিভ স্টোরি তৈরি করুন" else "Create Interactive Story",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            OutlinedButton(
+                onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                modifier = Modifier.fillMaxWidth().testTag("story_pick_photo_button"),
+            ) {
+                Icon(Icons.Rounded.PhotoLibrary, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (mediaData.isBlank()) "Pick Story Photo (Optional)" else "Photo Selected ✓")
+            }
+            OutlinedTextField(
+                value = caption,
+                onValueChange = { caption = it.take(260) },
+                label = { Text(if (strings.isBangla) "স্টোরি ক্যাপশন" else "Story Caption") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = musicTitle,
+                onValueChange = { musicTitle = it.take(80) },
+                leadingIcon = { Icon(Icons.Rounded.MusicNote, contentDescription = null) },
+                label = { Text("Music Badge") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = pollQ,
+                onValueChange = { pollQ = it.take(120) },
+                label = { Text("Poll Sticker Question (Optional)") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = optA, onValueChange = { optA = it.take(40) }, label = { Text("Option A") }, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = optB, onValueChange = { optB = it.take(40) }, label = { Text("Option B") }, modifier = Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Emoji Slider:", style = MaterialTheme.typography.labelLarge)
+                listOf("🔥", "❤️", "😍", "⚡", "🎉").forEach { emoji ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (sliderEmoji == emoji) TikTokHotPink.copy(alpha = 0.25f) else Color.Transparent,
+                        border = BorderStroke(1.dp, if (sliderEmoji == emoji) TikTokHotPink else ext.hairlineBorder),
+                        modifier = Modifier.clickable { sliderEmoji = emoji },
+                    ) {
+                        Text(emoji, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
                 }
             }
+            Button(
+                onClick = {
+                    onPublish(
+                        caption.ifBlank { "Neon vibes on BanglaTok ✨" },
+                        mediaData,
+                        musicTitle,
+                        pollQ,
+                        optA,
+                        optB,
+                        sliderEmoji,
+                        "#7C3AED",
+                    )
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = ext.accentPrimary),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().testTag("publish_story_button"),
+            ) {
+                Text(if (strings.isBangla) "স্টোরি শেয়ার করুন" else "Share Story", fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.height(10.dp))
         }
     }
 }

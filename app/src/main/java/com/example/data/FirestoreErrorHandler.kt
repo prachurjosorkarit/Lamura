@@ -1,53 +1,54 @@
 package com.example.data
 
 import android.util.Log
-import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
-import kotlinx.coroutines.CancellationException
-import org.json.JSONArray
 import org.json.JSONObject
 
-enum class OperationType(val value: String) {
-    CREATE("create"),
-    UPDATE("update"),
-    DELETE("delete"),
-    LIST("list"),
-    GET("get"),
-    WRITE("write"),
+enum class OperationType {
+    CREATE,
+    UPDATE,
+    DELETE,
+    LIST,
+    GET,
+    WRITE,
 }
 
-fun handleFirestoreError(exception: Throwable, operationType: OperationType, path: String?): String {
-    val causes = generateSequence(exception) { it.cause }
-    val rootError = causes.firstOrNull { it is FirebaseFirestoreException }
-        ?: causes.firstOrNull { it !is CancellationException }
-        ?: exception
+object FirestoreErrorHandler {
+    private const val TAG = "FirestoreError"
 
-    val auth = FirebaseAuth.getInstance()
-    val currentUser = auth.currentUser
-
-    val providerInfoList = currentUser?.providerData?.map { provider ->
-        JSONObject().apply {
-            put("providerId", provider.providerId)
-            put("email", provider.email)
+    fun handleFirestoreError(
+        error: Throwable,
+        operationType: OperationType,
+        path: String?,
+    ): String {
+        val currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
+        val payload = JSONObject().apply {
+            put("error", error.message ?: error.toString())
+            put("operationType", operationType.name.lowercase())
+            put("path", path ?: "")
+            put(
+                "authInfo",
+                JSONObject().apply {
+                    put("userId", currentUser?.uid ?: "")
+                    put("emailVerified", currentUser?.isEmailVerified ?: false)
+                },
+            )
+            if (error is FirebaseFirestoreException) {
+                put("code", error.code.name)
+            }
         }
-    } ?: emptyList()
-
-    val authInfoJson = JSONObject().apply {
-        put("userId", currentUser?.uid)
-        put("email", currentUser?.email)
-        put("emailVerified", currentUser?.isEmailVerified)
-        put("tenantId", currentUser?.tenantId)
-        put("providerInfo", JSONArray(providerInfoList))
+        Log.e(TAG, "Firestore Error: $payload", error)
+        return when (error) {
+            is FirebaseFirestoreException -> when (error.code) {
+                FirebaseFirestoreException.Code.PERMISSION_DENIED ->
+                    "Permission denied for $path. Please make sure you are signed in."
+                FirebaseFirestoreException.Code.UNAVAILABLE ->
+                    "Network unavailable. Changes will sync when back online."
+                else -> error.localizedMessage ?: "Cloud sync error occurred."
+            }
+            else -> error.localizedMessage ?: "An unexpected error occurred."
+        }
     }
-
-    val errorInfoJson = JSONObject().apply {
-        put("error", rootError.message ?: rootError.toString())
-        put("operationType", operationType.value)
-        put("path", path)
-        put("authInfo", authInfoJson)
-    }
-
-    val jsonString = errorInfoJson.toString()
-    Log.e("FirestoreError", "Firestore Error: $jsonString")
-    return jsonString
 }

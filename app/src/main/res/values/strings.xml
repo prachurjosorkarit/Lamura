@@ -1,31 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">BanglaTok</string>
     <string name="app_tagline">Create. Share. Enjoy.</string>
+    <string name="cd_audio_call">Start audio call</string>
+    <string name="cd_back">Navigate back</string>
+    <string name="cd_banglatok_logo">BanglaTok official logo</string>
+    <string name="cd_camera_capture">Capture video</string>
+    <string name="cd_comment">Comment</string>
+    <string name="cd_like">Like</string>
+    <string name="cd_messages">Inbox Messages</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_notifications">Notifications</string>
+    <string name="cd_save">Favorite</string>
+    <string name="cd_send_message">Send message</string>
+    <string name="cd_share">Share</string>
+    <string name="cd_switch_camera">Switch camera</string>
+    <string name="cd_verified_badge">Verified BanglaTok creator</string>
+    <string name="cd_video_call">Start video call</string>
+    <string name="cd_voice_note">Record voice note</string>
     <string name="creator_credit">Prachurjo Sorkar Porosh (sorkarporosh6@gmail.com) · © 2026 BanglaTok</string>
-    <string name="sign_in_with_google">Continue with Google</string>
-    <string name="nav_home">Home</string>
-    <string name="nav_discover">Discover</string>
+    <string name="feed_following">Following</string>
+    <string name="feed_for_you">For You</string>
+    <string name="feed_friends">Friends</string>
     <string name="nav_create">Create</string>
+    <string name="nav_discover">Discover</string>
+    <string name="nav_home">Home</string>
     <string name="nav_inbox">Inbox</string>
     <string name="nav_profile">Profile</string>
-    <string name="feed_for_you">For You</string>
-    <string name="feed_following">Following</string>
-    <string name="feed_friends">Friends</string>
-    <string name="cd_banglatok_logo">BanglaTok official logo</string>
-    <string name="cd_notifications">Notifications</string>
-    <string name="cd_messages">Inbox Messages</string>
-    <string name="cd_back">Navigate back</string>
-    <string name="cd_like">Like</string>
-    <string name="cd_comment">Comment</string>
-    <string name="cd_share">Share</string>
-    <string name="cd_save">Favorite</string>
-    <string name="cd_more_options">More options</string>
-    <string name="cd_verified_badge">Verified BanglaTok creator</string>
-    <string name="cd_camera_capture">Capture video</string>
-    <string name="cd_switch_camera">Switch camera</string>
-    <string name="cd_send_message">Send message</string>
-    <string name="cd_voice_note">Record voice note</string>
-    <string name="cd_audio_call">Start audio call</string>
-    <string name="cd_video_call">Start video call</string>
-    <string name="cloud_sql_video_api_base_url" translatable="false"></string>
+    <string name="sign_in_with_google">Continue with Google</string>
 </resources>

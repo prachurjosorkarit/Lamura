@@ -3,183 +3,162 @@ package com.example.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.net.Uri
 import android.util.Base64
-import android.util.LruCache
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import com.example.data.model.LumoraFilterPreset
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.min
 
 object MediaCodecUtil {
-    private val bitmapCache = LruCache<Int, ImageBitmap>(48)
-
-    fun compressUriToDataUri(
-        context: Context,
-        uri: Uri,
-        maxDimension: Int = 720,
-        quality: Int = 68,
-    ): String? {
-        return try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, bounds)
-            }
-            var sampleSize = 1
-            val longest = max(bounds.outWidth, bounds.outHeight)
-            while (longest / sampleSize > maxDimension * 2) {
-                sampleSize *= 2
-            }
-            val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-            val decoded = context.contentResolver.openInputStream(uri)?.use {
-                BitmapFactory.decodeStream(it, null, opts)
-            } ?: return null
-            val scaled = scaleBitmap(decoded, maxDimension)
-            val baos = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
-            val bytes = baos.toByteArray()
-            if (scaled !== decoded) scaled.recycle()
-            decoded.recycle()
-            "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    fun compressBitmapToDataUri(
-        bitmap: Bitmap,
-        maxDimension: Int = 720,
-        quality: Int = 68,
-    ): String {
-        val scaled = scaleBitmap(bitmap, maxDimension)
-        val baos = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
-        val bytes = baos.toByteArray()
-        if (scaled !== bitmap) scaled.recycle()
-        return "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
-    }
-
-    private fun scaleBitmap(src: Bitmap, maxDimension: Int): Bitmap {
-        val w = src.width
-        val h = src.height
-        if (w <= maxDimension && h <= maxDimension) return src
-        val ratio = min(maxDimension.toFloat() / w, maxDimension.toFloat() / h)
-        return Bitmap.createScaledBitmap(
-            src,
-            max(1, (w * ratio).toInt()),
-            max(1, (h * ratio).toInt()),
-            true,
-        )
-    }
 
     fun decodeDataUri(dataUri: String): ImageBitmap? {
-        if (!dataUri.startsWith("data:image/")) return null
-        val key = dataUri.hashCode()
-        bitmapCache.get(key)?.let { return it }
-        return try {
-            val comma = dataUri.indexOf(',')
-            if (comma < 0) return null
-            val bytes = Base64.decode(dataUri.substring(comma + 1), Base64.DEFAULT)
-            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-            val img = bmp.asImageBitmap()
-            bitmapCache.put(key, img)
-            img
-        } catch (_: Exception) {
-            null
-        }
+        if (dataUri.isBlank()) return null
+        return runCatching {
+            val base64Part = dataUri.substringAfter("base64,", dataUri)
+            val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        }.getOrNull()
     }
 
-    fun buildColorFilter(
-        presetName: String,
-        brightness: Float = 0f,
-        contrast: Float = 1f,
-        saturation: Float = 1f,
-        warmth: Float = 0f,
-    ): ColorFilter? {
-        val preset = LumoraFilterPreset.entries.firstOrNull {
-            it.label.equals(presetName, ignoreCase = true) || it.name.equals(presetName, ignoreCase = true)
-        } ?: LumoraFilterPreset.NORMAL
-
-        val isDefault = preset == LumoraFilterPreset.NORMAL &&
-            brightness == 0f && contrast == 1f && saturation == 1f && warmth == 0f
-        if (isDefault) return null
-
-        val matrix = ColorMatrix()
-        when (preset) {
-            LumoraFilterPreset.NORMAL -> {}
-            LumoraFilterPreset.CLARENDON -> {
-                matrix.setToSaturation(1.25f)
-                matrix.timesAssign(contrastMatrix(1.15f, 4f))
-            }
-            LumoraFilterPreset.GINGHAM -> {
-                matrix.setToSaturation(0.75f)
-                matrix.timesAssign(contrastMatrix(0.95f, 12f))
-            }
-            LumoraFilterPreset.MOON -> {
-                matrix.setToSaturation(0f)
-                matrix.timesAssign(contrastMatrix(1.22f, 6f))
-            }
-            LumoraFilterPreset.LARK -> {
-                matrix.setToSaturation(1.12f)
-                matrix.timesAssign(contrastMatrix(1.04f, 14f))
-            }
-            LumoraFilterPreset.REYES -> {
-                matrix.setToSaturation(0.82f)
-                matrix.timesAssign(warmthMatrix(0.18f))
-            }
-            LumoraFilterPreset.JUNO -> {
-                matrix.setToSaturation(1.32f)
-                matrix.timesAssign(warmthMatrix(0.12f))
-            }
-            LumoraFilterPreset.SLUMBER -> {
-                matrix.setToSaturation(0.68f)
-                matrix.timesAssign(warmthMatrix(0.14f))
-            }
-            LumoraFilterPreset.ADEN -> {
-                matrix.setToSaturation(0.86f)
-                matrix.timesAssign(contrastMatrix(0.92f, 10f))
-            }
-        }
-
-        if (saturation != 1f) {
-            val sat = ColorMatrix().apply { setToSaturation(saturation.coerceIn(0f, 2f)) }
-            matrix.timesAssign(sat)
-        }
-        if (contrast != 1f || brightness != 0f) {
-            matrix.timesAssign(contrastMatrix(contrast.coerceIn(0.5f, 1.8f), brightness * 60f))
-        }
-        if (warmth != 0f) {
-            matrix.timesAssign(warmthMatrix(warmth))
-        }
-        return ColorFilter.colorMatrix(matrix)
+    fun compressImageToDataUri(
+        context: Context,
+        uri: Uri,
+        maxDimension: Int = 900,
+        quality: Int = 78,
+        maxBytes: Int = 480_000,
+    ): String? {
+        return runCatching {
+            val bitmap = decodeScaledBitmap(context, uri, maxDimension) ?: return null
+            val out = compressBitmapToJpegBytes(bitmap, quality, maxBytes)
+            bitmap.recycle()
+            "data:image/jpeg;base64," + Base64.encodeToString(out, Base64.NO_WRAP)
+        }.getOrNull()
     }
 
-    private fun contrastMatrix(contrast: Float, translate: Float): ColorMatrix {
-        val offset = (-.5f * contrast + .5f) * 255f + translate
-        return ColorMatrix(
-            floatArrayOf(
-                contrast, 0f, 0f, 0f, offset,
-                0f, contrast, 0f, 0f, offset,
-                0f, 0f, contrast, 0f, offset,
-                0f, 0f, 0f, 1f, 0f,
-            ),
+    /**
+     * Compresses a user-selected gallery wallpaper to a Firestore-safe data URI
+     * and extracts a contrast-safe vibrant two-tone hex gradient for message bubbles.
+     */
+    fun compressWallpaperWithPalette(
+        context: Context,
+        uri: Uri,
+    ): Triple<String, String, String>? {
+        return runCatching {
+            val bitmap = decodeScaledBitmap(context, uri, 960) ?: return null
+            val (startHex, endHex) = extractBubbleGradientHexes(bitmap)
+            val bytes = compressBitmapToJpegBytes(bitmap, initialQuality = 76, maxBytes = 420_000)
+            bitmap.recycle()
+            val dataUri = "data:image/jpeg;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+            Triple(dataUri, startHex, endHex)
+        }.getOrNull()
+    }
+
+    fun extractBubbleGradientHexes(source: Bitmap): Pair<String, String> {
+        val sample = Bitmap.createScaledBitmap(source, 36, 36, true)
+        val hueBuckets = IntArray(12)
+        val bucketBestColor = IntArray(12)
+        val bucketBestScore = FloatArray(12) { -1f }
+        val hsv = FloatArray(3)
+
+        for (y in 0 until sample.height) {
+            for (x in 0 until sample.width) {
+                val px = sample.getPixel(x, y)
+                Color.colorToHSV(px, hsv)
+                val sat = hsv[1]
+                val value = hsv[2]
+                if (value < 0.14f || value > 0.96f) continue
+                val bucket = ((hsv[0] / 30f).toInt()).coerceIn(0, 11)
+                val score = sat * 1.4f + (1f - kotlin.math.abs(value - 0.52f))
+                hueBuckets[bucket]++
+                if (score > bucketBestScore[bucket]) {
+                    bucketBestScore[bucket] = score
+                    bucketBestColor[bucket] = px
+                }
+            }
+        }
+        sample.recycle()
+
+        val ranked = (0 until 12)
+            .filter { hueBuckets[it] > 0 }
+            .sortedByDescending { hueBuckets[it] * (0.6f + bucketBestScore[it]) }
+
+        if (ranked.isEmpty()) return "#7C3AED" to "#2563EB"
+
+        val primaryColor = clampForWhiteTextContrast(bucketBestColor[ranked.first()])
+        val secondaryBucket = ranked.drop(1).firstOrNull { b ->
+            val diff = kotlin.math.abs(b - ranked.first())
+            min(diff, 12 - diff) >= 2
+        }
+        val secondaryColor = if (secondaryBucket != null) {
+            clampForWhiteTextContrast(bucketBestColor[secondaryBucket])
+        } else {
+            shiftHueForPair(primaryColor)
+        }
+        return toHex(primaryColor) to toHex(secondaryColor)
+    }
+
+    private fun clampForWhiteTextContrast(color: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        hsv[1] = hsv[1].coerceIn(0.45f, 0.88f)
+        hsv[2] = hsv[2].coerceIn(0.32f, 0.68f)
+        return Color.HSVToColor(hsv)
+    }
+
+    private fun shiftHueForPair(color: Int): Int {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(color, hsv)
+        hsv[0] = (hsv[0] + 38f) % 360f
+        hsv[1] = hsv[1].coerceIn(0.50f, 0.90f)
+        hsv[2] = hsv[2].coerceIn(0.34f, 0.66f)
+        return Color.HSVToColor(hsv)
+    }
+
+    private fun toHex(color: Int): String = String.format("#%06X", 0xFFFFFF and color)
+
+    private fun decodeScaledBitmap(context: Context, uri: Uri, maxDim: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        val largest = max(bounds.outWidth, bounds.outHeight)
+        var inSampleSize = 1
+        while (largest / inSampleSize > maxDim * 2) {
+            inSampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)
+        } ?: return null
+
+        val ratio = min(maxDim.toFloat() / decoded.width, maxDim.toFloat() / decoded.height)
+        if (ratio >= 1f) return decoded
+        val scaled = Bitmap.createScaledBitmap(
+            decoded,
+            max(1, (decoded.width * ratio).toInt()),
+            max(1, (decoded.height * ratio).toInt()),
+            true,
         )
+        if (scaled != decoded) decoded.recycle()
+        return scaled
     }
 
-    private fun warmthMatrix(warmth: Float): ColorMatrix {
-        val r = (1f + warmth * 0.25f).coerceIn(0.7f, 1.35f)
-        val b = (1f - warmth * 0.25f).coerceIn(0.65f, 1.35f)
-        return ColorMatrix(
-            floatArrayOf(
-                r, 0f, 0f, 0f, 0f,
-                0f, 1f, 0f, 0f, 0f,
-                0f, 0f, b, 0f, 0f,
-                0f, 0f, 0f, 1f, 0f,
-            ),
-        )
+    private fun compressBitmapToJpegBytes(
+        bitmap: Bitmap,
+        initialQuality: Int,
+        maxBytes: Int,
+    ): ByteArray {
+        var quality = initialQuality
+        val baos = ByteArrayOutputStream()
+        do {
+            baos.reset()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+            quality -= 10
+        } while (baos.size() > maxBytes && quality >= 30)
+        return baos.toByteArray()
     }
 }

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/banglatok_monochrome_crest_1796556316668"
+        android:drawable="@drawable/banglatok_v3_launcher_icon_1797085942263"
         android:gravity="center" />
 </layer-list>

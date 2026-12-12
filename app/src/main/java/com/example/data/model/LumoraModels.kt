@@ -4,277 +4,86 @@ import androidx.annotation.Keep
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
-
-sealed interface UiState<out T> {
-    data object Loading : UiState<Nothing>
-    data class Success<T>(val data: T) : UiState<T>
-    data class Error(val message: String) : UiState<Nothing>
-}
-
-enum class FeedFilter(val label: String) {
-    FOR_YOU("For You"),
-    FOLLOWING("Following"),
-    FRIENDS("Friends"),
-}
-
-enum class VideoQualityOption(val label: String, val badge: String) {
-    AUTO("Auto", "Auto"),
-    HD_1080("1080p HD", "1080p"),
-    SD_720("720p", "720p"),
-    SAVER_480("480p Saver", "480p"),
-}
-
-enum class FeedCategory(val label: String) {
-    ALL("All"),
-    VIDEOS("Videos"),
-    PHOTOS("Photos"),
-    POLLS("Polls"),
-    QUOTES("Quotes"),
-}
-
-enum class AccountType(val label: String) {
-    PERSONAL("Personal"),
-    CREATOR("Creator"),
-    BUSINESS("Business"),
-}
-
-enum class LumoraFilterPreset(val label: String) {
-    NORMAL("Normal"),
-    CLARENDON("Clarendon"),
-    GINGHAM("Gingham"),
-    MOON("Moon"),
-    LARK("Lark"),
-    REYES("Reyes"),
-    JUNO("Juno"),
-    SLUMBER("Slumber"),
-    ADEN("Aden"),
-}
 
 @Keep
 @IgnoreExtraProperties
-data class PublicProfile(
+data class UserProfile(
     @DocumentId val id: String = "",
-    val userId: String = "",
-    val username: String = "",
-    val displayName: String = "",
-    val pronouns: String = "",
-    val bio: String = "",
-    val category: String = "",
-    val websiteUrl: String = "",
-    val extraLinks: List<String> = emptyList(),
+    val uid: String = "",
+    val displayName: String = "BanglaTok Creator",
+    val handle: String = "creator",
+    val bio: String = "Creating short stories & vibes on BanglaTok.",
     val avatarData: String = "",
-    val coverPhotoData: String = "",
-    val coverPreset: String = "AURORA_GLASS",
-    val coverBlurLevel: Long = 0L,
-    val coverScrimAlpha: Long = 35L,
-    val profileTheme: String = "Aurora",
-    val avatarFrame: String = "AuroraHalo",
-    val musicAnthemTitle: String = "",
-    val musicAnthemArtist: String = "",
-    val moodEmoji: String = "",
-    val moodLabel: String = "",
-    val profileViewsCount: Long = 0L,
-    val accountType: String = "PERSONAL",
-    val visibility: String = "PUBLIC",
-    val privateAccount: Boolean = false,
+    val coverPreset: String = "aurora",
+    val moodNote: String = "",
+    val moodEmoji: String = "✨",
+    val voiceBioText: String = "",
+    val voiceBioDurationSec: Int = 0,
+    val highlights: List<String> = emptyList(),
+    val followersCount: Int = 0,
+    val followingCount: Int = 0,
+    val totalLikes: Int = 0,
     val verified: Boolean = false,
-    val suspended: Boolean = false,
-    val suspendedReason: String = "",
-    val followersCount: Long = 0L,
-    val followingCount: Long = 0L,
-    val postsCount: Long = 0L,
-    val repostsCount: Long = 0L,
-    val activeNoteText: String = "",
-    val activeNoteMusic: String = "",
-    val activeNoteAudience: String = "FOLLOWERS",
-    val onlineStatus: Boolean = true,
-    @ServerTimestamp val lastActiveAt: Timestamp? = null,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null,
 )
 
 @Keep
 @IgnoreExtraProperties
-data class PrivateUserSettings(
+data class VideoPost(
     @DocumentId val id: String = "",
-    val userId: String = "",
-    val email: String = "",
-    val activityStatusEnabled: Boolean = true,
-    val readReceiptsEnabled: Boolean = true,
-    val hideLikeCountsDefault: Boolean = false,
-    val dataSaverEnabled: Boolean = false,
-    val highQualityUploads: Boolean = true,
-    val captionsEnabled: Boolean = true,
-    val twoFactorEnabled: Boolean = false,
-    val dailyLimitMinutes: Long = 60L,
-    val languageCode: String = "en",
-    val hiddenWords: List<String> = emptyList(),
-    val closeFriendIds: List<String> = emptyList(),
-    val favoriteIds: List<String> = emptyList(),
-    val blockedIds: List<String> = emptyList(),
-    val restrictedIds: List<String> = emptyList(),
-    val mutedIds: List<String> = emptyList(),
-    val recentSearches: List<String> = emptyList(),
-    val notifyLikes: Boolean = true,
-    val notifyComments: Boolean = true,
-    val notifyFollows: Boolean = true,
-    val notifyMessages: Boolean = true,
-    val notifyLive: Boolean = true,
-    val commentControlDefault: String = "EVERYONE",
-    val allowDownloadDefault: Boolean = true,
-    val loginHistory: List<String> = emptyList(),
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class Post(
-    @DocumentId val id: String = "",
-    val authorId: String = "",
-    val authorUsername: String = "",
-    val authorDisplayName: String = "",
+    val authorUid: String = "",
+    val authorName: String = "",
+    val authorHandle: String = "",
     val authorAvatar: String = "",
-    val authorVerified: Boolean = false,
-    val collaboratorUsername: String = "",
-    val postType: String = "PHOTO",
-    val mediaUrls: List<String> = emptyList(),
     val caption: String = "",
-    val location: String = "",
-    val musicTitle: String = "",
-    val musicArtist: String = "",
-    val filterName: String = "Normal",
-    val aspectRatio: String = "1:1",
-    val altText: String = "",
-    val taggedUsers: List<String> = emptyList(),
     val hashtags: List<String> = emptyList(),
-    val visibility: String = "PUBLIC",
-    val hideLikeCount: Boolean = false,
-    val commentsDisabled: Boolean = false,
-    val pinned: Boolean = false,
-    val paidPartnership: Boolean = false,
-    val quotedPostId: String = "",
-    val quotedAuthorUsername: String = "",
-    val quotedCaption: String = "",
-    val repostOfPostId: String = "",
-    val repostAuthorUsername: String = "",
-    val repostsCount: Long = 0L,
-    val pollQuestion: String = "",
-    val pollOptions: List<String> = emptyList(),
-    val pollVoteCounts: List<Long> = emptyList(),
-    val pollVoterIds: List<String> = emptyList(),
-    val featuredSpotlight: Boolean = false,
-    val trendingPinned: Boolean = false,
-    val category: String = "Entertainment",
-    val videoCoverData: String = "",
-    val trimStartMs: Long = 0L,
-    val trimEndMs: Long = 0L,
-    val soundEffectName: String = "",
-    val videoEffectName: String = "None",
-    val greenScreenStyle: String = "",
-    val allowDownload: Boolean = true,
-    val allowDuet: Boolean = true,
-    val allowStitch: Boolean = true,
-    val duetOfPostId: String = "",
-    val duetAuthorUsername: String = "",
-    val stitchOfPostId: String = "",
-    val stitchAuthorUsername: String = "",
-    val commentControl: String = "EVERYONE",
-    val likesCount: Long = 0L,
-    val commentsCount: Long = 0L,
-    val sharesCount: Long = 0L,
-    val savesCount: Long = 0L,
-    val viewsCount: Long = 0L,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val mediaData: String = "",
+    val mediaType: String = "CARD",
+    val filterPreset: String = "ORIGINAL",
+    val stickerText: String = "",
+    val soundId: String = "bt_original_beat",
+    val soundTitle: String = "Original Sound · BanglaTok",
+    val challengeTag: String = "",
+    val accentHex: String = "#FF2D78",
+    val likesCount: Int = 0,
+    val commentsCount: Int = 0,
+    val savesCount: Int = 0,
+    val viewsCount: Int = 1,
+    val likedByUids: List<String> = emptyList(),
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null,
 )
 
 @Keep
 @IgnoreExtraProperties
-data class PostLike(
+data class PostComment(
     @DocumentId val id: String = "",
-    val postId: String = "",
-    val userId: String = "",
-    val username: String = "",
-    val displayName: String = "",
-    val avatarData: String = "",
-    val reactionEmoji: String = "❤️",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class CommentItem(
-    @DocumentId val id: String = "",
-    val postId: String = "",
-    val authorId: String = "",
-    val authorUsername: String = "",
-    val authorAvatar: String = "",
-    val authorVerified: Boolean = false,
-    val parentCommentId: String = "",
+    val authorUid: String = "",
+    val authorName: String = "",
     val text: String = "",
-    val pinned: Boolean = false,
-    val likesCount: Long = 0L,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val createdAt: Timestamp? = null,
 )
 
 @Keep
 @IgnoreExtraProperties
 data class StoryItem(
     @DocumentId val id: String = "",
-    val authorId: String = "",
-    val authorUsername: String = "",
+    val authorUid: String = "",
+    val authorName: String = "",
     val authorAvatar: String = "",
-    val authorVerified: Boolean = false,
+    val caption: String = "",
     val mediaData: String = "",
-    val mediaType: String = "TEXT",
-    val textOverlay: String = "",
-    val backgroundStyle: String = "AURORA",
-    val musicTitle: String = "",
-    val audience: String = "PUBLIC",
-    val stickerType: String = "NONE",
-    val stickerPrompt: String = "",
-    val stickerOptionA: String = "",
-    val stickerOptionB: String = "",
-    val stickerVotesA: Long = 0L,
-    val stickerVotesB: Long = 0L,
-    val stickerSliderAvg: Long = 75L,
-    val stickerLinkUrl: String = "",
-    val archived: Boolean = false,
-    val viewsCount: Long = 0L,
-    val likesCount: Long = 0L,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class HighlightItem(
-    @DocumentId val id: String = "",
-    val authorId: String = "",
-    val title: String = "",
-    val coverData: String = "",
-    val storyIds: List<String> = emptyList(),
-    val visibility: String = "PUBLIC",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class FollowRecord(
-    @DocumentId val id: String = "",
-    val followerId: String = "",
-    val followerUsername: String = "",
-    val followerAvatar: String = "",
-    val targetId: String = "",
-    val targetUsername: String = "",
-    val targetAvatar: String = "",
-    val status: String = "FOLLOWING",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val musicTitle: String = "Dhaka Midnight Lo-Fi",
+    val pollQuestion: String = "",
+    val pollOptionA: String = "",
+    val pollOptionB: String = "",
+    val pollVotes: Map<String, String> = emptyMap(),
+    val sliderEmoji: String = "🔥",
+    val sliderScores: Map<String, Long> = emptyMap(),
+    val accentHex: String = "#7C3AED",
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null,
 )
 
 @Keep
@@ -282,227 +91,208 @@ data class FollowRecord(
 data class ChatThread(
     @DocumentId val id: String = "",
     val memberUids: List<String> = emptyList(),
-    val memberNames: List<String> = emptyList(),
-    val title: String = "",
-    val groupChat: Boolean = false,
-    val folder: String = "PRIMARY",
-    val themeName: String = "Messenger",
-    val quickEmoji: String = "👍",
-    val nicknames: Map<String, String> = emptyMap(),
-    val deliveredToUids: List<String> = emptyList(),
-    val seenByUids: List<String> = emptyList(),
-    val lastMessageId: String = "",
+    val memberNames: Map<String, String> = emptyMap(),
+    val memberAvatars: Map<String, String> = emptyMap(),
+    val lastMessage: String = "",
+    val lastSenderUid: String = "",
+    val themeName: String = "BanglaTok Neon",
+    val customWallpaperData: String = "",
+    val wallpaperBlur: Int = 6,
+    val wallpaperDim: Int = 36,
+    val bubbleStyle: String = "ROUNDED",
+    val customBubbleStartHex: String = "",
+    val customBubbleEndHex: String = "",
+    val pinnedMessageId: String = "",
+    val pinnedMessagePreview: String = "",
+    val streakDays: Long = 0L,
+    val lastStreakDayKey: String = "",
     val vanishMode: Boolean = false,
-    val pinnedByUids: List<String> = emptyList(),
-    val mutedByUids: List<String> = emptyList(),
-    val lastMessageText: String = "",
-    val lastMessageSenderId: String = "",
-    val typingUids: List<String> = emptyList(),
-    val activeCallType: String = "NONE",
-    val activeCallHostId: String = "",
-    val activeCallStatus: String = "IDLE",
-    val activeCallId: String = "",
-    val activeCallStartedAt: Long = 0L,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null,
+) {
+    fun peerUid(currentUid: String): String =
+        memberUids.firstOrNull { it != currentUid } ?: currentUid
+
+    fun peerName(currentUid: String): String {
+        val peer = peerUid(currentUid)
+        return memberNames[peer]?.takeIf { it.isNotBlank() } ?: "BanglaTok Friend"
+    }
+
+    fun peerAvatar(currentUid: String): String {
+        val peer = peerUid(currentUid)
+        return memberAvatars[peer].orEmpty()
+    }
+}
 
 @Keep
 @IgnoreExtraProperties
 data class ChatMessage(
     @DocumentId val id: String = "",
-    val chatId: String = "",
     val memberUids: List<String> = emptyList(),
-    val senderId: String = "",
-    val senderUsername: String = "",
+    val senderUid: String = "",
+    val senderName: String = "",
     val text: String = "",
-    val messageType: String = "TEXT",
     val mediaData: String = "",
-    val voiceDurationSec: Long = 0L,
-    val sharedPostId: String = "",
+    val mediaType: String = "TEXT",
     val replyToPreview: String = "",
-    val reactionEmoji: String = "",
-    val edited: Boolean = false,
-    val unsent: Boolean = false,
-    val forwarded: Boolean = false,
+    val reactions: Map<String, String> = emptyMap(),
+    val starredByUids: List<String> = emptyList(),
+    val pollQuestion: String = "",
+    val pollOptions: List<String> = emptyList(),
+    val pollVotes: Map<String, Int> = emptyMap(),
     val vanish: Boolean = false,
-    val deliveredToUids: List<String> = emptyList(),
-    val seenByUids: List<String> = emptyList(),
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null,
+) {
+    @get:com.google.firebase.firestore.Exclude
+    val senderUsername: String
+        get() = senderName
+
+    @get:com.google.firebase.firestore.Exclude
+    val messageType: String
+        get() = if (mediaType == "PHOTO") "IMAGE" else mediaType
+}
 
 @Keep
 @IgnoreExtraProperties
 data class SavedCollection(
     @DocumentId val id: String = "",
-    val userId: String = "",
-    val name: String = "",
+    val name: String = "Favorites",
+    val emoji: String = "⭐",
     val postIds: List<String> = emptyList(),
-    val coverData: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null,
 )
 
 @Keep
 @IgnoreExtraProperties
-data class DraftItem(
+data class WatchHistoryEntry(
     @DocumentId val id: String = "",
-    val userId: String = "",
-    val postType: String = "PHOTO",
+    val postId: String = "",
     val caption: String = "",
-    val location: String = "",
-    val musicTitle: String = "",
-    val filterName: String = "Normal",
-    val visibility: String = "PUBLIC",
-    val scheduledLabel: String = "",
+    val authorName: String = "",
+    val soundTitle: String = "",
+    val accentHex: String = "#FF2D78",
+    val watchedAt: Timestamp? = null,
+)
+
+@Keep
+@IgnoreExtraProperties
+data class CreatorDraft(
+    @DocumentId val id: String = "",
+    val caption: String = "",
     val mediaData: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+    val filterPreset: String = "ORIGINAL",
+    val stickerText: String = "",
+    val soundId: String = "bt_dhaka_pulse",
+    val soundTitle: String = "Dhaka Pulse · BanglaTok Beat",
+    val challengeTag: String = "",
+    val createdAt: Timestamp? = null,
+    val updatedAt: Timestamp? = null,
 )
 
-@Keep
-@IgnoreExtraProperties
-data class NotificationItem(
-    @DocumentId val id: String = "",
-    val recipientId: String = "",
-    val actorId: String = "",
-    val actorUsername: String = "",
-    val actorAvatar: String = "",
-    val type: String = "LIKE",
-    val message: String = "",
-    val targetPostId: String = "",
-    val read: Boolean = false,
-    @ServerTimestamp val createdAt: Timestamp? = null,
+data class SoundTrackItem(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val bpm: Int,
+    val durationLabel: String,
+    val moodTag: String,
+    val accentHex: String,
 )
 
-@Keep
-@IgnoreExtraProperties
-data class BroadcastChannel(
-    @DocumentId val id: String = "",
-    val creatorId: String = "",
-    val creatorUsername: String = "",
-    val creatorAvatar: String = "",
-    val creatorVerified: Boolean = false,
-    val name: String = "",
-    val description: String = "",
-    val membersCount: Long = 1L,
-    val visibility: String = "PUBLIC",
-    val lastUpdateText: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
+data class WeeklyChallengeItem(
+    val id: String,
+    val tag: String,
+    val titleEn: String,
+    val titleBn: String,
+    val subtitleEn: String,
+    val subtitleBn: String,
+    val rewardBadge: String,
+    val accentHex: String,
 )
 
-@Keep
-@IgnoreExtraProperties
-data class ChannelUpdate(
-    @DocumentId val id: String = "",
-    val channelId: String = "",
-    val creatorId: String = "",
-    val text: String = "",
-    val pollQuestion: String = "",
-    val pollOptionA: String = "",
-    val pollOptionB: String = "",
-    val votesA: Long = 0L,
-    val votesB: Long = 0L,
-    val reactionsCount: Long = 0L,
-    val visibility: String = "PUBLIC",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
+enum class CreatorLevel(
+    val labelEn: String,
+    val labelBn: String,
+    val minScore: Int,
+    val badgeEmoji: String,
+) {
+    RISING("Rising Creator", "রাইজিং ক্রিয়েটর", 0, "🌱"),
+    PRO("Pro Creator", "প্রো ক্রিয়েটর", 20, "⚡"),
+    STAR("BanglaTok Star", "বাংলাটক স্টার", 100, "🌟"),
+    LEGEND("Hall of Legend", "লিজেন্ড ক্রিয়েটর", 350, "👑");
 
-@Keep
-@IgnoreExtraProperties
-data class CommunityEvent(
-    @DocumentId val id: String = "",
-    val creatorId: String = "",
-    val creatorUsername: String = "",
-    val name: String = "",
-    val description: String = "",
-    val category: String = "Design",
-    val itemType: String = "COMMUNITY",
-    val eventDateLabel: String = "",
-    val eventLocation: String = "",
-    val membersCount: Long = 1L,
-    val goingCount: Long = 0L,
-    val interestedCount: Long = 0L,
-    val visibility: String = "PUBLIC",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class ModerationReport(
-    @DocumentId val id: String = "",
-    val reporterId: String = "",
-    val targetType: String = "POST",
-    val targetId: String = "",
-    val reason: String = "",
-    val status: String = "OPEN",
-    val adminNote: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class PlatformAnnouncement(
-    @DocumentId val id: String = "",
-    val authorId: String = "",
-    val title: String = "",
-    val body: String = "",
-    val visibility: String = "PUBLIC",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class AdminRecord(
-    @DocumentId val id: String = "",
-    val targetUid: String = "",
-    val email: String = "",
-    val addedByUid: String = "",
-    val note: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-@Keep
-@IgnoreExtraProperties
-data class PlatformConfig(
-    @DocumentId val id: String = "global",
-    val broadcastBannerEnabled: Boolean = false,
-    val broadcastBannerText: String = "",
-    val broadcastBannerLevel: String = "INFO",
-    val bannerImageUrl: String = "",
-    val bannerActionTag: String = "",
-    val managedCategories: List<String> = listOf(
-        "Comedy", "Music", "Dance", "Vlog", "Tech", "Gaming", "Food", "Sports", "Education", "Travel",
-    ),
-    val defaultVideoQuality: String = "Auto",
-    val postingEnabled: Boolean = true,
-    val signupsEnabled: Boolean = true,
-    val maintenanceMessage: String = "",
-    val latestVersionCode: Int = 0,
-    val latestVersionName: String = "",
-    val updateNotes: String = "",
-    val updateDownloadUrl: String = "",
-    val forceUpdate: Boolean = false,
-    @ServerTimestamp val updatedAt: Timestamp? = null,
-)
-
-sealed interface UploadTaskState {
-    data object Idle : UploadTaskState
-    data class InProgress(
-        val progress: Int,
-        val stageLabel: String,
-        val previewData: String = "",
-        val modeLabel: String = "Post",
-    ) : UploadTaskState
-    data class Success(val message: String) : UploadTaskState
-    data class Failed(val error: String) : UploadTaskState
+    companion object {
+        fun forScore(score: Int): CreatorLevel =
+            entries.lastOrNull { score >= it.minScore } ?: RISING
+    }
 }
 
+sealed interface AiTextUiState {
+    data object Idle : AiTextUiState
+    data object Loading : AiTextUiState
+    data class Streaming(val text: String) : AiTextUiState
+    data class Success(val text: String) : AiTextUiState
+    data class Error(val message: String) : AiTextUiState
+}
 
+enum class MediaFilterPreset(
+    val id: String,
+    val labelEn: String,
+    val labelBn: String,
+) {
+    ORIGINAL("ORIGINAL", "Original", "অরিজিনাল"),
+    CINEMA("CINEMA", "Cinema", "সিনেমা"),
+    NEON("NEON", "Neon Glow", "নিওন গ্লো"),
+    WARM("WARM", "Golden Warm", "গোল্ডেন ওয়ার্ম"),
+    BW("BW", "Noir B&W", "সাদা-কালো");
+
+    companion object {
+        fun fromId(raw: String): MediaFilterPreset =
+            entries.firstOrNull { it.id.equals(raw, ignoreCase = true) } ?: ORIGINAL
+    }
+}
+
+object BanglaTokCatalog {
+    val sounds: List<SoundTrackItem> = listOf(
+        SoundTrackItem("bt_dhaka_pulse", "Dhaka Midnight Pulse", "BanglaTok Studio", 118, "0:32", "Lo-Fi", "#00E5FF"),
+        SoundTrackItem("bt_shonar_beat", "Shonar Bangla Trap", "Padma Beats", 128, "0:28", "Trending", "#FF2D78"),
+        SoundTrackItem("bt_monsoon_flute", "Borsha Banshi Chill", "Sylhet Acoustic", 92, "0:40", "Chill", "#10B981"),
+        SoundTrackItem("bt_rickshaw_funk", "Rickshaw Neon Funk", "Old Dhaka Club", 124, "0:25", "Dance", "#8B5CF6"),
+        SoundTrackItem("bt_pohela_dhol", "Utshob Dhol Remix", "Bengal Folk Lab", 132, "0:35", "Festival", "#F59E0B"),
+    )
+
+    val weeklyChallenges: List<WeeklyChallengeItem> = listOf(
+        WeeklyChallengeItem(
+            id = "ch_neon_dhaka",
+            tag = "#NeonBanglaVibes",
+            titleEn = "Neon Bangla Vibes",
+            titleBn = "নিওন বাংলা ভাইবস",
+            subtitleEn = "Show your city lights, rain moods, or evening chai clips",
+            subtitleBn = "শহরের আলো, বৃষ্টির মুড বা সন্ধ্যার চায়ের ভিডিও শেয়ার করুন",
+            rewardBadge = "Neon Crown",
+            accentHex = "#FF2D78",
+        ),
+        WeeklyChallengeItem(
+            id = "ch_60s_craft",
+            tag = "#60sCreatorStory",
+            titleEn = "60s Creator Story",
+            titleBn = "৬০ সেকেন্ডের গল্প",
+            subtitleEn = "Share a mini story, comedy skit, or behind-the-scenes moment",
+            subtitleBn = "ছোট গল্প, কমেডি বা বিহাইন্ড-দ্য-সিন মুহূর্ত শেয়ার করুন",
+            rewardBadge = "Story Master",
+            accentHex = "#00E5FF",
+        ),
+        WeeklyChallengeItem(
+            id = "ch_street_food",
+            tag = "#BanglaTasteTour",
+            titleEn = "Bangla Taste Tour",
+            titleBn = "বাংলা টেস্ট ট্যুর",
+            subtitleEn = "Fuchka, biriyani, or home-cooked magic in crisp Cinema filter",
+            subtitleBn = "ফুচকা, বিরিয়ানি বা ঘরের খাবারের সেরা ক্লিপ দিন",
+            rewardBadge = "Taste Star",
+            accentHex = "#F59E0B",
+        ),
+    )
+}
