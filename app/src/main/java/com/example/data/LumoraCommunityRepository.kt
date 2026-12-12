@@ -132,7 +132,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snapshot ->
                 snapshot.documents.mapNotNull { doc ->
-                    doc.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }
             }
     }
@@ -185,7 +187,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(VideoPost::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(VideoPost::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }
             }
     }
@@ -286,7 +290,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(PostComment::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(PostComment::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }
             }
     }
@@ -336,7 +342,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(StoryItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(StoryItem::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }
             }
     }
@@ -434,7 +442,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(SavedCollection::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(SavedCollection::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }
             }
     }
@@ -499,7 +509,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(WatchHistoryEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(WatchHistoryEntry::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }
             }
     }
@@ -536,7 +548,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(CreatorDraft::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(CreatorDraft::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }
             }
     }
@@ -599,7 +613,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(ChatThread::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(ChatThread::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }.sortedByDescending { it.updatedAt?.seconds ?: 0L }
             }
     }
@@ -611,7 +627,9 @@ class LumoraCommunityRepository(context: Context) {
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(ChatMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    runCatching {
+                        doc.toObject(ChatMessage::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    }.getOrNull()
                 }.sortedBy { it.createdAt?.toDate()?.time ?: 0L }
             }
     }

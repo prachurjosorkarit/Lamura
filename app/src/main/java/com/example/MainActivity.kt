@@ -75,20 +75,24 @@ private fun BanglaTokRootApp() {
     val prefs by themePreferences.preferencesFlow.collectAsState(initial = UserAppPreferences())
     val scope = rememberCoroutineScope()
 
-    var currentUser by remember { mutableStateOf<FirebaseUser?>(Firebase.auth.currentUser) }
+    var currentUser by remember {
+        mutableStateOf<FirebaseUser?>(runCatching { Firebase.auth.currentUser }.getOrNull())
+    }
     var showSplash by remember { mutableStateOf(true) }
 
     DisposableEffect(Unit) {
+        val authInstance = runCatching { Firebase.auth }.getOrNull()
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
+        authInstance?.addAuthStateListener(listener)
+        onDispose { authInstance?.removeAuthStateListener(listener) }
     }
 
     LaunchedEffect(Unit) {
-        if (Firebase.auth.currentUser == null) {
-            AuthHelper.attemptSilentAutoSignIn(context)?.let { user ->
+        val existing = runCatching { Firebase.auth.currentUser }.getOrNull()
+        if (existing == null) {
+            runCatching { AuthHelper.attemptSilentAutoSignIn(context) }.getOrNull()?.let { user ->
                 currentUser = user
             }
         }

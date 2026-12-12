@@ -49,6 +49,6 @@ Build a complete, production-grade Android social short-video, stories, and next
 - Dedicated Admin Command Center (visible only to admin email sorkarporosh6@gmail.com) for community moderation, user verification badges, and live platform stats.
 
 8. ARCHITECTURE, SECURITY & DATA:
-- Clean MVVM architecture (ViewModel + StateFlow + Repository).
+- Clean MVVM architecture (ViewModel + StateFlow + Repository) with crash-proof Firestore document deserialization.
 - Google Sign-In via Jetpack Credential Manager (no anonymous auth).
 - Strict Firestore security rules protecting private subcollections (collections, drafts, watchHistory), chat member-only privacy, anti-spoofing ownership checks, and admin-only privileges, verified with automated Firestore emulator tests.
