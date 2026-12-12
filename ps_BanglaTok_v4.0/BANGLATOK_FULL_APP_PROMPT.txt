@@ -1,0 +1,54 @@
+Build a complete, production-grade Android social short-video, stories, and next-gen messenger app called "BanglaTok" (v4.0) using Kotlin, Jetpack Compose, Material 3, Firebase Auth (Google Sign-In via Credential Manager), Cloud Firestore (with strict zero-trust security rules), and Firebase AI Logic (Gemini).
+
+1. BRANDING, SPLASH & VISUAL DESIGN SYSTEM:
+- Custom adaptive neon app launcher icon and a minimal fast spring pop-in Splash Screen with shimmer logo animation.
+- Full bilingual Bangla (বাংলা) & English instant in-app language toggle (stored in DataStore).
+- 5 switchable App Accent Themes including "Midnight Neon", "AMOLED Pure Black", "Royal Emerald", "Rose Gold", and "Clean Daylight".
+- Floating Frosted-Glass Bottom Navigation Dock (with proper edge-to-edge WindowInsets / navigationBarsPadding and a glowing center "+" Create button) for Home, Explore, Create, Chat, and Profile.
+- Smooth screen transitions, subtle haptic feedback on key interactions, shimmer skeleton loaders, and responsive adaptive layouts.
+
+2. HOME FEED (REELS & DISCOVERY):
+- Vertical immersive short-video / visual post feed with ambient neon lighting and rotating neon story rings + 24-hour user Mood Notes strip at the top.
+- Double-tap anywhere on a post for an animated neon heart burst, plus like, comment, share, save-to-collection, and follow buttons.
+- Clean Mode toggle (hides UI overlays for distraction-free viewing), video playback speed selector (0.5x, 1x, 1.5x, 2x), animated sound disc & live audio wave bar.
+- Sound Discovery bottom sheet ("Use This Sound" hands off directly to Create Studio).
+- Save to Collection bottom sheet (create/select custom emoji bookmark folders synced in Firestore).
+- Comments bottom sheet with 1-tap Gemini AI Bangla <-> English translation on any comment.
+
+3. INTERACTIVE STORIES & MOOD NOTES:
+- Full-screen Story Viewer & Story Creator supporting gallery photos, interactive Poll Stickers (live Firestore voting), Emoji Reaction Slider, and Music Badge.
+- 24-hour Mood Notes (emoji + short status note) displayed over profile avatars in Home & Profile.
+
+4. EXPLORE STUDIO:
+- Weekly Hashtag Challenges with quick "Join Challenge" handoff to Create Studio.
+- Trending Sounds carousel, Creator Leaderboard with Creator Level Badges (Rising, Pro, Star, Legend), search, and a visual Magazine/Masonry discovery grid.
+
+5. CREATE STUDIO PRO:
+- Gallery Photo/Video Picker (Android Photo Picker / PickVisualMedia).
+- Live Color Filter Presets (Original, Cinema, Neon, Warm, B&W).
+- Stylish Bangla & English draggable/styled Text Sticker Overlay.
+- Sound & Hashtag Challenge attachment.
+- Gemini AI Viral Caption & Hashtag Generator (generates catchy Bangla/English captions & trending hashtags from a short topic).
+- Save to Cloud Drafts (synced per user in Firestore) or Publish directly to the live feed.
+
+6. NEXT-GEN CHAT STUDIO (1-ON-1 REAL-TIME MESSENGER):
+- Real-time Firestore chat list and thread screen with unread badges, typing/online presence, and photo messaging via Photo Picker.
+- Synced Custom Gallery Wallpapers: upload a photo from gallery and sync it to BOTH users in that chat via Firestore.
+- Automatic Photo Palette Matching: automatically extract accent/bubble gradient colors from the uploaded wallpaper photo.
+- Chat Studio Customization Sheet with Wallpaper Blur slider, Dark Dimness scrim slider, preset neon themes, and 4 Bubble Shapes/Glass Styles (Rounded, Pill, Glass, Sharp).
+- Pinned Messages banner at the top of chat, Starred Favorites Vault, Daily Chat Streak counter pill, and Shared Chat Stats sheet.
+- Quick Bangla & English reply suggestion chips, Interactive Chat Polls (vote cards synced live in Firestore), and animated emoji message reactions.
+- Vanish Mode toggle (disappearing messages indicator & ephemeral messages).
+- Gemini AI Chat Reply Coach (suggests 3 smart Bangla/English replies based on recent conversation context) and 1-tap Gemini AI Message Translation.
+
+7. PROFILE STUDIO, SETTINGS & ADMIN COMMAND CENTER:
+- Profile header with customizable cover banner presets, avatar, 24h Mood Note badge, Voice Bio pill, Highlights strip, follower/following counts, and Creator Level Badge.
+- Visual Creator Analytics Bar Chart showing views, likes, and engagement trends.
+- 4 Profile Tabs: My Reels/Posts, Saved Collections, Watch History, and Cloud Drafts.
+- Settings screen for Language (Bangla/English), Theme & AMOLED Mode, Haptics, and Sign Out.
+- Dedicated Admin Command Center (visible only to admin email sorkarporosh6@gmail.com) for community moderation, user verification badges, and live platform stats.
+
+8. ARCHITECTURE, SECURITY & DATA:
+- Clean MVVM architecture (ViewModel + StateFlow + Repository).
+- Google Sign-In via Jetpack Credential Manager (no anonymous auth).
+- Strict Firestore security rules protecting private subcollections (collections, drafts, watchHistory), chat member-only privacy, anti-spoofing ownership checks, and admin-only privileges, verified with automated Firestore emulator tests.
