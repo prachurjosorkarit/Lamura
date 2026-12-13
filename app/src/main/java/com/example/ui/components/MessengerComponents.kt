@@ -1,262 +1,546 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.outlined.AutoAwesomeMotion
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.PeopleOutline
+import androidx.compose.material.icons.rounded.AutoAwesomeMotion
+import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.data.model.ChatMessage
-import com.example.data.model.ChatThread
-import com.example.ui.theme.AmberGold
-import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.BanglaTokBlue
-import com.example.ui.theme.BanglaTokPurple
-import com.example.ui.theme.LocalAppStrings
-import com.example.ui.theme.LocalLumoraColors
-import com.example.ui.theme.LumoraGreen
-import com.example.ui.theme.RoseGoldAccent
-import com.example.ui.theme.TikTokHotPink
+import androidx.compose.ui.unit.sp
+import com.example.R
+import com.example.data.MediaCodecUtil
+import com.example.ui.theme.LocalMessengerColors
+import com.example.ui.theme.LocalMessengerStrings
+import com.example.ui.theme.MessengerActiveGreen
+import com.example.ui.theme.MessengerAmber
+import com.example.ui.theme.MessengerBlue
+import com.example.ui.theme.MessengerCoral
+import com.example.ui.theme.MessengerCyan
+import com.example.ui.theme.MessengerPink
+import com.example.ui.theme.MessengerViolet
+import com.example.ui.theme.rememberMessengerHaptic
+import com.google.firebase.Timestamp
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class MessengerNavTab { CHATS, CALLS, STORIES, PEOPLE }
 
 enum class MessengerChatTheme(
     val id: String,
     val label: String,
     val accent: Color,
     val outgoingBrush: Brush,
-    private val darkBackdropColors: List<Color>,
-    private val lightBackdropColors: List<Color>,
+    private val darkBackdrop: List<Color>,
+    private val lightBackdrop: List<Color>,
 ) {
-    BANGLATOK_NEON(
-        id = "BanglaTok Neon",
-        label = "BanglaTok Neon",
-        accent = TikTokHotPink,
-        outgoingBrush = Brush.linearGradient(listOf(TikTokHotPink, BanglaTokPurple)),
-        darkBackdropColors = listOf(Color(0xFF190C2E), Color(0xFF080811)),
-        lightBackdropColors = listOf(Color(0xFFFDF2F8), Color(0xFFF5F3FF)),
+    MESSENGER_BLUE(
+        id = "Messenger Blue",
+        label = "Messenger Blue",
+        accent = MessengerBlue,
+        outgoingBrush = Brush.linearGradient(listOf(MessengerBlue, MessengerViolet)),
+        darkBackdrop = listOf(Color(0xFF0A1224), Color(0xFF070912)),
+        lightBackdrop = listOf(Color(0xFFF3F7FF), Color(0xFFF8F9FD)),
     ),
-    DHAKA_OCEAN(
-        id = "Dhaka Ocean",
-        label = "Dhaka Ocean",
-        accent = AuroraCyan,
-        outgoingBrush = Brush.linearGradient(listOf(BanglaTokBlue, AuroraCyan)),
-        darkBackdropColors = listOf(Color(0xFF071B2F), Color(0xFF060B16)),
-        lightBackdropColors = listOf(Color(0xFFECFEFF), Color(0xFFEFF6FF)),
+    LOVE_BERRY(
+        id = "Love Berry",
+        label = "Love Berry",
+        accent = MessengerPink,
+        outgoingBrush = Brush.linearGradient(listOf(MessengerViolet, MessengerPink)),
+        darkBackdrop = listOf(Color(0xFF1F0C24), Color(0xFF0B0712)),
+        lightBackdrop = listOf(Color(0xFFFFF2F7), Color(0xFFF8F2FF)),
     ),
-    ROYAL_EMERALD(
-        id = "Royal Emerald",
-        label = "Royal Emerald",
-        accent = LumoraGreen,
-        outgoingBrush = Brush.linearGradient(listOf(Color(0xFF059669), LumoraGreen)),
-        darkBackdropColors = listOf(Color(0xFF07211B), Color(0xFF060E0D)),
-        lightBackdropColors = listOf(Color(0xFFECFDF5), Color(0xFFF0FDF4)),
+    OCEAN_BREEZE(
+        id = "Ocean Breeze",
+        label = "Ocean Breeze",
+        accent = MessengerCyan,
+        outgoingBrush = Brush.linearGradient(listOf(Color(0xFF0284C7), MessengerCyan)),
+        darkBackdrop = listOf(Color(0xFF071B2A), Color(0xFF060B14)),
+        lightBackdrop = listOf(Color(0xFFECFEFF), Color(0xFFF0F9FF)),
     ),
-    SUNSET_GOLD(
-        id = "Sunset Gold",
-        label = "Sunset Gold",
-        accent = AmberGold,
-        outgoingBrush = Brush.linearGradient(listOf(Color(0xFFEA580C), AmberGold)),
-        darkBackdropColors = listOf(Color(0xFF281308), Color(0xFF0E0907)),
-        lightBackdropColors = listOf(Color(0xFFFFF7ED), Color(0xFFFFFBEB)),
+    EMERALD_GLOW(
+        id = "Emerald Glow",
+        label = "Emerald Glow",
+        accent = Color(0xFF10B981),
+        outgoingBrush = Brush.linearGradient(listOf(Color(0xFF059669), Color(0xFF34D399))),
+        darkBackdrop = listOf(Color(0xFF071E18), Color(0xFF060E0D)),
+        lightBackdrop = listOf(Color(0xFFECFDF5), Color(0xFFF0FDF4)),
     ),
-    ROSE_VELVET(
-        id = "Rose Velvet",
-        label = "Rose Velvet",
-        accent = RoseGoldAccent,
-        outgoingBrush = Brush.linearGradient(listOf(Color(0xFFBE185D), RoseGoldAccent)),
-        darkBackdropColors = listOf(Color(0xFF280C1F), Color(0xFF0D070F)),
-        lightBackdropColors = listOf(Color(0xFFFFF1F2), Color(0xFFFDF2F8)),
+    SUNSET_AMBER(
+        id = "Sunset Amber",
+        label = "Sunset Amber",
+        accent = MessengerAmber,
+        outgoingBrush = Brush.linearGradient(listOf(Color(0xFFEA580C), MessengerAmber)),
+        darkBackdrop = listOf(Color(0xFF241307), Color(0xFF0D0806)),
+        lightBackdrop = listOf(Color(0xFFFFF7ED), Color(0xFFFFFBEB)),
     );
 
     fun chatBackdropBrush(isDark: Boolean): Brush =
-        Brush.verticalGradient(if (isDark) darkBackdropColors else lightBackdropColors)
+        Brush.verticalGradient(if (isDark) darkBackdrop else lightBackdrop)
 }
 
-fun formatCompactCount(count: Long): String = when {
-    count >= 1_000_000L -> String.format("%.1fM", count / 1_000_000.0)
-    count >= 1_000L -> String.format("%.1fK", count / 1_000.0)
-    else -> count.toString()
-}
-
-fun resolveMessengerTheme(name: String): MessengerChatTheme {
-    return MessengerChatTheme.entries.firstOrNull {
+fun resolveMessengerTheme(name: String): MessengerChatTheme =
+    MessengerChatTheme.entries.firstOrNull {
         it.id.equals(name, ignoreCase = true) || it.label.equals(name, ignoreCase = true)
-    } ?: MessengerChatTheme.BANGLATOK_NEON
+    } ?: MessengerChatTheme.MESSENGER_BLUE
+
+fun formatRelativeTime(ts: Timestamp?): String {
+    if (ts == null) return "Now"
+    val diffMs = (System.currentTimeMillis() - ts.toDate().time).coerceAtLeast(0L)
+    val mins = diffMs / 60_000L
+    return when {
+        mins < 1 -> "Now"
+        mins < 60 -> "${mins}m"
+        mins < 1440 -> SimpleDateFormat("h:mm a", Locale.US).format(ts.toDate())
+        else -> SimpleDateFormat("MMM d", Locale.US).format(ts.toDate())
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+fun formatCallDuration(seconds: Int): String {
+    val m = seconds / 60
+    val s = seconds % 60
+    return String.format(Locale.US, "%02d:%02d", m, s)
+}
+
+/**
+ * Minimal fast spring pop-in PS Messenger Splash Overlay.
+ */
 @Composable
-fun MessengerChatInfoSheet(
-    chat: ChatThread,
-    peerName: String,
-    peerAvatar: String,
-    messages: List<ChatMessage>,
-    currentUid: String,
-    onDismiss: () -> Unit,
-    onOpenChatStudio: () -> Unit,
-    onToggleVanishMode: () -> Unit,
-    onJumpToMessage: (ChatMessage) -> Unit,
-) {
-    val ext = LocalLumoraColors.current
-    val strings = LocalAppStrings.current
-    val starredMessages = messages.filter { currentUid in it.starredByUids }
-    val mediaCount = messages.count { it.mediaType == "PHOTO" || it.mediaData.isNotBlank() }
+fun MessengerSplashOverlay(onFinished: () -> Unit) {
+    var popped by remember { mutableStateOf(false) }
+    var visible by remember { mutableStateOf(true) }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = ext.elevatedSheet,
-    ) {
-        Column(
+    LaunchedEffect(Unit) {
+        popped = true
+        delay(900)
+        visible = false
+        delay(220)
+        onFinished()
+    }
+
+    val scale by animateFloatAsState(
+        targetValue = if (popped) 1f else 0.65f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "messengerSplashScale",
+    )
+
+    val infinite = rememberInfiniteTransition(label = "messengerSplashShimmer")
+    val shimmerX by infinite.animateFloat(
+        initialValue = -200f,
+        targetValue = 380f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
+        label = "shimmerX",
+    )
+
+    AnimatedVisibility(visible = visible, enter = fadeIn(tween(140)), exit = fadeOut(tween(220))) {
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(listOf(Color(0xFF111B3A), Color(0xFF0B1020)), radius = 900f),
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                RotatingNeonAvatar(name = peerName, avatarData = peerAvatar, size = 56.dp, hasActiveStory = true)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(peerName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                    Text(
-                        text = if (chat.customWallpaperData.isNotBlank()) {
-                            if (strings.isBangla) "কাস্টম গ্যালারি ওয়ালপেপার সিঙ্কড ✨" else "Synced Custom Gallery Wallpaper ✨"
-                        } else {
-                            chat.themeName
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryText,
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.scale(scale)) {
+                Box(
+                    modifier = Modifier
+                        .size(100.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .border(
+                            width = 1.6.dp,
+                            brush = Brush.linearGradient(listOf(MessengerBlue, MessengerViolet, MessengerPink)),
+                            shape = RoundedCornerShape(28.dp),
+                        ),
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_messenger_icon_1797099335750),
+                        contentDescription = "PS Messenger logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
                     )
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.28f), Color.Transparent),
+                                start = Offset(shimmerX, 0f),
+                                end = Offset(shimmerX + 90f, size.height),
+                            ),
+                        )
+                    }
                 }
-                ChatStreakPill(streakDays = chat.streakDays)
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    text = "PS Messenger",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                )
             }
+        }
+    }
+}
 
-            // Custom Gallery Wallpaper & Studio Launch Card
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = BanglaTokPurple.copy(alpha = 0.16f),
-                border = BorderStroke(1.dp, AuroraCyan.copy(alpha = 0.45f)),
+/**
+ * iOS Liquid Glass Floating Navigation Dock with specular rim highlight,
+ * translucent glass capsule body, glowing active liquid lens pill, and safe navigationBar insets.
+ */
+@Composable
+fun IosLiquidGlassNavigationDock(
+    selectedTab: MessengerNavTab,
+    unreadChatsCount: Int,
+    missedCallsCount: Int,
+    activeStoriesCount: Int,
+    onSelectTab: (MessengerNavTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ext = LocalMessengerColors.current
+    val strings = LocalMessengerStrings.current
+    val haptic = rememberMessengerHaptic()
+
+    val dockBorderBrush = Brush.verticalGradient(
+        colors = listOf(
+            ext.liquidDockHighlight,
+            if (ext.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f),
+            if (ext.isDark) MessengerBlue.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.65f),
+        ),
+    )
+
+    val dockBackdropBrush = Brush.verticalGradient(
+        colors = if (ext.isDark) {
+            listOf(Color(0xD91B2136), Color(0xE80E1220))
+        } else {
+            listOf(Color(0xEBFFFFFF), Color(0xDCF2F5FC))
+        },
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(max = 460.dp)
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 22.dp,
+                    shape = RoundedCornerShape(34.dp),
+                    ambientColor = MessengerBlue.copy(alpha = 0.24f),
+                    spotColor = Color.Black.copy(alpha = 0.45f),
+                )
+                .clip(RoundedCornerShape(34.dp))
+                .background(dockBackdropBrush)
+                .border(1.2.dp, dockBorderBrush, RoundedCornerShape(34.dp))
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+        ) {
+            // Subtle iOS Liquid Glass specular top sheen
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable {
-                        onDismiss()
-                        onOpenChatStudio()
-                    }
-                    .testTag("open_chat_studio_from_info"),
-            ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Brush.linearGradient(listOf(TikTokHotPink, BanglaTokPurple, AuroraCyan))),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.Palette, contentDescription = null, tint = Color.White)
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (strings.isBangla) "কাস্টম গ্যালারি ওয়ালপেপার ও থিম স্টুডিও" else "Custom Gallery Wallpaper & Studio",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = if (strings.isBangla) {
-                                "ফটো আপলোড, অটো বাবল কালার, ব্লার ও গ্লাস স্টাইল"
-                            } else {
-                                "Photo upload, auto bubble colors, blur & glass styles"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                    }
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = AuroraCyan)
-                }
-            }
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth(0.75f)
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.White.copy(alpha = if (ext.isDark) 0.40f else 0.90f), Color.Transparent),
+                        ),
+                    ),
+            )
 
-            // v4.0 Vanish Mode Card
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                border = BorderStroke(0.8.dp, ext.hairlineBorder),
+            Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.VisibilityOff, contentDescription = null, tint = AuroraCyan)
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(strings.vanishMode, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = if (strings.isBangla) {
-                                "বন্ধ করলে ভ্যানিশ মেসেজ অটো মুছে যাবে"
-                            } else {
-                                "Disappearing messages clear when switched off"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryText,
-                        )
-                    }
-                    Switch(
-                        checked = chat.vanishMode,
-                        onCheckedChange = { onToggleVanishMode() },
-                        modifier = Modifier.testTag("vanish_mode_switch"),
-                    )
-                }
+                LiquidDockTabItem(
+                    label = strings.chats,
+                    selected = selectedTab == MessengerNavTab.CHATS,
+                    activeIcon = Icons.Rounded.ChatBubble,
+                    inactiveIcon = Icons.Outlined.ChatBubbleOutline,
+                    badgeCount = unreadChatsCount,
+                    testTag = "dock_tab_chats",
+                    onClick = { haptic.tap(); onSelectTab(MessengerNavTab.CHATS) },
+                    modifier = Modifier.weight(1f),
+                )
+                LiquidDockTabItem(
+                    label = strings.calls,
+                    selected = selectedTab == MessengerNavTab.CALLS,
+                    activeIcon = Icons.Rounded.Call,
+                    inactiveIcon = Icons.Outlined.Call,
+                    badgeCount = missedCallsCount,
+                    testTag = "dock_tab_calls",
+                    onClick = { haptic.tap(); onSelectTab(MessengerNavTab.CALLS) },
+                    modifier = Modifier.weight(1f),
+                )
+                LiquidDockTabItem(
+                    label = strings.stories,
+                    selected = selectedTab == MessengerNavTab.STORIES,
+                    activeIcon = Icons.Rounded.AutoAwesomeMotion,
+                    inactiveIcon = Icons.Outlined.AutoAwesomeMotion,
+                    badgeCount = activeStoriesCount,
+                    testTag = "dock_tab_stories",
+                    onClick = { haptic.tap(); onSelectTab(MessengerNavTab.STORIES) },
+                    modifier = Modifier.weight(1f),
+                )
+                LiquidDockTabItem(
+                    label = strings.people,
+                    selected = selectedTab == MessengerNavTab.PEOPLE,
+                    activeIcon = Icons.Rounded.People,
+                    inactiveIcon = Icons.Outlined.PeopleOutline,
+                    badgeCount = 0,
+                    testTag = "dock_tab_people",
+                    onClick = { haptic.tap(); onSelectTab(MessengerNavTab.PEOPLE) },
+                    modifier = Modifier.weight(1f),
+                )
             }
+        }
+    }
+}
 
-            // Shared Stats & Starred Messages Vault from ChatStudioComponents.kt
-            ChatSharedStatsAndStarredSection(
-                chat = chat,
-                totalMessages = messages.size,
-                sharedMediaCount = mediaCount,
-                starredMessages = starredMessages,
-                accent = resolveChatVisualStyle(chat).accent,
-                onJumpToMessage = { msg ->
-                    onDismiss()
-                    onJumpToMessage(msg)
+@Composable
+private fun LiquidDockTabItem(
+    label: String,
+    selected: Boolean,
+    activeIcon: ImageVector,
+    inactiveIcon: ImageVector,
+    badgeCount: Int,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ext = LocalMessengerColors.current
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.04f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "dockItemScale",
+    )
+    val contentTint by animateColorAsState(
+        targetValue = if (selected) ext.accentPrimary else ext.secondaryText,
+        animationSpec = tween(220),
+        label = "dockTint",
+    )
+
+    val lensBrush = Brush.verticalGradient(
+        colors = if (ext.isDark) {
+            listOf(ext.accentPrimary.copy(alpha = 0.26f), ext.accentSecondary.copy(alpha = 0.14f))
+        } else {
+            listOf(ext.accentPrimary.copy(alpha = 0.16f), ext.accentPrimary.copy(alpha = 0.08f))
+        },
+    )
+
+    Box(
+        modifier = modifier
+            .height(54.dp)
+            .scale(scale)
+            .clip(RoundedCornerShape(26.dp))
+            .then(
+                if (selected) {
+                    Modifier
+                        .background(lensBrush)
+                        .border(
+                            0.9.dp,
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (ext.isDark) 0.30f else 0.85f),
+                                    ext.accentPrimary.copy(alpha = 0.35f),
+                                ),
+                            ),
+                            RoundedCornerShape(26.dp),
+                        )
+                } else {
+                    Modifier
                 },
             )
-            Spacer(Modifier.height(12.dp))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(contentAlignment = Alignment.TopEnd) {
+                Icon(
+                    imageVector = if (selected) activeIcon else inactiveIcon,
+                    contentDescription = label,
+                    tint = contentTint,
+                    modifier = Modifier.size(23.dp),
+                )
+                if (badgeCount > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MessengerCoral,
+                        border = BorderStroke(1.5.dp, if (ext.isDark) Color(0xFF121626) else Color.White),
+                        modifier = Modifier.offset(x = 8.dp, y = (-5).dp),
+                    ) {
+                        Text(
+                            text = if (badgeCount > 9) "9+" else badgeCount.toString(),
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.5.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = contentTint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Messenger Avatar with live green Active Now indicator, optional Story Ring, or Group badge.
+ */
+@Composable
+fun MessengerAvatar(
+    name: String,
+    avatarData: String,
+    size: Dp = 52.dp,
+    isOnline: Boolean = false,
+    hasUnreadStory: Boolean = false,
+    isGroup: Boolean = false,
+    groupEmoji: String = "👥",
+    modifier: Modifier = Modifier,
+) {
+    val ext = LocalMessengerColors.current
+    val decoded = remember(avatarData) { MediaCodecUtil.decodeDataUri(avatarData) }
+    val ringBrush = Brush.sweepGradient(listOf(MessengerBlue, MessengerViolet, MessengerPink, MessengerBlue))
+    val avatarGradient = remember(name) {
+        val palettes = listOf(
+            listOf(MessengerBlue, MessengerViolet),
+            listOf(MessengerViolet, MessengerPink),
+            listOf(Color(0xFF0EA5E9), MessengerCyan),
+            listOf(Color(0xFF059669), Color(0xFF34D399)),
+            listOf(Color(0xFFEA580C), MessengerAmber),
+        )
+        palettes[kotlin.math.abs(name.hashCode()) % palettes.size]
+    }
+
+    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (hasUnreadStory) {
+                        Modifier
+                            .border(2.4.dp, ringBrush, CircleShape)
+                            .padding(3.5.dp)
+                    } else {
+                        Modifier
+                    },
+                )
+                .clip(CircleShape)
+                .background(Brush.linearGradient(avatarGradient)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (isGroup) {
+                Text(text = groupEmoji.ifBlank { "👥" }, fontSize = (size.value * 0.42f).sp)
+            } else if (decoded != null) {
+                Image(
+                    bitmap = decoded,
+                    contentDescription = name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    text = name.trim().take(1).uppercase().ifBlank { "M" },
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = (size.value * 0.40f).sp,
+                )
+            }
+        }
+
+        if (isOnline && !isGroup) {
+            val dotSize = (size.value * 0.27f).coerceIn(11f, 16f).dp
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(dotSize)
+                    .clip(CircleShape)
+                    .background(MessengerActiveGreen)
+                    .border(2.dp, MaterialTheme.colorScheme.background, CircleShape),
+            )
         }
     }
 }

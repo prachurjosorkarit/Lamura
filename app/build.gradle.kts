@@ -16,8 +16,8 @@ android {
     applicationId = "com.lumora.social"
     minSdk = 24
     targetSdk = 36
-    versionCode = 12
-    versionName = "4.0"
+    versionCode = 15
+    versionName = "5.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

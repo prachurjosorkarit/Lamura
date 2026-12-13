@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "BanglaTok"
+rootProject.name = "PS Messenger"
 include(":app")

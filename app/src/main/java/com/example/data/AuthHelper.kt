@@ -24,7 +24,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
-private const val AUTH_TAG = "BanglaTokAuth"
+private const val AUTH_TAG = "PSMessengerAuth"
 
 tailrec fun Context?.findActivity(): Activity? = when (this) {
     is Activity -> this

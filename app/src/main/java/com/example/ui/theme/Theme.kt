@@ -18,17 +18,17 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.AppAccentTheme
+import com.example.data.MessengerAppTheme
 
-val TikTokHotPink = Color(0xFFFF2D78)
-val AuroraCyan = Color(0xFF00E5FF)
-val BanglaTokPurple = Color(0xFF7C3AED)
-val BanglaTokBlue = Color(0xFF2563EB)
-val LumoraGreen = Color(0xFF10B981)
-val RoseGoldAccent = Color(0xFFF472B6)
-val AmberGold = Color(0xFFF59E0B)
-val ObsidianBg = Color(0xFF080811)
-val AmoledBlack = Color(0xFF000000)
+val MessengerBlue = Color(0xFF0084FF)
+val MessengerCyan = Color(0xFF00C6FF)
+val MessengerViolet = Color(0xFF8B3DFF)
+val MessengerPink = Color(0xFFFF4B8B)
+val MessengerActiveGreen = Color(0xFF31A24C)
+val MessengerCoral = Color(0xFFFF3B30)
+val MessengerAmber = Color(0xFFFF9F0A)
+val MessengerDarkBg = Color(0xFF080A12)
+val MessengerAmoledBg = Color(0xFF000000)
 
 val SoraFontFamily = FontFamily(Font(R.font.sora, FontWeight.Bold))
 val OutfitFontFamily = FontFamily(Font(R.font.outfit, FontWeight.SemiBold))
@@ -37,233 +37,222 @@ val InterFontFamily = FontFamily(Font(R.font.inter, FontWeight.Normal))
 val NotoSansBengaliFontFamily = FontFamily(Font(R.font.noto_sans_bengali, FontWeight.Medium))
 val JetBrainsMonoFontFamily = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Medium))
 
-val TabularCounterStyle = TextStyle(
+val TabularTimeStyle = TextStyle(
     fontFamily = JetBrainsMonoFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 13.sp,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 12.sp,
     fontFeatureSettings = "tnum",
 )
 
 @Immutable
-data class LumoraExtendedColors(
+data class MessengerExtendedColors(
     val isDark: Boolean,
     val secondaryText: Color,
     val hairlineBorder: Color,
-    val elevatedSheet: Color,
     val glassSurface: Color,
+    val liquidDockSurface: Color,
+    val liquidDockHighlight: Color,
+    val elevatedSheet: Color,
+    val incomingBubble: Color,
     val accentPrimary: Color,
     val accentSecondary: Color,
+    val searchPillBg: Color,
 )
 
-val LocalLumoraColors = staticCompositionLocalOf {
-    LumoraExtendedColors(
+val LocalMessengerColors = staticCompositionLocalOf {
+    MessengerExtendedColors(
         isDark = true,
-        secondaryText = Color(0xFFA0A7BD),
-        hairlineBorder = Color(0xFF252A3F),
-        elevatedSheet = Color(0xFF121426),
-        glassSurface = Color(0xCC111324),
-        accentPrimary = TikTokHotPink,
-        accentSecondary = AuroraCyan,
+        secondaryText = Color(0xFF9BA3B8),
+        hairlineBorder = Color.White.copy(alpha = 0.14f),
+        glassSurface = Color(0xCC141826),
+        liquidDockSurface = Color(0xD9121624),
+        liquidDockHighlight = Color.White.copy(alpha = 0.28f),
+        elevatedSheet = Color(0xFF131724),
+        incomingBubble = Color(0xFF232736),
+        accentPrimary = MessengerBlue,
+        accentSecondary = MessengerViolet,
+        searchPillBg = Color(0xFF191D2D),
     )
 }
 
 @Immutable
-data class BanglaTokStrings(
-    val isBangla: Boolean = false,
-) {
-    val home: String get() = if (isBangla) "হোম" else "Home"
-    val explore: String get() = if (isBangla) "এক্সপ্লোর" else "Explore"
-    val create: String get() = if (isBangla) "ক্রিয়েট" else "Create"
-    val inbox: String get() = if (isBangla) "ইনবক্স" else "Inbox"
-    val profile: String get() = if (isBangla) "প্রোফাইল" else "Profile"
-    val forYou: String get() = if (isBangla) "ফর ইউ" else "For You"
-    val following: String get() = if (isBangla) "ফলোয়িং" else "Following"
-    val friends: String get() = if (isBangla) "ফ্রেন্ডস" else "Friends"
-    val cleanMode: String get() = if (isBangla) "ক্লিন মোড" else "Clean Mode"
-    val comments: String get() = if (isBangla) "কমেন্টস" else "Comments"
-    val translateAi: String get() = if (isBangla) "AI অনুবাদ" else "AI Translate"
-    val useSound: String get() = if (isBangla) "এই সাউন্ড ব্যবহার করুন" else "Use This Sound"
-    val saveCollection: String get() = if (isBangla) "কালেকশনে সেভ করুন" else "Save to Collection"
+data class MessengerStrings(val isBangla: Boolean = false) {
+    val chats: String get() = if (isBangla) "চ্যাটস" else "Chats"
+    val calls: String get() = if (isBangla) "কলস" else "Calls"
+    val stories: String get() = if (isBangla) "স্টোরিজ" else "Stories"
+    val people: String get() = if (isBangla) "পিপল" else "People"
+    val search: String get() = if (isBangla) "খুঁজুন..." else "Search"
+    val activeNow: String get() = if (isBangla) "এখন সক্রিয়" else "Active now"
+    val yourNote: String get() = if (isBangla) "আপনার নোট" else "Your note"
+    val newMessage: String get() = if (isBangla) "নতুন মেসেজ" else "New message"
+    val newGroup: String get() = if (isBangla) "নতুন গ্রুপ" else "Create group"
     val vanishMode: String get() = if (isBangla) "ভ্যানিশ মোড" else "Vanish Mode"
-    val aiCaptionBtn: String get() = if (isBangla) "AI ক্যাপশন ও হ্যাশট্যাগ" else "AI Caption & Hashtags"
-    val saveDraft: String get() = if (isBangla) "ড্রাফট সেভ" else "Save Draft"
-    val publishNow: String get() = if (isBangla) "পোস্ট করুন" else "Publish Now"
-    val settings: String get() = if (isBangla) "সেটিংস ও থিম" else "Settings & Theme"
-    val challenges: String get() = if (isBangla) "সাপ্তাহিক চ্যালেঞ্জ" else "Weekly Challenges"
-    val leaderboard: String get() = if (isBangla) "টপ ক্রিয়েটর লিডারবোর্ড" else "Creator Leaderboard"
-    val sounds: String get() = if (isBangla) "ট্রেন্ডিং সাউন্ডস" else "Trending Sounds"
-    val moodNote: String get() = if (isBangla) "২৪ ঘণ্টা মুড নোট" else "24h Mood Note"
-    val voiceBio: String get() = if (isBangla) "ভয়েস বায়ো" else "Voice Bio"
-    val highlights: String get() = if (isBangla) "হাইলাইটস" else "Highlights"
-    val watchHistory: String get() = if (isBangla) "ওয়াচ হিস্ট্রি" else "Watch History"
-    val drafts: String get() = if (isBangla) "ড্রাফটস" else "Drafts"
-    val collections: String get() = if (isBangla) "কালেকশনস" else "Collections"
+    val audioCall: String get() = if (isBangla) "অডিও কল" else "Audio"
+    val videoCall: String get() = if (isBangla) "ভিডিও কল" else "Video"
+    val themeStudio: String get() = if (isBangla) "থিম ও ওয়ালপেপার" else "Theme & Wallpaper"
+    val settings: String get() = if (isBangla) "সেটিংস" else "Settings"
+    val addStory: String get() = if (isBangla) "স্টোরি যোগ করুন" else "Add to story"
+    val typing: String get() = if (isBangla) "টাইপ করছে..." else "Typing..."
+    val seen: String get() = if (isBangla) "দেখেছে" else "Seen"
+    val aiReplies: String get() = if (isBangla) "AI স্মার্ট রিপ্লাই" else "AI Smart Replies"
+    val aiTranslate: String get() = if (isBangla) "AI অনুবাদ" else "AI Translate"
 }
 
-val LocalAppStrings = staticCompositionLocalOf { BanglaTokStrings(false) }
+val LocalMessengerStrings = staticCompositionLocalOf { MessengerStrings(false) }
 
-class BanglaTokHapticController(
+class MessengerHapticController(
     private val enabled: Boolean,
     private val onPerform: (Int) -> Unit,
 ) {
-    fun tap() {
-        if (enabled) onPerform(HapticFeedbackConstants.KEYBOARD_TAP)
-    }
-
-    fun doubleTap() {
-        if (enabled) onPerform(HapticFeedbackConstants.LONG_PRESS)
-    }
-
-    fun success() {
-        if (enabled) onPerform(HapticFeedbackConstants.VIRTUAL_KEY)
-    }
+    fun tap() { if (enabled) onPerform(HapticFeedbackConstants.KEYBOARD_TAP) }
+    fun heavy() { if (enabled) onPerform(HapticFeedbackConstants.LONG_PRESS) }
+    fun confirm() { if (enabled) onPerform(HapticFeedbackConstants.VIRTUAL_KEY) }
 }
 
 val LocalHapticsEnabled = staticCompositionLocalOf { true }
 
 @Composable
-fun rememberBanglaTokHaptic(): BanglaTokHapticController {
+fun rememberMessengerHaptic(): MessengerHapticController {
     val view = LocalView.current
     val enabled = LocalHapticsEnabled.current
     return remember(view, enabled) {
-        BanglaTokHapticController(enabled) { code ->
-            view.performHapticFeedback(code)
-        }
+        MessengerHapticController(enabled) { code -> view.performHapticFeedback(code) }
     }
 }
 
-fun parseHexColorSafe(hex: String, fallback: Color = TikTokHotPink): Color {
-    return runCatching {
-        Color(android.graphics.Color.parseColor(hex))
-    }.getOrElse { fallback }
-}
+fun parseHexColorSafe(hex: String, fallback: Color = MessengerBlue): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrElse { fallback }
 
 private fun buildTypography(isBangla: Boolean): Typography {
-    val displayFamily = if (isBangla) NotoSansBengaliFontFamily else SoraFontFamily
-    val bodyFamily = if (isBangla) NotoSansBengaliFontFamily else DmSansFontFamily
+    val display = if (isBangla) NotoSansBengaliFontFamily else SoraFontFamily
+    val body = if (isBangla) NotoSansBengaliFontFamily else DmSansFontFamily
     return Typography(
-        headlineMedium = TextStyle(fontFamily = displayFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp),
-        titleLarge = TextStyle(fontFamily = displayFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp),
+        headlineMedium = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 26.sp, letterSpacing = (-0.4).sp),
+        titleLarge = TextStyle(fontFamily = display, fontWeight = FontWeight.Bold, fontSize = 21.sp, letterSpacing = (-0.2).sp),
         titleMedium = TextStyle(fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp),
         titleSmall = TextStyle(fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
-        bodyLarge = TextStyle(fontFamily = bodyFamily, fontWeight = FontWeight.Normal, fontSize = 15.sp),
-        bodyMedium = TextStyle(fontFamily = bodyFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp),
-        bodySmall = TextStyle(fontFamily = bodyFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp),
+        bodyLarge = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 15.sp),
+        bodyMedium = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 14.sp),
+        bodySmall = TextStyle(fontFamily = body, fontWeight = FontWeight.Normal, fontSize = 12.sp),
         labelLarge = TextStyle(fontFamily = OutfitFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
         labelMedium = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp),
         labelSmall = TextStyle(fontFamily = InterFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.sp),
     )
 }
 
-private data class ThemePalette(
-    val accentPrimary: Color,
-    val accentSecondary: Color,
-    val bgColor: Color,
-    val surfaceColor: Color,
+private data class MessengerPalette(
+    val primary: Color,
+    val secondary: Color,
+    val bg: Color,
+    val surface: Color,
     val surfaceVariant: Color,
-    val sheetColor: Color,
+    val incomingBubble: Color,
+    val searchPill: Color,
 )
 
 @Composable
-fun BanglaTokTheme(
-    accentTheme: AppAccentTheme = AppAccentTheme.MIDNIGHT_NEON,
+fun PSMessengerTheme(
+    appTheme: MessengerAppTheme = MessengerAppTheme.MESSENGER_DARK,
     isBangla: Boolean = false,
     hapticsEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val isDark = accentTheme.isDarkDefault
-    val palette = when (accentTheme) {
-        AppAccentTheme.MIDNIGHT_NEON -> ThemePalette(
-            TikTokHotPink,
-            AuroraCyan,
-            ObsidianBg,
-            Color(0xFF111322),
-            Color(0xFF1A1D33),
-            Color(0xFF121426),
+    val isDark = appTheme.isDark
+    val p = when (appTheme) {
+        MessengerAppTheme.MESSENGER_DARK -> MessengerPalette(
+            primary = MessengerBlue,
+            secondary = MessengerViolet,
+            bg = MessengerDarkBg,
+            surface = Color(0xFF121521),
+            surfaceVariant = Color(0xFF1B1F30),
+            incomingBubble = Color(0xFF23283B),
+            searchPill = Color(0xFF181C2B),
         )
-        AppAccentTheme.AMOLED_BLACK -> ThemePalette(
-            AuroraCyan,
-            TikTokHotPink,
-            AmoledBlack,
-            Color(0xFF0A0A0F),
-            Color(0xFF14141D),
-            Color(0xFF0B0B12),
+        MessengerAppTheme.AMOLED_BLACK -> MessengerPalette(
+            primary = MessengerBlue,
+            secondary = MessengerCyan,
+            bg = MessengerAmoledBg,
+            surface = Color(0xFF0A0B10),
+            surfaceVariant = Color(0xFF14161F),
+            incomingBubble = Color(0xFF1C1F2B),
+            searchPill = Color(0xFF12141C),
         )
-        AppAccentTheme.ROYAL_EMERALD -> ThemePalette(
-            LumoraGreen,
-            AuroraCyan,
-            Color(0xFF061311),
-            Color(0xFF0D201D),
-            Color(0xFF15302B),
-            Color(0xFF0C1C19),
+        MessengerAppTheme.MESSENGER_LIGHT -> MessengerPalette(
+            primary = MessengerBlue,
+            secondary = MessengerViolet,
+            bg = Color(0xFFF6F7FB),
+            surface = Color(0xFFFFFFFF),
+            surfaceVariant = Color(0xFFECEFF6),
+            incomingBubble = Color(0xFFE9ECF4),
+            searchPill = Color(0xFFEAEFF7),
         )
-        AppAccentTheme.ROSE_GOLD -> ThemePalette(
-            RoseGoldAccent,
-            AmberGold,
-            Color(0xFF140B14),
-            Color(0xFF211321),
-            Color(0xFF2E1B2E),
-            Color(0xFF1C101C),
+        MessengerAppTheme.MIDNIGHT_VIOLET -> MessengerPalette(
+            primary = MessengerViolet,
+            secondary = MessengerPink,
+            bg = Color(0xFF0C0818),
+            surface = Color(0xFF171029),
+            surfaceVariant = Color(0xFF23193D),
+            incomingBubble = Color(0xFF281E42),
+            searchPill = Color(0xFF1F1636),
         )
-        AppAccentTheme.CLEAN_DAYLIGHT -> ThemePalette(
-            TikTokHotPink,
-            BanglaTokBlue,
-            Color(0xFFF6F7FB),
-            Color(0xFFFFFFFF),
-            Color(0xFFECEEF6),
-            Color(0xFFFFFFFF),
+        MessengerAppTheme.EMERALD_CHAT -> MessengerPalette(
+            primary = Color(0xFF10B981),
+            secondary = MessengerCyan,
+            bg = Color(0xFF061210),
+            surface = Color(0xFF0E1F1C),
+            surfaceVariant = Color(0xFF162E2A),
+            incomingBubble = Color(0xFF1B3631),
+            searchPill = Color(0xFF132925),
         )
     }
-    val accentPrimary = palette.accentPrimary
-    val accentSecondary = palette.accentSecondary
-    val bgColor = palette.bgColor
-    val surfaceColor = palette.surfaceColor
-    val surfaceVariant = palette.surfaceVariant
-    val sheetColor = palette.sheetColor
 
     val colorScheme = if (isDark) {
         darkColorScheme(
-            primary = accentPrimary,
-            secondary = accentSecondary,
-            tertiary = BanglaTokPurple,
-            background = bgColor,
-            surface = surfaceColor,
-            surfaceVariant = surfaceVariant,
+            primary = p.primary,
+            secondary = p.secondary,
+            tertiary = MessengerPink,
+            background = p.bg,
+            surface = p.surface,
+            surfaceVariant = p.surfaceVariant,
             onPrimary = Color.White,
-            onSecondary = Color(0xFF050811),
-            onBackground = Color(0xFFF4F6FF),
-            onSurface = Color(0xFFF4F6FF),
-            onSurfaceVariant = Color(0xFFB4BCD3),
+            onSecondary = Color.White,
+            onBackground = Color(0xFFF5F7FF),
+            onSurface = Color(0xFFF5F7FF),
+            onSurfaceVariant = Color(0xFFA7B0C6),
         )
     } else {
         lightColorScheme(
-            primary = accentPrimary,
-            secondary = accentSecondary,
-            tertiary = BanglaTokPurple,
-            background = bgColor,
-            surface = surfaceColor,
-            surfaceVariant = surfaceVariant,
+            primary = p.primary,
+            secondary = p.secondary,
+            tertiary = MessengerPink,
+            background = p.bg,
+            surface = p.surface,
+            surfaceVariant = p.surfaceVariant,
             onPrimary = Color.White,
             onSecondary = Color.White,
-            onBackground = Color(0xFF101324),
-            onSurface = Color(0xFF101324),
-            onSurfaceVariant = Color(0xFF545B75),
+            onBackground = Color(0xFF0B0E17),
+            onSurface = Color(0xFF0B0E17),
+            onSurfaceVariant = Color(0xFF5A637A),
         )
     }
 
-    val ext = LumoraExtendedColors(
+    val ext = MessengerExtendedColors(
         isDark = isDark,
-        secondaryText = if (isDark) Color(0xFFA0A7BD) else Color(0xFF5A627A),
-        hairlineBorder = if (isDark) Color.White.copy(alpha = 0.12f) else Color(0xFF101324).copy(alpha = 0.10f),
-        elevatedSheet = sheetColor,
-        glassSurface = if (isDark) surfaceColor.copy(alpha = 0.84f) else Color.White.copy(alpha = 0.90f),
-        accentPrimary = accentPrimary,
-        accentSecondary = accentSecondary,
+        secondaryText = if (isDark) Color(0xFF98A2BA) else Color(0xFF636C82),
+        hairlineBorder = if (isDark) Color.White.copy(alpha = 0.13f) else Color(0xFF0B0E17).copy(alpha = 0.08f),
+        glassSurface = if (isDark) p.surface.copy(alpha = 0.80f) else Color.White.copy(alpha = 0.84f),
+        liquidDockSurface = if (isDark) Color(0xD6121626) else Color(0xE0FFFFFF),
+        liquidDockHighlight = if (isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.95f),
+        elevatedSheet = p.surface,
+        incomingBubble = p.incomingBubble,
+        accentPrimary = p.primary,
+        accentSecondary = p.secondary,
+        searchPillBg = p.searchPill,
     )
 
     CompositionLocalProvider(
-        LocalLumoraColors provides ext,
-        LocalAppStrings provides BanglaTokStrings(isBangla),
+        LocalMessengerColors provides ext,
+        LocalMessengerStrings provides MessengerStrings(isBangla),
         LocalHapticsEnabled provides hapticsEnabled,
     ) {
         MaterialTheme(

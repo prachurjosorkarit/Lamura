@@ -28,24 +28,26 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.AuthHelper
+import com.example.data.MessengerPreferences
 import com.example.data.ThemePreferences
-import com.example.data.UserAppPreferences
 import com.example.data.configureAppCheck
-import com.example.data.model.StoryItem
-import com.example.ui.components.BanglaTokNavTab
-import com.example.ui.components.BanglaTokSplashOverlay
-import com.example.ui.components.FloatingGlassNavigationDock
-import com.example.ui.screens.BanglaTokAuthScreen
-import com.example.ui.screens.BanglaTokHomeScreen
-import com.example.ui.screens.CreateStorySheet
-import com.example.ui.screens.CreateStudioScreen
-import com.example.ui.screens.ExploreScreen
-import com.example.ui.screens.InboxAndChatContainerScreen
-import com.example.ui.screens.ProfileScreen
-import com.example.ui.screens.SettingsAndThemeStudioScreen
-import com.example.ui.screens.StoryViewerScreen
-import com.example.ui.theme.BanglaTokTheme
-import com.example.viewmodel.LumoraViewModel
+import com.example.data.model.MessengerStory
+import com.example.ui.components.IosLiquidGlassNavigationDock
+import com.example.ui.components.MessengerNavTab
+import com.example.ui.components.MessengerSplashOverlay
+import com.example.ui.screens.ActiveMessengerCallScreen
+import com.example.ui.screens.CreateMessengerStorySheet
+import com.example.ui.screens.IncomingCallOverlay
+import com.example.ui.screens.MessengerAuthScreen
+import com.example.ui.screens.MessengerCallsTabScreen
+import com.example.ui.screens.MessengerChatsTabScreen
+import com.example.ui.screens.MessengerPeopleTabScreen
+import com.example.ui.screens.MessengerSettingsSheet
+import com.example.ui.screens.MessengerStoriesTabScreen
+import com.example.ui.screens.MessengerStoryViewerScreen
+import com.example.ui.screens.MessengerThreadScreen
+import com.example.ui.theme.PSMessengerTheme
+import com.example.viewmodel.MessengerViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -56,23 +58,23 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // STEP 1 (MANDATORY): Configure Firebase App Check with launch intent before any UI or ViewModels.
+        // Configure Firebase App Check with launch intent before any UI or ViewModels.
         configureAppCheck(this, intent)
 
         enableEdgeToEdge()
 
         setContent {
-            BanglaTokRootApp()
+            PSMessengerRootApp()
         }
     }
 }
 
 @Composable
-private fun BanglaTokRootApp() {
+private fun PSMessengerRootApp() {
     val context = LocalContext.current
     val appContext = remember(context) { context.applicationContext }
     val themePreferences = remember(appContext) { ThemePreferences(appContext) }
-    val prefs by themePreferences.preferencesFlow.collectAsState(initial = UserAppPreferences())
+    val prefs by themePreferences.preferencesFlow.collectAsState(initial = MessengerPreferences())
     val scope = rememberCoroutineScope()
 
     var currentUser by remember {
@@ -98,28 +100,26 @@ private fun BanglaTokRootApp() {
         }
     }
 
-    BanglaTokTheme(
-        accentTheme = prefs.accentTheme,
+    PSMessengerTheme(
+        appTheme = prefs.appTheme,
         isBangla = prefs.isBangla,
         hapticsEnabled = prefs.hapticsEnabled,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             val signedInUser = currentUser
             if (signedInUser == null) {
-                BanglaTokAuthScreen(
+                MessengerAuthScreen(
                     isBangla = prefs.isBangla,
-                    onToggleLanguage = { isBn ->
-                        scope.launch { themePreferences.setLanguageBangla(isBn) }
-                    },
+                    onToggleLanguage = { isBn -> scope.launch { themePreferences.setLanguageBangla(isBn) } },
                     onSignedIn = { user -> currentUser = user },
                 )
             } else {
                 key(signedInUser.uid) {
-                    val vm: LumoraViewModel = viewModel(
+                    val vm: MessengerViewModel = viewModel(
                         key = signedInUser.uid,
                         factory = viewModelFactory {
                             initializer {
-                                LumoraViewModel(
+                                MessengerViewModel(
                                     appContext = appContext,
                                     currentUser = signedInUser,
                                     themePreferences = themePreferences,
@@ -127,7 +127,7 @@ private fun BanglaTokRootApp() {
                             }
                         },
                     )
-                    AuthenticatedBanglaTokShell(
+                    AuthenticatedMessengerShell(
                         viewModel = vm,
                         onSignOut = {
                             scope.launch {
@@ -140,49 +140,84 @@ private fun BanglaTokRootApp() {
             }
 
             if (showSplash) {
-                BanglaTokSplashOverlay(onFinished = { showSplash = false })
+                MessengerSplashOverlay(onFinished = { showSplash = false })
             }
         }
     }
 }
 
 @Composable
-private fun AuthenticatedBanglaTokShell(
-    viewModel: LumoraViewModel,
+private fun AuthenticatedMessengerShell(
+    viewModel: MessengerViewModel,
     onSignOut: () -> Unit,
 ) {
-    var selectedTab by remember { mutableStateOf(BanglaTokNavTab.HOME) }
+    var selectedTab by remember { mutableStateOf(MessengerNavTab.CHATS) }
     var activeChatId by remember { mutableStateOf<String?>(null) }
-    var activeStory by remember { mutableStateOf<StoryItem?>(null) }
+    var activeStory by remember { mutableStateOf<MessengerStory?>(null) }
     var showCreateStory by remember { mutableStateOf(false) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
 
     val chats by viewModel.chats.collectAsState()
+    val calls by viewModel.calls.collectAsState()
+    val stories by viewModel.stories.collectAsState()
+    val incomingCall by viewModel.incomingRingingCall.collectAsState()
+    val activeCall by viewModel.activeCall.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(statusMessage) {
         statusMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
-            viewModel.clearStatusMessage()
+            viewModel.clearStatus()
         }
     }
 
-    val showDock = activeChatId == null && activeStory == null && !showSettings
+    val unreadChats = remember(chats, viewModel.currentUid) {
+        chats.count { c ->
+            viewModel.currentUid !in c.archivedByUids &&
+                c.lastSenderUid.isNotBlank() &&
+                c.lastSenderUid != viewModel.currentUid &&
+                (c.lastReadBy[viewModel.currentUid] ?: 0L) < (c.updatedAt?.toDate()?.time ?: 0L)
+        }
+    }
+    val missedCalls = remember(calls, viewModel.currentUid) {
+        calls.count { it.calleeUid == viewModel.currentUid && it.status == "MISSED" }
+    }
+    val unreadStories = remember(stories, viewModel.currentUid) {
+        stories.count { viewModel.currentUid !in it.viewedByUids }
+    }
+
+    val showLiquidDock = activeChatId == null && activeStory == null && activeCall == null && incomingCall == null
 
     Scaffold(
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (showDock) 84.dp else 12.dp),
+                modifier = Modifier.padding(bottom = if (showLiquidDock) 88.dp else 12.dp),
             )
         },
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             when {
+                activeCall != null -> {
+                    val call = activeCall!!
+                    ActiveMessengerCallScreen(
+                        call = call,
+                        currentUid = viewModel.currentUid,
+                        onEndCall = { elapsed -> viewModel.endCurrentCall(call, elapsed) },
+                    )
+                }
+                incomingCall != null -> {
+                    val call = incomingCall!!
+                    IncomingCallOverlay(
+                        call = call,
+                        onAnswer = { viewModel.answerIncomingCall(call) },
+                        onDecline = { viewModel.declineIncomingCall(call) },
+                    )
+                }
                 activeStory != null -> {
                     val story = activeStory!!
-                    StoryViewerScreen(
+                    MessengerStoryViewerScreen(
                         story = story,
                         currentUid = viewModel.currentUid,
                         onVotePoll = { opt -> viewModel.voteStoryPoll(story, opt) },
@@ -190,97 +225,75 @@ private fun AuthenticatedBanglaTokShell(
                         onClose = { activeStory = null },
                     )
                 }
-                showSettings -> {
-                    SettingsAndThemeStudioScreen(
+                activeChatId != null -> {
+                    MessengerThreadScreen(
                         viewModel = viewModel,
-                        onBack = { showSettings = false },
-                        onSignOut = onSignOut,
+                        chatId = activeChatId!!,
+                        onBack = { activeChatId = null },
                     )
                 }
                 else -> {
                     when (selectedTab) {
-                        BanglaTokNavTab.HOME -> {
-                            BanglaTokHomeScreen(
+                        MessengerNavTab.CHATS -> {
+                            MessengerChatsTabScreen(
                                 viewModel = viewModel,
-                                onOpenStory = { activeStory = it },
-                                onOpenCreateStory = { showCreateStory = true },
-                                onUseSoundInCreate = { soundId, soundTitle ->
-                                    viewModel.prepareCreateWithSound(soundId, soundTitle)
-                                    selectedTab = BanglaTokNavTab.CREATE
-                                },
-                                onGoToCreate = { selectedTab = BanglaTokNavTab.CREATE },
-                            )
-                        }
-                        BanglaTokNavTab.EXPLORE -> {
-                            ExploreScreen(
-                                viewModel = viewModel,
-                                onUseSound = { soundId, soundTitle ->
-                                    viewModel.prepareCreateWithSound(soundId, soundTitle)
-                                    selectedTab = BanglaTokNavTab.CREATE
-                                },
-                                onJoinChallenge = { tag ->
-                                    viewModel.prepareCreateWithChallenge(tag)
-                                    selectedTab = BanglaTokNavTab.CREATE
-                                },
-                            )
-                        }
-                        BanglaTokNavTab.CREATE -> {
-                            CreateStudioScreen(
-                                viewModel = viewModel,
-                                onPublished = { selectedTab = BanglaTokNavTab.HOME },
-                            )
-                        }
-                        BanglaTokNavTab.INBOX -> {
-                            InboxAndChatContainerScreen(
-                                viewModel = viewModel,
-                                activeChatId = activeChatId,
                                 onOpenChat = { activeChatId = it },
-                                onCloseChat = { activeChatId = null },
+                                onOpenMenu = { showSettingsSheet = true },
                             )
                         }
-                        BanglaTokNavTab.PROFILE -> {
-                            ProfileScreen(
+                        MessengerNavTab.CALLS -> {
+                            MessengerCallsTabScreen(
                                 viewModel = viewModel,
-                                onOpenSettings = { showSettings = true },
-                                onResumeDraft = { draft ->
-                                    viewModel.prepareCreateFromDraft(draft)
-                                    selectedTab = BanglaTokNavTab.CREATE
-                                },
+                                onOpenMenu = { showSettingsSheet = true },
+                            )
+                        }
+                        MessengerNavTab.STORIES -> {
+                            MessengerStoriesTabScreen(
+                                viewModel = viewModel,
+                                onOpenMenu = { showSettingsSheet = true },
+                                onOpenStory = { activeStory = it },
+                                onAddStory = { showCreateStory = true },
+                            )
+                        }
+                        MessengerNavTab.PEOPLE -> {
+                            MessengerPeopleTabScreen(
+                                viewModel = viewModel,
+                                onOpenMenu = { showSettingsSheet = true },
+                                onOpenChat = { activeChatId = it },
                             )
                         }
                     }
                 }
             }
 
-            if (showDock) {
-                FloatingGlassNavigationDock(
+            if (showLiquidDock) {
+                IosLiquidGlassNavigationDock(
                     selectedTab = selectedTab,
-                    unreadChatsCount = chats.count { it.lastSenderUid.isNotBlank() && it.lastSenderUid != viewModel.currentUid },
-                    onSelectTab = { tab ->
-                        activeChatId = null
-                        selectedTab = tab
-                    },
+                    unreadChatsCount = unreadChats,
+                    missedCallsCount = missedCalls,
+                    activeStoriesCount = unreadStories,
+                    onSelectTab = { selectedTab = it },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
         }
     }
 
+    if (showSettingsSheet) {
+        MessengerSettingsSheet(
+            viewModel = viewModel,
+            onDismiss = { showSettingsSheet = false },
+            onSignOut = onSignOut,
+        )
+    }
+
     if (showCreateStory) {
-        CreateStorySheet(
+        CreateMessengerStorySheet(
             onDismiss = { showCreateStory = false },
-            onPublish = { caption, mediaData, musicTitle, pollQ, optA, optB, emoji, accentHex ->
-                viewModel.publishStory(
-                    caption = caption,
-                    mediaData = mediaData,
-                    musicTitle = musicTitle,
-                    pollQuestion = pollQ,
-                    pollOptionA = optA,
-                    pollOptionB = optB,
-                    sliderEmoji = emoji,
-                    accentHex = accentHex,
-                    onDone = { showCreateStory = false },
-                )
+            onPublish = { caption, mediaData, pollQ, optA, optB, emoji, accentHex ->
+                viewModel.publishStory(caption, mediaData, pollQ, optA, optB, emoji, accentHex) {
+                    showCreateStory = false
+                }
             },
         )
     }

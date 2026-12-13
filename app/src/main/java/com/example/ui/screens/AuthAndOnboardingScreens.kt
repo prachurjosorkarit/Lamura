@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Login
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material3.Button
@@ -52,47 +52,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AuthHelper
-import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.BanglaTokPurple
-import com.example.ui.theme.LocalAppStrings
-import com.example.ui.theme.LocalLumoraColors
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.TikTokHotPink
+import com.example.ui.theme.MessengerBlue
+import com.example.ui.theme.MessengerCyan
+import com.example.ui.theme.MessengerPink
+import com.example.ui.theme.MessengerViolet
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
 
 @Composable
-fun BanglaTokAuthScreen(
+fun MessengerAuthScreen(
     isBangla: Boolean,
     onToggleLanguage: (Boolean) -> Unit,
     onSignedIn: (FirebaseUser) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val ext = LocalLumoraColors.current
     var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorText by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF190F36), ObsidianBg, Color(0xFF061622)),
+                    listOf(Color(0xFF0D1730), Color(0xFF080A12), Color(0xFF160B24)),
                 ),
             )
             .safeDrawingPadding()
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Language toggle top-right
         TextButton(
             onClick = { onToggleLanguage(!isBangla) },
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .testTag("auth_language_toggle"),
         ) {
-            Icon(Icons.Rounded.Translate, contentDescription = null, tint = AuroraCyan, modifier = Modifier.size(18.dp))
+            Icon(Icons.Rounded.Translate, contentDescription = null, tint = MessengerCyan, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(
                 text = if (isBangla) "English" else "বাংলা",
@@ -102,22 +98,22 @@ fun BanglaTokAuthScreen(
         }
 
         Column(
-            modifier = Modifier.widthIn(max = 420.dp),
+            modifier = Modifier.widthIn(max = 400.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(
                 modifier = Modifier
-                    .size(100.dp)
-                    .clip(RoundedCornerShape(28.dp))
+                    .size(104.dp)
+                    .clip(RoundedCornerShape(30.dp))
                     .border(
-                        width = 2.dp,
-                        brush = Brush.linearGradient(listOf(TikTokHotPink, BanglaTokPurple, AuroraCyan)),
-                        shape = RoundedCornerShape(28.dp),
+                        width = 1.8.dp,
+                        brush = Brush.linearGradient(listOf(MessengerBlue, MessengerViolet, MessengerPink)),
+                        shape = RoundedCornerShape(30.dp),
                     ),
             ) {
                 Image(
-                    painter = painterResource(id = R.drawable.banglatok_v3_launcher_icon_1797085942263),
-                    contentDescription = stringResource(R.string.cd_banglatok_logo),
+                    painter = painterResource(id = R.drawable.img_messenger_icon_1797099335750),
+                    contentDescription = stringResource(R.string.cd_messenger_logo),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -125,45 +121,45 @@ fun BanglaTokAuthScreen(
 
             Spacer(Modifier.height(22.dp))
             Text(
-                text = "BanglaTok",
+                text = "PS Messenger",
                 style = MaterialTheme.typography.headlineMedium,
                 fontSize = 30.sp,
                 color = Color.White,
                 fontWeight = FontWeight.ExtraBold,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = if (isBangla) {
-                    "রিলস, গ্যালারি চ্যাট স্টুডিও, স্টোরি আর Gemini AI ক্রিয়েটর স্টুডিও—সব এক অ্যাপে!"
+                    "রিয়েল-টাইম চ্যাট, গ্রুপ মেসেজিং, HD অডিও ও ভিডিও কল, ভয়েস নোট, স্টোরি এবং iOS লিকুইড গ্লাস অভিজ্ঞতা।"
                 } else {
-                    "Reels, Synced Gallery Chat Studio, Interactive Stories & Gemini AI Creator Studio."
+                    "Real-time chats, group messaging, HD audio & video calls, voice notes, stories & synced gallery wallpapers."
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFFBDC5DC),
+                color = Color(0xFFB5BFD6),
                 textAlign = TextAlign.Center,
             )
 
             Spacer(Modifier.height(24.dp))
             Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = Color.White.copy(alpha = 0.06f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                shape = RoundedCornerShape(24.dp),
+                color = Color.White.copy(alpha = 0.07f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = AuroraCyan)
+                    Icon(Icons.Rounded.Call, contentDescription = null, tint = MessengerCyan)
                     Text(
                         text = if (isBangla) {
-                            "v4.0 আপডেট: গ্লাস নেভিগেশন ডক, AMOLED থিম, ভ্যানিশ চ্যাট ও Gemini AI অ্যাসিস্ট্যান্ট।"
+                            "লাইভ অডিও ও ভিডিও কল, ভ্যানিশ মোড, পোলস, কাস্টম ওয়ালপেপার এবং Gemini AI স্মার্ট রিপ্লাই।"
                         } else {
-                            "v4.0 Flagship: Glass Nav Dock, AMOLED Themes, Vanish Chat & Gemini AI Assistant."
+                            "Live Audio & Video Calls, Vanish Mode, Polls, Synced Wallpapers & Gemini AI Smart Replies."
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.9f),
+                        color = Color.White.copy(alpha = 0.92f),
                     )
                 }
             }
@@ -172,25 +168,22 @@ fun BanglaTokAuthScreen(
             Button(
                 onClick = {
                     if (isLoading) return@Button
-                    errorMessage = null
+                    errorText = null
                     isLoading = true
                     scope.launch {
                         val res = AuthHelper.signInWithGoogle(context)
                         isLoading = false
                         res.onSuccess(onSignedIn).onFailure {
-                            errorMessage = it.localizedMessage ?: "Sign-in failed. Please try again."
+                            errorText = it.localizedMessage ?: "Sign-in failed. Please try again."
                         }
                     }
                 },
                 enabled = !isLoading,
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = ext.accentPrimary,
-                    contentColor = Color.White,
-                ),
+                shape = RoundedCornerShape(22.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MessengerBlue, contentColor = Color.White),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(56.dp)
                     .testTag("google_sign_in_button"),
             ) {
                 if (isLoading) {
@@ -206,23 +199,15 @@ fun BanglaTokAuthScreen(
                 }
             }
 
-            if (errorMessage != null) {
+            if (errorText != null) {
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = errorMessage.orEmpty(),
+                    text = errorText.orEmpty(),
                     style = MaterialTheme.typography.bodySmall,
                     color = Color(0xFFFF8A80),
                     textAlign = TextAlign.Center,
                 )
             }
-
-            Spacer(Modifier.height(28.dp))
-            Text(
-                text = stringResource(R.string.creator_credit),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.55f),
-                textAlign = TextAlign.Center,
-            )
         }
     }
 }

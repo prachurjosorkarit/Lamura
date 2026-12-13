@@ -7,9 +7,9 @@ const { test, before, after, beforeEach } = require("node:test");
 const fs = require("node:fs");
 
 let testEnv;
-const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
-const ALICE_UID = "alice_creator_1";
-const BOB_UID = "bob_creator_2";
+const PROJECT_ID = process.env.GCP_PROJECT || "demo-ps-messenger";
+const ALICE_UID = "alice_messenger_1";
+const BOB_UID = "bob_messenger_2";
 const CHARLIE_UID = "charlie_outsider_3";
 
 const [emulatorHost, emulatorPortStr] = (process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085").split(":");
@@ -28,35 +28,22 @@ before(async () => {
 });
 
 after(async () => {
-  if (testEnv) {
-    await testEnv.cleanup();
-  }
+  if (testEnv) await testEnv.cleanup();
 });
 
 beforeEach(async () => {
-  if (testEnv) {
-    await testEnv.clearFirestore();
-  }
+  if (testEnv) await testEnv.clearFirestore();
 });
 
-test("Unauthenticated users cannot read or write any collection", async () => {
+test("Unauthenticated users cannot read or write any Messenger collection", async () => {
   const unauth = testEnv.unauthenticatedContext().firestore();
-  await assertFails(unauth.collection("posts").get());
+  await assertFails(unauth.collection("users").get());
   await assertFails(unauth.collection("chats").get());
-  await assertFails(unauth.collection("users").doc(ALICE_UID).get());
-  await assertFails(
-    unauth.collection("posts").doc("post_1").set({
-      authorUid: ALICE_UID,
-      authorName: "Alice",
-      caption: "Unauthorized",
-      mediaType: "CARD",
-      createdAt: new Date(Date.now() - 1000),
-      updatedAt: new Date(Date.now() - 1000),
-    })
-  );
+  await assertFails(unauth.collection("calls").get());
+  await assertFails(unauth.collection("stories").get());
 });
 
-test("Users can create own profile and private collections/drafts/watchHistory, but not access other users' private subcollections", async () => {
+test("Users can manage own profile, active status, and 24h Note, but not overwrite others", async () => {
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bob = testEnv.authenticatedContext(BOB_UID).firestore();
   const now = new Date(Date.now() - 2000);
@@ -64,65 +51,26 @@ test("Users can create own profile and private collections/drafts/watchHistory, 
   await assertSucceeds(
     alice.collection("users").doc(ALICE_UID).set({
       uid: ALICE_UID,
-      displayName: "Alice Dhaka",
-      handle: "alicedhaka",
-      bio: "Reels creator",
-      moodNote: "Neon night",
-      moodEmoji: "✨",
-      highlights: ["Reels", "Music"],
-      verified: false,
+      displayName: "Alice Rahman",
+      username: "alicer",
+      activeStatus: true,
+      noteText: "Chai time!",
+      noteEmoji: "☕",
       createdAt: now,
       updatedAt: now,
     })
   );
 
-  // Self-verification escalation must fail
+  await assertSucceeds(bob.collection("users").doc(ALICE_UID).get());
   await assertFails(
-    bob.collection("users").doc(BOB_UID).set({
-      uid: BOB_UID,
-      displayName: "Bob",
-      handle: "bob",
-      verified: true,
-      createdAt: now,
+    bob.collection("users").doc(ALICE_UID).update({
+      noteText: "Hacked",
       updatedAt: now,
     })
   );
-
-  // Alice owns her collections, drafts, and watchHistory
-  await assertSucceeds(
-    alice.collection("users").doc(ALICE_UID).collection("collections").doc("col_fav").set({
-      name: "Favorites",
-      emoji: "⭐",
-      postIds: ["post_1"],
-      createdAt: now,
-      updatedAt: now,
-    })
-  );
-  await assertSucceeds(alice.collection("users").doc(ALICE_UID).collection("collections").get());
-  await assertSucceeds(
-    alice.collection("users").doc(ALICE_UID).collection("drafts").doc("draft_1").set({
-      caption: "Draft clip",
-      filterPreset: "CINEMA",
-      createdAt: now,
-      updatedAt: now,
-    })
-  );
-  await assertSucceeds(
-    alice.collection("users").doc(ALICE_UID).collection("watchHistory").doc("hist_post_1").set({
-      postId: "post_1",
-      caption: "Dhaka night",
-      authorName: "Alice",
-      watchedAt: now,
-    })
-  );
-
-  // Bob cannot read or write Alice's private collections/drafts/watchHistory
-  await assertFails(bob.collection("users").doc(ALICE_UID).collection("collections").get());
-  await assertFails(bob.collection("users").doc(ALICE_UID).collection("drafts").get());
-  await assertFails(bob.collection("users").doc(ALICE_UID).collection("watchHistory").get());
 });
 
-test("Chat Studio: members can sync wallpaper, bubble style, vanish mode, polls, and stars; outsiders are denied", async () => {
+test("Chats & Messages: members sync wallpaper, typing, vanish mode, voice notes, polls; outsiders denied", async () => {
   const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
   const bob = testEnv.authenticatedContext(BOB_UID).firestore();
   const charlie = testEnv.authenticatedContext(CHARLIE_UID).firestore();
@@ -131,63 +79,106 @@ test("Chat Studio: members can sync wallpaper, bubble style, vanish mode, polls,
 
   await assertSucceeds(
     alice.collection("chats").doc("chat_ab").set({
+      isGroup: false,
       memberUids: [ALICE_UID, BOB_UID],
-      lastMessage: "Hello",
-      themeName: "BanglaTok Neon",
+      lastMessage: "Hey!",
+      themeName: "Messenger Blue",
+      quickReactionEmoji: "👍",
       customWallpaperData: "",
       wallpaperBlur: 6,
       wallpaperDim: 36,
       bubbleStyle: "ROUNDED",
-      streakDays: 1,
-      lastStreakDayKey: "2026-12-12",
+      typingUids: [],
       vanishMode: false,
+      streakDays: 1,
       createdAt: now,
       updatedAt: now,
     })
   );
 
-  // Bob can sync custom wallpaper + bubble style + vanish mode
   await assertSucceeds(
     bob.collection("chats").doc("chat_ab").update({
       customWallpaperData: "data:image/jpeg;base64,AAAA",
-      wallpaperBlur: 12,
-      wallpaperDim: 45,
+      wallpaperBlur: 10,
+      wallpaperDim: 40,
       bubbleStyle: "GLASS",
-      customBubbleStartHex: "#7C3AED",
-      customBubbleEndHex: "#2563EB",
+      typingUids: [BOB_UID],
       vanishMode: true,
       updatedAt: later,
     })
   );
 
-  // Alice creates a poll message and Bob votes & stars it
   await assertSucceeds(
-    alice.collection("chats").doc("chat_ab").collection("messages").doc("poll_1").set({
+    alice.collection("chats").doc("chat_ab").collection("messages").doc("msg_1").set({
       memberUids: [ALICE_UID, BOB_UID],
       senderUid: ALICE_UID,
       senderName: "Alice",
-      text: "📊 Tonight?",
-      mediaType: "POLL",
-      pollQuestion: "Tonight?",
-      pollOptions: ["Chai", "Coffee"],
-      pollVotes: {},
+      text: "Voice note",
+      mediaType: "VOICE",
+      voiceDurationSec: 5,
+      reactions: {},
       starredByUids: [],
+      pollVotes: {},
       vanish: false,
+      unsent: false,
       createdAt: now,
       updatedAt: now,
     })
   );
 
   await assertSucceeds(
-    bob.collection("chats").doc("chat_ab").collection("messages").doc("poll_1").update({
-      pollVotes: { [BOB_UID]: 0 },
+    bob.collection("chats").doc("chat_ab").collection("messages").doc("msg_1").update({
+      reactions: { [BOB_UID]: "❤️" },
       starredByUids: [BOB_UID],
       updatedAt: later,
     })
   );
 
-  // Outsider Charlie cannot read or list Alice & Bob's chat
+  // Outsider Charlie cannot read or list Alice & Bob's chat/messages
   await assertFails(charlie.collection("chats").doc("chat_ab").get());
   await assertFails(charlie.collection("chats").get());
-  await assertFails(charlie.collection("chats").doc("chat_ab").collection("messages").doc("poll_1").get());
+  await assertFails(charlie.collection("chats").doc("chat_ab").collection("messages").doc("msg_1").get());
+});
+
+test("Audio & Video Calls: participants can initiate, answer, and end calls; outsiders denied", async () => {
+  const alice = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bob = testEnv.authenticatedContext(BOB_UID).firestore();
+  const charlie = testEnv.authenticatedContext(CHARLIE_UID).firestore();
+  const now = new Date(Date.now() - 2000);
+  const later = new Date(Date.now() - 500);
+
+  await assertSucceeds(
+    alice.collection("calls").doc("call_1").set({
+      callerUid: ALICE_UID,
+      callerName: "Alice",
+      calleeUid: BOB_UID,
+      calleeName: "Bob",
+      participantUids: [ALICE_UID, BOB_UID],
+      chatId: "chat_ab",
+      callType: "VIDEO",
+      status: "RINGING",
+      durationSec: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Bob answers and ends the call
+  await assertSucceeds(
+    bob.collection("calls").doc("call_1").update({
+      status: "ACTIVE",
+      updatedAt: later,
+    })
+  );
+  await assertSucceeds(
+    bob.collection("calls").doc("call_1").update({
+      status: "ENDED",
+      durationSec: 42,
+      updatedAt: later,
+    })
+  );
+
+  // Outsider Charlie cannot read or hijack the call
+  await assertFails(charlie.collection("calls").doc("call_1").get());
+  await assertFails(charlie.collection("calls").doc("call_1").update({ status: "ENDED", updatedAt: later }));
 });

@@ -1,109 +1,48 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "Public BanglaTok creator profile with cover, mood note, highlights, and stats",
+    "MessengerUser": {
+      "title": "MessengerUser",
+      "description": "User profile for PS Messenger with live active status and 24-hour Note.",
       "type": "object",
       "properties": {
         "uid": { "type": "string" },
         "displayName": { "type": "string" },
-        "handle": { "type": "string" },
+        "username": { "type": "string" },
         "bio": { "type": "string" },
         "avatarData": { "type": "string" },
-        "coverPreset": { "type": "string" },
-        "moodNote": { "type": "string" },
-        "moodEmoji": { "type": "string" },
-        "voiceBioText": { "type": "string" },
-        "voiceBioDurationSec": { "type": "integer" },
-        "highlights": { "type": "array" },
-        "followersCount": { "type": "integer" },
-        "followingCount": { "type": "integer" },
-        "totalLikes": { "type": "integer" },
-        "verified": { "type": "boolean" },
+        "activeStatus": { "type": "boolean" },
+        "noteText": { "type": "string" },
+        "noteEmoji": { "type": "string" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["uid", "displayName", "handle", "createdAt", "updatedAt"]
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
     },
-    "VideoPost": {
-      "title": "VideoPost",
-      "description": "BanglaTok vertical reel or photo post with filter, sound, overlay sticker, and engagement counters",
+    "MessengerChat": {
+      "title": "MessengerChat",
+      "description": "1-on-1 or Group Messenger conversation with live typing, read receipts, synced custom wallpapers, themes, quick reaction, pins, streaks, and vanish mode.",
       "type": "object",
       "properties": {
-        "authorUid": { "type": "string" },
-        "authorName": { "type": "string" },
-        "authorHandle": { "type": "string" },
-        "authorAvatar": { "type": "string" },
-        "caption": { "type": "string" },
-        "hashtags": { "type": "array" },
-        "mediaData": { "type": "string" },
-        "mediaType": { "type": "string", "enum": ["PHOTO", "VIDEO", "CARD"] },
-        "filterPreset": { "type": "string" },
-        "stickerText": { "type": "string" },
-        "soundId": { "type": "string" },
-        "soundTitle": { "type": "string" },
-        "challengeTag": { "type": "string" },
-        "accentHex": { "type": "string" },
-        "likesCount": { "type": "integer" },
-        "commentsCount": { "type": "integer" },
-        "savesCount": { "type": "integer" },
-        "viewsCount": { "type": "integer" },
-        "likedByUids": { "type": "array" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["authorUid", "authorName", "caption", "mediaType", "createdAt", "updatedAt"]
-    },
-    "PostComment": {
-      "title": "PostComment",
-      "description": "Comment on a BanglaTok post",
-      "type": "object",
-      "properties": {
-        "authorUid": { "type": "string" },
-        "authorName": { "type": "string" },
-        "text": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["authorUid", "authorName", "text", "createdAt"]
-    },
-    "StoryItem": {
-      "title": "StoryItem",
-      "description": "24h BanglaTok story with interactive poll, emoji slider, and music badge",
-      "type": "object",
-      "properties": {
-        "authorUid": { "type": "string" },
-        "authorName": { "type": "string" },
-        "authorAvatar": { "type": "string" },
-        "caption": { "type": "string" },
-        "mediaData": { "type": "string" },
-        "musicTitle": { "type": "string" },
-        "pollQuestion": { "type": "string" },
-        "pollOptionA": { "type": "string" },
-        "pollOptionB": { "type": "string" },
-        "pollVotes": { "type": "object" },
-        "sliderEmoji": { "type": "string" },
-        "sliderScores": { "type": "object" },
-        "accentHex": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["authorUid", "authorName", "caption", "createdAt", "updatedAt"]
-    },
-    "ChatThread": {
-      "title": "ChatThread",
-      "description": "Direct chat with synced custom gallery wallpaper, bubble style, auto-matched palette, pins, streak, and vanish mode",
-      "type": "object",
-      "properties": {
-        "memberUids": { "type": "array" },
+        "isGroup": { "type": "boolean" },
+        "groupName": { "type": "string" },
+        "groupEmoji": { "type": "string" },
+        "memberUids": { "type": "array", "items": { "type": "string" } },
         "memberNames": { "type": "object" },
         "memberAvatars": { "type": "object" },
         "lastMessage": { "type": "string" },
         "lastSenderUid": { "type": "string" },
+        "lastReadBy": { "type": "object" },
+        "typingUids": { "type": "array", "items": { "type": "string" } },
+        "mutedByUids": { "type": "array", "items": { "type": "string" } },
+        "archivedByUids": { "type": "array", "items": { "type": "string" } },
+        "pinnedByUids": { "type": "array", "items": { "type": "string" } },
         "themeName": { "type": "string" },
+        "quickReactionEmoji": { "type": "string" },
         "customWallpaperData": { "type": "string" },
         "wallpaperBlur": { "type": "integer" },
         "wallpaperDim": { "type": "integer" },
-        "bubbleStyle": { "type": "string", "enum": ["", "ROUNDED", "GLASS", "NEON_OUTLINE", "PILL"] },
+        "bubbleStyle": { "type": "string" },
         "customBubbleStartHex": { "type": "string" },
         "customBubbleEndHex": { "type": "string" },
         "pinnedMessageId": { "type": "string" },
@@ -114,112 +53,83 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["memberUids", "lastMessage", "createdAt", "updatedAt"]
+      "required": ["memberUids", "createdAt", "updatedAt"]
     },
-    "ChatMessage": {
-      "title": "ChatMessage",
-      "description": "Message inside a chat thread including text, photo, voice, poll, reactions, stars, and vanish flag",
+    "MessengerMessage": {
+      "title": "MessengerMessage",
+      "description": "Real-time text, photo, voice note, poll, sticker, or call log message inside a chat.",
       "type": "object",
       "properties": {
-        "memberUids": { "type": "array" },
+        "memberUids": { "type": "array", "items": { "type": "string" } },
         "senderUid": { "type": "string" },
         "senderName": { "type": "string" },
         "text": { "type": "string" },
         "mediaData": { "type": "string" },
-        "mediaType": { "type": "string", "enum": ["TEXT", "PHOTO", "POLL", "VOICE"] },
+        "mediaType": { "type": "string" },
+        "voiceDurationSec": { "type": "integer" },
         "replyToPreview": { "type": "string" },
         "reactions": { "type": "object" },
-        "starredByUids": { "type": "array" },
+        "starredByUids": { "type": "array", "items": { "type": "string" } },
         "pollQuestion": { "type": "string" },
-        "pollOptions": { "type": "array" },
+        "pollOptions": { "type": "array", "items": { "type": "string" } },
         "pollVotes": { "type": "object" },
         "vanish": { "type": "boolean" },
+        "unsent": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["memberUids", "senderUid", "senderName", "text", "mediaType", "createdAt"]
+      "required": ["memberUids", "senderUid", "createdAt", "updatedAt"]
     },
-    "SavedCollection": {
-      "title": "SavedCollection",
-      "description": "User-owned playlist folder of saved BanglaTok videos",
+    "MessengerCall": {
+      "title": "MessengerCall",
+      "description": "Live Audio/Video call session & call history log.",
       "type": "object",
       "properties": {
-        "name": { "type": "string" },
-        "emoji": { "type": "string" },
-        "postIds": { "type": "array" },
+        "callerUid": { "type": "string" },
+        "callerName": { "type": "string" },
+        "callerAvatar": { "type": "string" },
+        "calleeUid": { "type": "string" },
+        "calleeName": { "type": "string" },
+        "calleeAvatar": { "type": "string" },
+        "participantUids": { "type": "array", "items": { "type": "string" } },
+        "chatId": { "type": "string" },
+        "callType": { "type": "string" },
+        "status": { "type": "string" },
+        "durationSec": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "postIds", "createdAt", "updatedAt"]
+      "required": ["callerUid", "calleeUid", "participantUids", "callType", "status", "createdAt", "updatedAt"]
     },
-    "WatchHistoryEntry": {
-      "title": "WatchHistoryEntry",
-      "description": "User watch history item",
+    "MessengerStory": {
+      "title": "MessengerStory",
+      "description": "24-hour Messenger Story card with interactive poll and emoji slider.",
       "type": "object",
       "properties": {
-        "postId": { "type": "string" },
-        "caption": { "type": "string" },
+        "authorUid": { "type": "string" },
         "authorName": { "type": "string" },
-        "soundTitle": { "type": "string" },
-        "accentHex": { "type": "string" },
-        "watchedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["postId", "caption", "authorName", "watchedAt"]
-    },
-    "CreatorDraft": {
-      "title": "CreatorDraft",
-      "description": "User-owned Create Studio draft post",
-      "type": "object",
-      "properties": {
+        "authorAvatar": { "type": "string" },
         "caption": { "type": "string" },
         "mediaData": { "type": "string" },
-        "filterPreset": { "type": "string" },
-        "stickerText": { "type": "string" },
-        "soundId": { "type": "string" },
-        "soundTitle": { "type": "string" },
-        "challengeTag": { "type": "string" },
+        "pollQuestion": { "type": "string" },
+        "pollOptionA": { "type": "string" },
+        "pollOptionB": { "type": "string" },
+        "pollVotes": { "type": "object" },
+        "sliderEmoji": { "type": "string" },
+        "sliderScores": { "type": "object" },
+        "accentHex": { "type": "string" },
+        "viewedByUids": { "type": "array", "items": { "type": "string" } },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["caption", "filterPreset", "createdAt", "updatedAt"]
+      "required": ["authorUid", "authorName", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Public creator profiles"
-    },
-    "/users/{userId}/collections/{collectionId}": {
-      "schema": { "$ref": "#/entities/SavedCollection" },
-      "description": "User-owned saved video playlists"
-    },
-    "/users/{userId}/watchHistory/{historyId}": {
-      "schema": { "$ref": "#/entities/WatchHistoryEntry" },
-      "description": "User-owned watch history"
-    },
-    "/users/{userId}/drafts/{draftId}": {
-      "schema": { "$ref": "#/entities/CreatorDraft" },
-      "description": "User-owned Create Studio drafts"
-    },
-    "/posts/{postId}": {
-      "schema": { "$ref": "#/entities/VideoPost" },
-      "description": "Public BanglaTok video and photo feed posts"
-    },
-    "/posts/{postId}/comments/{commentId}": {
-      "schema": { "$ref": "#/entities/PostComment" },
-      "description": "Comments on a post"
-    },
-    "/stories/{storyId}": {
-      "schema": { "$ref": "#/entities/StoryItem" },
-      "description": "24h interactive creator stories"
-    },
-    "/chats/{chatId}": {
-      "schema": { "$ref": "#/entities/ChatThread" },
-      "description": "Direct chat threads with synced Chat Studio settings"
-    },
-    "/chats/{chatId}/messages/{messageId}": {
-      "schema": { "$ref": "#/entities/ChatMessage" },
-      "description": "Messages within a chat thread"
-    }
+    "/users/{uid}": { "schema": { "$ref": "#/entities/MessengerUser" }, "description": "PS Messenger users directory & active presence." },
+    "/chats/{chatId}": { "schema": { "$ref": "#/entities/MessengerChat" }, "description": "Member-private 1-on-1 & group chats." },
+    "/chats/{chatId}/messages/{messageId}": { "schema": { "$ref": "#/entities/MessengerMessage" }, "description": "Messages inside a chat thread." },
+    "/calls/{callId}": { "schema": { "$ref": "#/entities/MessengerCall" }, "description": "Participant-private Audio/Video call sessions and history." },
+    "/stories/{storyId}": { "schema": { "$ref": "#/entities/MessengerStory" }, "description": "Messenger Stories." }
   }
 }

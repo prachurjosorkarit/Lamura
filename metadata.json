@@ -1,6 +1,8 @@
 {
-  "name": "BanglaTok",
-  "description": "Create. Share. Enjoy. Full-featured TikTok-style short-video social platform with 9:16 For You, Following & Friends feeds, video creation studio with trim/music/effects/duet/stitch/live, Discover, Inbox & Video DMs, Creator Analytics, Security, and Admin Panel.",
+  "name": "PS Messenger",
+  "description": "Full-featured real-time Messenger app with 1-on-1 & Group Chats, Live Audio & Video Calling with CameraX preview, Voice Notes, Stories & 24h Notes, Typing & Seen indicators, Synced Custom Gallery Wallpapers with auto bubble color matching, Polls, Vanish Mode, Pinned & Starred messages, and Gemini AI Smart Replies & Translation.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

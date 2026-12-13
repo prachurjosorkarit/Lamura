@@ -2,10 +2,8 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="splash_obsidian_bg">#FF080811</color>
+    <color name="messenger_blue">#FF0084FF</color>
+    <color name="messenger_violet">#FF8B3DFF</color>
+    <color name="messenger_pink">#FFFF4B8B</color>
+    <color name="messenger_splash_bg">#FF0B1020</color>
 </resources>
